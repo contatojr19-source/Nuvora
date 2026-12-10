@@ -52,6 +52,7 @@ function createNuvora({send, fail, need}) {
     shares: [],
     uploads: [],
     audit: [],
+    pairings: [],
     meta: new Map(),
     failedAttempts: 0,
     blockedUntil: 0,
@@ -366,6 +367,28 @@ function createNuvora({send, fail, need}) {
       requireAdmin(requireSession(req));
       const limit = Math.min(Math.max(+q.get('limit') || 50, 1), MAX_PAGE);
       return send(res, {events: [...state.audit].reverse().slice(0, limit).map(e => ({id: e.id, userId: e.userId, action: e.action, targetType: e.targetType, targetId: e.targetId, detail: e.detail, ip: e.ip, createdAt: e.createdAt}))});
+    }
+    // --- pareamento por QR (Fase 3, opcional e extra) ------------------------------------
+    // Só o SHA-256 do token fica guardado (pairing:<sha256> -> expiração em
+    // epoch ms), como no NuvoraApi.kt; o token em claro volta uma vez no POST.
+    if (method === 'POST' && seg.join('/') === 'pairing') {
+      requireAdmin(requireSession(req));
+      const token = newToken();
+      const expiresAt = now() + 15 * 60 * 1000;
+      state.pairings.push({tokenHash: sha256Hex(token), expiresAt});
+      return send(res, {token, expiresAt, url: `http://${req.headers.host}`}, 201);
+    }
+    if (method === 'GET' && seg.length === 2 && seg[0] === 'pairing') {
+      if (rateLimited(res)) return;
+      const entry = state.pairings.find(p => p.tokenHash === sha256Hex(seg[1]));
+      if (!entry || entry.expiresAt <= now()) {
+        if (entry) state.pairings = state.pairings.filter(p => p !== entry);
+        recordFailure();
+        apiFail(400, 'Invalid or expired pairing token', 'INVALID_PAIRING');
+      }
+      state.pairings = state.pairings.filter(p => p !== entry);
+      recordSuccess();
+      return send(res, {ok: true, serverName: state.serverName, setupDone: state.setupDone});
     }
     // --- lixeira -----------------------------------------------------------------------------
     if (method === 'GET' && seg.join('/') === 'trash') {

@@ -419,8 +419,9 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       let rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) || isTabPath(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
       // /nuvora serve o setup antes da configuração e o login depois dela (NuvoraApi.webPage).
       if (url.pathname === '/nuvora' || url.pathname === '/nuvora/') rel = `nuvora/${nuvora.state.setupDone ? 'login' : 'setup'}.html`;
+      if (url.pathname === '/nuvora/pair') rel = 'nuvora/pair.html';
       const moduleIcon = /^module-icons\/[a-z0-9-]+\.png$/.test(rel);
-      const nuvoraPage = /^nuvora\/(setup|login)\.html$/.test(rel);
+      const nuvoraPage = /^nuvora\/(setup|login|pair)\.html$/.test(rel);
       if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !nuvoraPage && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
       const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
       const stat = fs.statSync(filename), key = stat.mtimeMs + ':' + stat.size;

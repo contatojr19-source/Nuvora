@@ -36,9 +36,9 @@ class NuvoraApiError(
  *   em toda rota /api/nuvora/...` (o cliente web manda `X-Homedroid-Request: 1`,
  *   como o `api()` do `dashboard.html`).
  * - Rate limiting: segunda instância de [AuthSecurity] (`cfg.nuvoraAuth`),
- *   aplicada **só** a login, setup e aceite de convite (5 tentativas por peer,
- *   50 globais, cooldown de 15 min). Endpoints autenticados de leitura e uso
- *   normal não têm rate limit por IP.
+ *   aplicada **só** a login, setup, aceite de convite e validação de
+ *   pareamento (5 tentativas por peer, 50 globais, cooldown de 15 min).
+ *   Endpoints autenticados de leitura e uso normal não têm rate limit por IP.
  * - Single-node: `peer != null` (requisição encaminhada de outro telefone do
  *   cluster) responde 403 — o Nuvora vive num só aparelho por definição.
  * - Arquivos/álbuns/lixeira vivem no [NuvoraFiles]; o upload resumível (TUS)
@@ -66,6 +66,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     /** Páginas web da família, lidas uma vez dos assets (só mudam com o app). */
     private val setupPage by lazy { appCtx.assets.open("nuvora/setup.html").use { it.readBytes() } }
     private val loginPage by lazy { appCtx.assets.open("nuvora/login.html").use { it.readBytes() } }
+    private val pairPage by lazy { appCtx.assets.open("nuvora/pair.html").use { it.readBytes() } }
 
     /**
      * Entrada de tudo que é Nuvora: o `Dashboard` desvia para cá antes do gate
@@ -139,6 +140,8 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             r.method == "DELETE" && seg.size == 2 && seg[0] == "sessions" -> revokeSession(r, seg[1])
             r.method == "GET" && seg == listOf("storage") -> storage(r)
             r.method == "GET" && seg == listOf("audit") -> audit(r)
+            r.method == "POST" && seg == listOf("pairing") -> createPairing(r)
+            r.method == "GET" && seg.size == 2 && seg[0] == "pairing" -> validatePairing(r, seg[1])
             r.method == "GET" && seg == listOf("trash") -> files.trash(r, requireSession(r))
             seg.firstOrNull() == "files" -> files.handle(r, requireSession(r), seg.drop(1))
             seg.firstOrNull() == "upload" -> upload.handle(r, requireSession(r), seg.drop(1))
@@ -150,10 +153,21 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     // --- páginas web ----------------------------------------------------------------------
 
     /**
-     * Serve `assets/nuvora/setup.html` e `login.html` por caminho, com a lista
-     * de nomes permitida (nada de traversal — mesmo padrão de `page()`/`vendor()`
-     * do dashboard). `/nuvora` serve o setup antes da configuração e o login
-     * depois dela. Qualquer outro caminho sob `/nuvora/` é 404.
+     * Serve `assets/nuvora/setup.html`, `login.html` e `pair.html` por caminho,
+     * com a lista de nomes permitida (nada de traversal — mesmo padrão de
+     * `page()`/`vendor()` do dashboard). `/nuvora` serve o setup antes da
+     * configuração e o login depois dela. Qualquer outro caminho sob
+     * `/nuvora/` é 404.
+     *
+     * A página de pareamento (`/nuvora/pair`) é servida sem checar a sessão
+     * aqui: o cookie de sessão sai com `Path=/api/nuvora` (ver o KDoc da
+     * classe) e o navegador não o envia a `/nuvora/pair`, então um gate de
+     * sessão nesta rota travaria a página até para o admin logado. A página
+     * não carrega segredo nenhum — o token só nasce no
+     * `POST /api/nuvora/pairing`, que exige sessão de admin e para o qual o
+     * cookie é enviado — e mostra o erro de admin quando a criação é
+     * recusada. O gate que protege o pareamento é o do `POST`, não o da
+     * página.
      */
     private fun webPage(r: Request): Response {
         if (r.method != "GET") return error(404, "not found", CODE_NOT_FOUND)
@@ -161,9 +175,14 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             "/nuvora", "/nuvora/", "/nuvora/setup", "/nuvora/setup.html" ->
                 if (setup.isSetupDone()) "login" else "setup"
             "/nuvora/login", "/nuvora/login.html" -> "login"
+            "/nuvora/pair", "/nuvora/pair.html" -> "pair"
             else -> return error(404, "not found", CODE_NOT_FOUND)
         }
-        val bytes = if (page == "setup") setupPage else loginPage
+        val bytes = when (page) {
+            "setup" -> setupPage
+            "pair" -> pairPage
+            else -> loginPage
+        }
         return Response(200, bytes, "text/html; charset=utf-8", PAGE_HEADERS)
     }
 
@@ -562,6 +581,94 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         })))
     }
 
+    // --- pareamento por QR (Fase 3, opcional e extra) ------------------------------------
+
+    /**
+     * `POST /api/nuvora/pairing` (admin): cria um token de pareamento de uso
+     * único, válido por 15 minutos. Só o SHA-256 fica guardado em `meta`
+     * (`pairing:<sha256>` → expiração em epoch ms); o token em claro volta
+     * uma vez na resposta, junto com o endereço-base do servidor como visto
+     * na requisição (ver [baseUrl]). O QR da página `/nuvora/pair` é montado
+     * com esse token; o caminho principal de pareamento continua sendo o
+     * endereço do servidor + o login de admin, que já existe.
+     */
+    private fun createPairing(r: Request): Response {
+        requireAdmin(requireSession(r))
+        val token = NuvoraAuthCore.newToken()
+        val expiresAt = System.currentTimeMillis() + NuvoraPairingCore.PAIRING_VALIDITY_MS
+        store.exec(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)",
+            NuvoraPairingCore.metaKey(NuvoraAuthCore.sha256Hex(token)), expiresAt.toString(),
+        )
+        return Response.json(
+            JSONObject().put("token", token).put("expiresAt", expiresAt).put("url", baseUrl(r)),
+            201,
+        )
+    }
+
+    /**
+     * `GET /api/nuvora/pairing/{token}` (público, com o mesmo rate limit do
+     * login — a instância `rateLimit`): valida o token e o consome (uso
+     * único). Sucesso → `{ok:true, serverName, setupDone}`. Inválido ou
+     * expirado → 400 genérico `INVALID_PAIRING`, sem distinguir os motivos.
+     * Quando o rate limit trava, 429 como no login.
+     *
+     * O mapeamento do `rateLimit.password` aqui difere do `login()`: um
+     * token inválido ainda não é rate limit — só vira 429 quando o
+     * `retrySeconds` é maior que zero (o limite estourou). Por isso o
+     * resultado do `verify` é guardado em `valid` e o 400 só sai quando o
+     * limite não travou; sem esse cuidado, o primeiro token errado já
+     * voltaria 429 em vez de 400.
+     */
+    private fun validatePairing(r: Request, token: String): Response {
+        var valid = false
+        val result = rateLimit.password(r.client) {
+            valid = consumePairingToken(token)
+            valid
+        }
+        if (!result.accepted && result.retrySeconds > 0) return rateLimited(result)
+        if (!valid) throw NuvoraApiError(400, "Invalid or expired pairing token", CODE_INVALID_PAIRING)
+        return Response.json(
+            JSONObject().put("ok", true)
+                .put("serverName", Device(appCtx).model)
+                .put("setupDone", setup.isSetupDone()),
+        )
+    }
+
+    /**
+     * Valida um token de pareamento (formato, hash, expiração) e o consome:
+     * o apagamento leva a expiração na condição, então duas validações
+     * simultâneas só consomem o token uma vez. Um token expirado é apagado
+     * ao ser visto, para não acumular linhas em `meta`.
+     */
+    private fun consumePairingToken(token: String): Boolean {
+        if (!NuvoraPairingCore.isValidTokenFormat(token)) return false
+        val key = NuvoraPairingCore.metaKey(NuvoraAuthCore.sha256Hex(token))
+        val row = store.query("SELECT value FROM meta WHERE key = ?", key).firstOrNull()
+            ?: return false
+        val expiresAt = (row["value"] as? String)?.toLongOrNull() ?: return false
+        val now = System.currentTimeMillis()
+        if (NuvoraPairingCore.isExpired(expiresAt, now)) {
+            store.exec("DELETE FROM meta WHERE key = ?", key)
+            return false
+        }
+        return store.exec("DELETE FROM meta WHERE key = ? AND CAST(value AS INTEGER) > ?", key, now) > 0
+    }
+
+    /**
+     * Endereço-base do servidor como visto na requisição: esquema + header
+     * `Host` como veio. O esquema é https só quando a origem é https (o
+     * mesmo sinal do `Secure` do cookie de sessão); sem ele, http. A porta
+     * nunca é inventada: quando o Host não traz porta e o esquema é http, o
+     * cliente usa a porta 8800 por padrão (o `dashboardPort` do `Config`) —
+     * o servidor devolve o endereço sem porta e o cliente completa.
+     */
+    private fun baseUrl(r: Request): String {
+        val scheme = if (AuthSecurity.secureCookie(r.headers)) "https" else "http"
+        val host = r.headers["host"]?.takeIf { it.isNotBlank() } ?: "localhost"
+        return "$scheme://$host"
+    }
+
     // --- sessão: resolução e cookies ------------------------------------------------------
 
     /** O usuário da sessão Nuvora (cookie ou Bearer), ou null sem sessão válida. */
@@ -670,6 +777,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         const val CODE_PASSWORD_MISMATCH = "PASSWORD_MISMATCH"
         const val CODE_INVALID_CURRENT_PASSWORD = "INVALID_CURRENT_PASSWORD"
         const val CODE_INVALID_INVITE = "INVALID_INVITE"
+        const val CODE_INVALID_PAIRING = "INVALID_PAIRING"
         const val CODE_EMAIL_EXISTS = "EMAIL_EXISTS"
         const val CODE_LAST_ADMIN = "LAST_ADMIN"
         const val CODE_SELF_OPERATION = "SELF_OPERATION"
