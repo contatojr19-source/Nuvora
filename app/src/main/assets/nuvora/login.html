@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuvora — Login</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 1rem;
+    background: #f2f2f2; color: #1c1c1e; }
+  @media (prefers-color-scheme: dark) { body { background: #1c1c1e; color: #f2f2f7; } }
+  main { max-width: 420px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 1.5rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  @media (prefers-color-scheme: dark) { main { background: #2c2c2e; } }
+  h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+  .muted { color: #6e6e73; margin: 0 0 1rem; }
+  label { display: block; margin: .75rem 0; font-weight: 600; }
+  label span { display: block; margin-bottom: .25rem; }
+  input[type=email], input[type=password] {
+    width: 100%; box-sizing: border-box; padding: .6rem; font: inherit;
+    border: 1px solid #c7c7cc; border-radius: 8px; background: inherit; color: inherit; }
+  button { font: inherit; font-weight: 600; padding: .7rem 1.2rem; border: 0; border-radius: 8px;
+    background: #007aff; color: #fff; cursor: pointer; margin-top: 1rem; width: 100%; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .error { background: #fdecea; color: #b3261e; border-radius: 8px; padding: .75rem; margin: .75rem 0; }
+  .notice { background: #fff8e1; color: #7a5c00; border-radius: 8px; padding: .75rem; margin: .75rem 0; }
+  @media (prefers-color-scheme: dark) {
+    .error { background: #3d1a17; color: #ffb4a8; }
+    .notice { background: #3a2f00; color: #ffe08a; }
+  }
+  a { color: #007aff; }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-i18n="title">Nuvora</h1>
+  <p class="muted" data-i18n="intro">Sign in to your family cloud.</p>
+
+  <div id="setupNotice" class="notice" hidden>
+    <span data-i18n="notSetUp">Nuvora is not set up yet on this device.</span>
+    <a href="setup.html" data-i18n="goToSetup">Set it up first</a>
+  </div>
+
+  <form id="loginForm" novalidate>
+    <label><span data-i18n="email">Email</span>
+      <input id="email" name="email" type="email" autocomplete="username" required></label>
+    <label><span data-i18n="password">Password</span>
+      <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+    <div id="formError" class="error" hidden></div>
+    <button type="submit" id="submitBtn" data-i18n="submit">Sign in</button>
+  </form>
+
+  <section id="successPanel" hidden>
+    <h2 data-i18n="successTitle">Signed in</h2>
+    <p data-i18n="successText">Welcome back. Your files and photos live here — the family Drive arrives in the next step.</p>
+    <p><a href="index.html" data-i18n="goHome">Open Nuvora</a></p>
+  </section>
+</main>
+<script>
+'use strict';
+/**
+ * Login mínimo da família Nuvora (módulo M7, desenho §2c/§2d).
+ * Arquivo único, sem recursos externos. A sessão vem do cookie `nuvora_session`
+ * emitido pelo servidor — nenhum token é guardado no navegador.
+ * Catálogo inline EN + PT-BR, como no dashboard.html (directLinkCopy).
+ * O Drive/Fotos completo é Fase 3; esta página é só login.
+ */
+const STR = {
+  en: {
+    title: 'Nuvora',
+    intro: 'Sign in to your family cloud.',
+    notSetUp: 'Nuvora is not set up yet on this device.',
+    goToSetup: 'Set it up first',
+    email: 'Email',
+    password: 'Password',
+    submit: 'Sign in',
+    successTitle: 'Signed in',
+    successText: 'Welcome back. Your files and photos live here — the family Drive arrives in the next step.',
+    goHome: 'Open Nuvora',
+    errInvalid: 'Invalid email or password.',
+    errStatus: 'Could not reach the server. Check the connection and reload the page.',
+  },
+  'pt-BR': {
+    title: 'Nuvora',
+    intro: 'Entre na sua nuvem familiar.',
+    notSetUp: 'O Nuvora ainda não foi configurado neste aparelho.',
+    goToSetup: 'Configure primeiro',
+    email: 'E-mail',
+    password: 'Senha',
+    submit: 'Entrar',
+    successTitle: 'Login feito',
+    successText: 'Bem-vindo de volta. Seus arquivos e fotos ficam aqui — o Drive da família chega no próximo passo.',
+    goHome: 'Abrir o Nuvora',
+    errInvalid: 'E-mail ou senha inválidos.',
+    errStatus: 'Não foi possível falar com o servidor. Verifique a conexão e recarregue a página.',
+  },
+};
+/** Língua da página: pt-BR quando o navegador é pt, senão EN (como moduleConnectionLocale()). */
+function nuvoraLocale() {
+  const language = typeof navigator !== 'undefined' ? navigator.language : '';
+  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : 'en';
+}
+const T = STR[nuvoraLocale()] || STR.en;
+const $ = id => document.getElementById(id);
+/**
+ * Chama a API do próprio servidor, como api() do dashboard.html:
+ * header X-Homedroid-Request: 1 em toda requisição. O fetch usa o cookie
+ * de sessão do navegador (same-origin); nada é guardado no navegador.
+ */
+async function api(path, {method = 'GET', body} = {}) {
+  const res = await fetch(path, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {'X-Homedroid-Request': '1', ...(body === undefined ? {} : {'Content-Type': 'application/json'})},
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), {status: res.status, code: data.code, data});
+  return data;
+}
+async function loadStatus() {
+  try {
+    const status = await api('/api/nuvora/status');
+    if (!status.setupDone) $('setupNotice').hidden = false;
+  } catch (e) {
+    // Sem o status, o login continua tentando: o servidor responde o erro real.
+  }
+}
+async function submitLogin(event) {
+  event.preventDefault();
+  const errEl = $('formError');
+  errEl.hidden = true;
+  const btn = $('submitBtn');
+  btn.disabled = true;
+  try {
+    await api('/api/nuvora/login', {method: 'POST', body: {
+      email: $('email').value.trim(),
+      password: $('password').value,
+    }});
+    $('loginForm').hidden = true;
+    $('successPanel').hidden = false;
+  } catch (e) {
+    // Erro genérico de propósito: nunca dizer se o e-mail existe (desenho §2c).
+    errEl.textContent = T.errInvalid;
+    errEl.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+}
+function init() {
+  document.documentElement.lang = nuvoraLocale();
+  document.querySelectorAll('[data-i18n]').forEach(el => { const v = T[el.dataset.i18n]; if (v) el.textContent = v; });
+  $('loginForm').addEventListener('submit', submitLogin);
+  loadStatus();
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

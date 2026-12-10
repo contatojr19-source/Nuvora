@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuvora — Setup</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 1rem;
+    background: #f2f2f2; color: #1c1c1e; }
+  @media (prefers-color-scheme: dark) { body { background: #1c1c1e; color: #f2f2f7; } }
+  main { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 1.5rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  @media (prefers-color-scheme: dark) { main { background: #2c2c2e; } }
+  h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  .muted { color: #6e6e73; margin: 0 0 1rem; }
+  label { display: block; margin: .75rem 0; font-weight: 600; }
+  label span { display: block; margin-bottom: .25rem; }
+  input[type=text], input[type=email], input[type=password] {
+    width: 100%; box-sizing: border-box; padding: .6rem; font: inherit;
+    border: 1px solid #c7c7cc; border-radius: 8px; background: inherit; color: inherit; }
+  button { font: inherit; font-weight: 600; padding: .7rem 1.2rem; border: 0; border-radius: 8px;
+    background: #007aff; color: #fff; cursor: pointer; margin-top: 1rem; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .error { background: #fdecea; color: #b3261e; border-radius: 8px; padding: .75rem; margin: .75rem 0; }
+  .warn { background: #fff8e1; color: #7a5c00; border-radius: 8px; padding: .75rem; margin: .5rem 0; }
+  @media (prefers-color-scheme: dark) {
+    .error { background: #3d1a17; color: #ffb4a8; }
+    .warn { background: #3a2f00; color: #ffe08a; }
+  }
+  .vol { display: block; border: 1px solid #c7c7cc; border-radius: 8px; padding: .75rem; margin: .5rem 0; cursor: pointer; }
+  .vol input { margin-right: .5rem; }
+  .vol .free { color: #6e6e73; font-size: .9rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; margin: .5rem 0; }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+  a { color: #007aff; }
+  .hint { font-weight: 400; font-size: .85rem; color: #6e6e73; }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-i18n="title">Nuvora setup</h1>
+  <p class="muted" data-i18n="intro">Set up your family cloud on this device: pick the USB drive and create the administrator account.</p>
+
+  <div id="statusError" class="error" hidden></div>
+
+  <section id="donePanel" hidden>
+    <p data-i18n="alreadyDone">Nuvora is already set up on this device.</p>
+    <p><a href="login.html" data-i18n="goToLogin">Go to login</a></p>
+  </section>
+
+  <div id="setupBody" hidden>
+    <section>
+      <h2 data-i18n="diagnosis">This device</h2>
+      <dl id="diag"></dl>
+      <div id="issues"></div>
+    </section>
+
+    <section>
+      <h2 data-i18n="drive">Storage drive</h2>
+      <div id="volumes"></div>
+      <p id="noVolumes" class="warn" hidden data-i18n="noVolumes">No storage drive found. Connect the USB drive and reload this page.</p>
+    </section>
+
+    <form id="setupForm" novalidate>
+      <h2 data-i18n="admin">Administrator account</h2>
+      <label><span data-i18n="name">Name</span>
+        <input id="name" name="name" type="text" autocomplete="name" maxlength="64" required></label>
+      <label><span data-i18n="email">Email</span>
+        <input id="email" name="email" type="email" autocomplete="email" required></label>
+      <label><span data-i18n="password">Password</span>
+        <input id="password" name="password" type="password" autocomplete="new-password" required>
+        <span class="hint" data-i18n="passwordHint">At least 12 characters.</span></label>
+      <label><span data-i18n="confirmPassword">Confirm password</span>
+        <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required></label>
+      <div id="formError" class="error" hidden></div>
+      <button type="submit" id="submitBtn" data-i18n="submit">Create administrator and finish setup</button>
+    </form>
+  </div>
+
+  <section id="successPanel" hidden>
+    <h2 data-i18n="successTitle">Setup complete</h2>
+    <p data-i18n="successText">Your family cloud is ready. Sign in with the administrator account you just created.</p>
+    <p><a href="login.html" data-i18n="goToLogin">Go to login</a></p>
+  </section>
+</main>
+<script>
+'use strict';
+/**
+ * Assistente inicial do Nuvora (módulo M7, desenho §2g).
+ * Arquivo único, sem recursos externos: só chama a API do próprio servidor.
+ * O catálogo inline segue o padrão do dashboard.html (directLinkCopy):
+ * EN + PT-BR, língua por navigator.language, fallback EN.
+ */
+const STR = {
+  en: {
+    title: 'Nuvora setup',
+    intro: 'Set up your family cloud on this device: pick the USB drive and create the administrator account.',
+    alreadyDone: 'Nuvora is already set up on this device.',
+    goToLogin: 'Go to login',
+    diagnosis: 'This device',
+    model: 'Model',
+    abi: 'ABI',
+    ram: 'RAM',
+    drive: 'Storage drive',
+    noVolumes: 'No storage drive found. Connect the USB drive and reload this page.',
+    freeOf: '%1 free of %2',
+    notWritable: 'Not writable',
+    fat32Warning: 'FAT32 drive: single files are limited to 4 GB.',
+    admin: 'Administrator account',
+    name: 'Name',
+    email: 'Email',
+    password: 'Password',
+    passwordHint: 'At least 12 characters.',
+    confirmPassword: 'Confirm password',
+    submit: 'Create administrator and finish setup',
+    successTitle: 'Setup complete',
+    successText: 'Your family cloud is ready. Sign in with the administrator account you just created.',
+    errName: 'Enter a name (up to 64 characters).',
+    errEmail: 'Enter a valid email address.',
+    errPassword: 'Use a password of at least 12 characters.',
+    errPasswordMax: 'Password must be 128 characters or fewer.',
+    errMatch: 'Passwords do not match.',
+    errNoDrive: 'Select a storage drive.',
+    errStatus: 'Could not reach the server. Check the connection and reload the page.',
+    errSetup: 'Setup failed. Check the data and try again.',
+    issuesTitle: 'Warnings',
+  },
+  'pt-BR': {
+    title: 'Configuração do Nuvora',
+    intro: 'Configure sua nuvem familiar neste aparelho: escolha o HD USB e crie a conta do administrador.',
+    alreadyDone: 'O Nuvora já está configurado neste aparelho.',
+    goToLogin: 'Ir para o login',
+    diagnosis: 'Este aparelho',
+    model: 'Modelo',
+    abi: 'ABI',
+    ram: 'RAM',
+    drive: 'HD de armazenamento',
+    noVolumes: 'Nenhum HD encontrado. Conecte o HD USB e recarregue esta página.',
+    freeOf: '%1 livres de %2',
+    notWritable: 'Não gravável',
+    fat32Warning: 'HD em FAT32: cada arquivo fica limitado a 4 GB.',
+    admin: 'Conta do administrador',
+    name: 'Nome',
+    email: 'E-mail',
+    password: 'Senha',
+    passwordHint: 'Pelo menos 12 caracteres.',
+    confirmPassword: 'Confirmar senha',
+    submit: 'Criar administrador e concluir a configuração',
+    successTitle: 'Configuração concluída',
+    successText: 'Sua nuvem familiar está pronta. Entre com a conta de administrador que você acabou de criar.',
+    errName: 'Informe um nome (até 64 caracteres).',
+    errEmail: 'Informe um e-mail válido.',
+    errPassword: 'Use uma senha com pelo menos 12 caracteres.',
+    errPasswordMax: 'A senha deve ter no máximo 128 caracteres.',
+    errMatch: 'As senhas não conferem.',
+    errNoDrive: 'Selecione um HD de armazenamento.',
+    errStatus: 'Não foi possível falar com o servidor. Verifique a conexão e recarregue a página.',
+    errSetup: 'Falha na configuração. Confira os dados e tente novamente.',
+    issuesTitle: 'Avisos',
+  },
+};
+/** Língua da página: pt-BR quando o navegador é pt, senão EN (como moduleConnectionLocale()). */
+function nuvoraLocale() {
+  const language = typeof navigator !== 'undefined' ? navigator.language : '';
+  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : 'en';
+}
+const T = STR[nuvoraLocale()] || STR.en;
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+function fmtBytes(n) {
+  if (n == null || isNaN(n)) return '—';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let v = Number(n), i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return (v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + units[i];
+}
+/**
+ * Chama a API do próprio servidor, como api() do dashboard.html:
+ * header X-Homedroid-Request: 1 em toda requisição; em caso de erro, o Error
+ * carrega o `code` estável da API (mensagem em inglês, vinda do servidor).
+ */
+async function api(path, {method = 'GET', body} = {}) {
+  const res = await fetch(path, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {'X-Homedroid-Request': '1', ...(body === undefined ? {} : {'Content-Type': 'application/json'})},
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), {status: res.status, code: data.code, data});
+  return data;
+}
+function showError(el, err, fallback) {
+  // Mensagem da API em inglês + code estável; sem vazar detalhe interno.
+  const msg = err && err.message ? err.message : fallback;
+  const code = err && err.code ? ' (' + err.code + ')' : '';
+  el.textContent = msg + code;
+  el.hidden = false;
+}
+/** O diagnóstico pode vir em `status.diagnosis` ou no topo do `status` (desenho §2g). */
+function diagnosisOf(status) {
+  return status.diagnosis || status;
+}
+function renderDiagnosis(d) {
+  $('diag').innerHTML =
+    '<dt>' + esc(T.model) + '</dt><dd>' + esc(d.model || '—') + '</dd>' +
+    '<dt>' + esc(T.abi) + '</dt><dd>' + esc(d.abi || '—') + '</dd>' +
+    '<dt>' + esc(T.ram) + '</dt><dd>' + esc(d.ramMb != null ? d.ramMb + ' MB' : '—') + '</dd>';
+  const issues = Array.isArray(d.issues) ? d.issues : [];
+  $('issues').innerHTML = issues.length
+    ? '<div class="warn" role="status"><strong>' + esc(T.issuesTitle) + ':</strong><ul>' +
+      issues.map(i => '<li lang="en">' + esc(i) + '</li>').join('') + '</ul></div>'
+    : '';
+}
+function isFat32(filesystem) {
+  const fs = String(filesystem || '').trim().toLowerCase();
+  return fs === 'fat32' || fs === 'vfat';
+}
+function renderVolumes(volumes) {
+  const list = Array.isArray(volumes) ? volumes : [];
+  $('noVolumes').hidden = list.length > 0;
+  $('volumes').innerHTML = list.map((v, i) =>
+    '<label class="vol"><input type="radio" name="hd" value="' + esc(v.uuid) + '"' + (i === 0 ? ' checked' : '') + '>' +
+    '<strong>' + esc(v.label || v.uuid) + '</strong>' +
+    '<span class="free">' + esc(T.freeOf.replace('%1', fmtBytes(v.freeBytes)).replace('%2', fmtBytes(v.totalBytes))) + '</span>' +
+    (v.writable === false ? '<br><span class="free">' + esc(T.notWritable) + '</span>' : '') +
+    (isFat32(v.filesystem) ? '<br><span class="free">' + esc(T.fat32Warning) + '</span>' : '') +
+    '</label>').join('');
+}
+function selectedHd() {
+  const checked = document.querySelector('input[name="hd"]:checked');
+  return checked ? checked.value : '';
+}
+function validateForm() {
+  const name = $('name').value.trim();
+  if (!name || name.length > 64) return T.errName;
+  const email = $('email').value.trim();
+  if (!/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/.test(email)) return T.errEmail;
+  const password = $('password').value;
+  if (password.length < 12) return T.errPassword;
+  if (password.length > 128) return T.errPasswordMax;
+  if (password !== $('confirmPassword').value) return T.errMatch;
+  if (!selectedHd()) return T.errNoDrive;
+  return null;
+}
+async function loadStatus() {
+  let status;
+  try {
+    status = await api('/api/nuvora/status');
+  } catch (e) {
+    showError($('statusError'), e, T.errStatus);
+    return;
+  }
+  if (status.setupDone) {
+    $('donePanel').hidden = false;
+    return;
+  }
+  const d = diagnosisOf(status);
+  renderDiagnosis(d);
+  renderVolumes(d.volumes);
+  $('setupBody').hidden = false;
+}
+async function submitSetup(event) {
+  event.preventDefault();
+  const errEl = $('formError');
+  errEl.hidden = true;
+  const err = validateForm();
+  if (err) { errEl.textContent = err; errEl.hidden = false; return; }
+  const btn = $('submitBtn');
+  btn.disabled = true;
+  try {
+    // hdRoot carrega o UUID do volume escolhido (identificador estável; o
+    // servidor resolve o caminho — NuvoraSetupCore valida a seleção por UUID).
+    await api('/api/nuvora/setup', {method: 'POST', body: {
+      name: $('name').value.trim(),
+      email: $('email').value.trim(),
+      password: $('password').value,
+      confirmPassword: $('confirmPassword').value,
+      hdRoot: selectedHd(),
+    }});
+    $('setupBody').hidden = true;
+    $('successPanel').hidden = false;
+  } catch (e) {
+    showError(errEl, e, T.errSetup);
+  } finally {
+    btn.disabled = false;
+  }
+}
+function init() {
+  document.documentElement.lang = nuvoraLocale();
+  document.querySelectorAll('[data-i18n]').forEach(el => { const v = T[el.dataset.i18n]; if (v) el.textContent = v; });
+  $('setupForm').addEventListener('submit', submitSetup);
+  loadStatus();
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
