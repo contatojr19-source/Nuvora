@@ -1,6 +1,5 @@
 package dev.nuvora.mobile
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.database.Cursor
@@ -18,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import java.io.File
 import java.io.FileOutputStream
 
@@ -29,7 +30,7 @@ import java.io.FileOutputStream
  * usa o seletor do sistema e sobe por TUS com progresso. Miniaturas são
  * geradas localmente a partir dos bytes baixados (a API não tem thumbnail).
  */
-class FilesActivity : Activity() {
+class FilesActivity : ComponentActivity() {
 
     private enum class Mode { BROWSE, SEARCH, FAVORITES, RECENT, TRASH }
 
@@ -89,6 +90,18 @@ class FilesActivity : Activity() {
             return
         }
         client = loaded
+        // Voltar do sistema (botão e gesto): o onBackPressed() depreciado não é mais
+        // chamado para gestos a partir da API 33 (lint GestureBackNavigation). O
+        // dispatcher funciona em todas as APIs (minSdk 26) e usa o predictive back
+        // na 33+; ver navigateUp().
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!navigateUp()) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
         buildUi()
         refresh()
         refreshQuota()
@@ -258,20 +271,23 @@ class FilesActivity : Activity() {
         startActivity(intent)
     }
 
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
+    /**
+     * Volta um nível: sai do modo atual para a navegação, ou sobe uma pasta.
+     * Retorna false quando já está na raiz — aí o sistema fecha a tela.
+     */
+    private fun navigateUp(): Boolean {
         if (mode != Mode.BROWSE) {
             mode = Mode.BROWSE
             refresh()
-            return
+            return true
         }
         if (folderStack.isNotEmpty()) {
             folderStack.removeLast()
             folderTitles.removeLast()
             refresh()
-            return
+            return true
         }
-        super.onBackPressed()
+        return false
     }
 
     private fun showActions(file: NuvoraFile) {
