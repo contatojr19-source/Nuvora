@@ -104,7 +104,7 @@ class NuvoraAuth(private val store: NuvoraStore) {
             audit(userId, "login_failed", "user", userId, null, null)
             return null
         }
-        return row - "password_hash"
+        return row?.minus("password_hash")
     }
 
     /**

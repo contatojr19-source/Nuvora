@@ -54,7 +54,7 @@ class NuvoraUpload(
      */
     private val digests = java.util.concurrent.ConcurrentHashMap<String, MessageDigest>()
 
-    /** Despacha as rotas `/api/nuvora/upload/*` (o `seg` já vem sem o `upload`). */
+    /** Despacha as rotas /api/nuvora/upload/...` (o `seg` já vem sem o `upload`). */
     fun handle(r: Request, user: NuvoraRow, seg: List<String>): Response {
         return when {
             r.method == "POST" && seg == listOf("create") -> create(r, user)

@@ -70,7 +70,7 @@ class NuvoraFilesCoreTest {
         val now = 1_000_000_000_000L
         val day = 24L * 60 * 60 * 1000
         assertFalse(NuvoraFilesCore.isRetentionExpired(now - 29 * day, now))
-        assertFalse(NuvoraFilesCore.isRetentionExpired(now - 30 * day, now))
+        assertTrue(NuvoraFilesCore.isRetentionExpired(now - 30 * day, now))
         assertTrue(NuvoraFilesCore.isRetentionExpired(now - 30 * day - 1, now))
         assertTrue(NuvoraFilesCore.isRetentionExpired(now - 31 * day, now))
         assertFalse(NuvoraFilesCore.isRetentionExpired(null, now))

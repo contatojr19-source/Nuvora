@@ -89,7 +89,7 @@ class NuvoraFiles(
 ) {
     // --- arquivos ------------------------------------------------------------------------
 
-    /** Despacha as rotas `/api/nuvora/files/*` (o `seg` já vem sem o `files`). */
+    /** Despacha as rotas /api/nuvora/files/...` (o `seg` já vem sem o `files`). */
     fun handle(r: Request, user: NuvoraRow, seg: List<String>): Response {
         return when {
             r.method == "GET" && seg.isEmpty() -> list(r, user)
@@ -405,7 +405,7 @@ class NuvoraFiles(
 
     // --- álbuns -----------------------------------------------------------------------------
 
-    /** Despacha as rotas `/api/nuvora/albums/*` (o `seg` já vem sem o `albums`). */
+    /** Despacha as rotas /api/nuvora/albums/...` (o `seg` já vem sem o `albums`). */
     fun handleAlbum(r: Request, user: NuvoraRow, seg: List<String>): Response {
         return when {
             r.method == "GET" && seg.isEmpty() -> listAlbums(user)

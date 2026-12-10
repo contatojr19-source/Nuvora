@@ -24,16 +24,16 @@ class NuvoraApiError(
 
 /**
  * A API HTTP do Nuvora (módulo M3 da Fase 2, desenho §2c/§2d): roteamento
- * `/api/nuvora/*` + páginas `/nuvora/*`, com auth própria.
+ * /api/nuvora/...` + páginas /nuvora/...`, com auth própria.
  *
  * Separação do dashboard (desenho §2c, risco 2): as rotas Nuvora nunca passam
  * por `Dashboard.authorized()` nem aceitam a sessão `homedroid_session` — a
  * sessão Nuvora é outra (cookie `nuvora_session` ou `Authorization: Bearer`),
  * validada contra a tabela `sessions` do SQLite. Um membro da família
- * autenticado no Nuvora não alcança nenhuma rota `/api/*` do Homedroid.
+ * autenticado no Nuvora não alcança nenhuma rota /api/...` do Homedroid.
  *
  * - CSRF: [AuthSecurity.browserAllowed] é checado **antes** da auth própria,
- *   em toda rota `/api/nuvora/*` (o cliente web manda `X-Homedroid-Request: 1`,
+ *   em toda rota /api/nuvora/...` (o cliente web manda `X-Homedroid-Request: 1`,
  *   como o `api()` do `dashboard.html`).
  * - Rate limiting: segunda instância de [AuthSecurity] (`cfg.nuvoraAuth`),
  *   aplicada **só** a login, setup e aceite de convite (5 tentativas por peer,
@@ -45,12 +45,12 @@ class NuvoraApiError(
  *   no [NuvoraUpload]. Este arquivo só roteia e resolve sessão/admin.
  *
  * Sobre o cookie: o desenho pede `Path=/nuvora`, mas um cookie com esse
- * caminho **não** é enviado pelo navegador a `/api/nuvora/*` (o caminho do
+ * caminho **não** é enviado pelo navegador a /api/nuvora/...` (o caminho do
  * cookie precisa ser prefixo do caminho da requisição), e as páginas web
  * precisam dele justamente para chamar a API. Por isso o cookie sai com
  * `Path=/api/nuvora`: o escopo continua restrito (só a API Nuvora o recebe —
- * nunca as rotas `/api/*` do dashboard), e a sessão por cookie funciona no
- * navegador. As páginas em `/nuvora/*` não precisam do cookie.
+ * nunca as rotas /api/...` do dashboard), e a sessão por cookie funciona no
+ * navegador. As páginas em /nuvora/...` não precisam do cookie.
  */
 class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     private val appCtx: Context = ctx.applicationContext
@@ -69,7 +69,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
 
     /**
      * Entrada de tudo que é Nuvora: o `Dashboard` desvia para cá antes do gate
-     * `authorized(r)`. Páginas `/nuvora/*` são públicas; a API passa por CSRF
+     * `authorized(r)`. Páginas /nuvora/...` são públicas; a API passa por CSRF
      * e depois pelo roteamento com auth própria.
      */
     fun handle(r: Request): Response {
@@ -473,7 +473,8 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
                 throw NuvoraApiError(409, e.message ?: "conflict", CODE_EMAIL_EXISTS)
             is IllegalArgumentException ->
                 throw NuvoraApiError(400, "Invalid or expired invite", CODE_INVALID_INVITE)
-            e != null -> throw e
+            null -> Unit
+            else -> throw e
         }
         val created = userRow(userId!!)!!
         val sessionToken = auth.newSession(created["id"] as String, r.remote, r.headers["user-agent"])
@@ -646,7 +647,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
          */
         const val INVITE_QUOTA_META_PREFIX = "invite_quota:"
 
-        /** Headers das páginas `/nuvora/*` (mesmo CSP do dashboard, sem `frame-src`). */
+        /** Headers das páginas /nuvora/...` (mesmo CSP do dashboard, sem `frame-src`). */
         private val PAGE_HEADERS = mapOf(
             "Content-Security-Policy" to "default-src 'self'; img-src 'self' blob:; " +
                 "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; " +

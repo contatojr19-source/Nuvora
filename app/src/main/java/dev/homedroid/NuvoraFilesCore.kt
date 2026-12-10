@@ -111,7 +111,7 @@ object NuvoraFilesCore {
      * Item fora da lixeira (null) nunca expira.
      */
     fun isRetentionExpired(trashedAtMs: Long?, nowMs: Long, retentionDays: Int = TRASH_RETENTION_DAYS) =
-        trashedAtMs != null && nowMs - trashedAtMs > retentionDays * DAY_MS
+        trashedAtMs != null && nowMs - trashedAtMs >= retentionDays * DAY_MS
 
     /**
      * Se [id] é [ancestorId] ou um descendente dele. [ancestorsOfId] é a lista de
