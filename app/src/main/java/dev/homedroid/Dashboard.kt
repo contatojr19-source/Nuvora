@@ -38,6 +38,7 @@ class Dashboard(private val ctx: Context) {
     private val repeater = WifiRepeater.get(ctx)
     private val routines = Routines(ctx, ai)
     private val databases = Databases(paths, files, apps, deploys, alpine)
+    private val nuvora = NuvoraApi(ctx, paths, cfg)
     private val mcp = Mcp(ctx, cfg, files, ai) { route(it) }
     private val firewall: Firewall = Firewall(ctx) { domains.apply() }
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
@@ -72,11 +73,15 @@ class Dashboard(private val ctx: Context) {
         solver.stop()
         network.stop()
         databases.close()
+        nuvora.close()
         domains.stop()
         cluster.stop()
         DesktopLink.closeIfInitialized()
         http.stop()
     }
+
+    /** Uma passada de manutenção do Nuvora (o `ServerService` agenda no `scheduler`). */
+    fun runMaintenance() = nuvora.runMaintenance()
 
     private fun shareNetworks(): List<Cidr> = runCatching {
         val connectivity = ctx.getSystemService(ConnectivityManager::class.java)
@@ -115,6 +120,10 @@ class Dashboard(private val ctx: Context) {
         if (r.path == "/mcp" || r.path.startsWith("/mcp/")) return mcp.handle(r)
         // Deploy hooks for CI: authenticated by their own token or signature, not a session.
         if (r.path.startsWith("/hooks/")) return deployApi.hook(r)
+        // Nuvora (nuvem familiar): rotas e páginas próprias, com auth própria — fora do
+        // gate authorized(r) do dashboard; o NuvoraApi faz a checagem CSRF e a sessão.
+        if (r.path == "/nuvora" || r.path.startsWith("/nuvora/")) return nuvora.handle(r)
+        if (r.path.startsWith("/api/nuvora/")) return nuvora.handle(r)
         // A dashboard menu can be bookmarked on its own: /ai, /files, … (same page, same login).
         if (r.method == "GET") DirectLinksCore.tabForPath(r.path)?.let { return page(r) }
         if (!r.path.startsWith("/api/")) return Response.error(404, "not found")

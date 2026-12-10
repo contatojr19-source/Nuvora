@@ -11,6 +11,7 @@ const zlib = require('node:zlib');
 const F = require('./fixtures.cjs');
 const X = require('./extras.cjs');
 const S = require('./direct-share.cjs');
+const N = require('./nuvora.cjs');
 const CSP = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.wav': 'audio/wav', '.webm': 'video/webm'};
 // Direct links: a dashboard menu is also served on its own path (mirrors DirectLinksCore.kt).
@@ -61,6 +62,7 @@ function download(req, res, url, name, data, type) {
 function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} = {}) {
   const cluster = F.createCluster(), timers = new Set(), extras = X.createExtras();
   const directShare = S.createDirectShare();
+  const nuvora = N.createNuvora({send, fail, need});
   const later = (fn, ms = delayMs) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const phones = () => [cluster.self, ...cluster.members];
   const phoneById = id => need(phones().find(p => p.id === id), 'No such phone');
@@ -414,9 +416,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (!url.pathname.startsWith('/api/')) {
       if (method !== 'GET') fail(404, 'Not found');
-      const rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) || isTabPath(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
+      let rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) || isTabPath(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
+      // /nuvora serve o setup antes da configuração e o login depois dela (NuvoraApi.webPage).
+      if (url.pathname === '/nuvora' || url.pathname === '/nuvora/') rel = `nuvora/${nuvora.state.setupDone ? 'login' : 'setup'}.html`;
       const moduleIcon = /^module-icons\/[a-z0-9-]+\.png$/.test(rel);
-      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
+      const nuvoraPage = /^nuvora\/(setup|login)\.html$/.test(rel);
+      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !nuvoraPage && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
       const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
       const stat = fs.statSync(filename), key = stat.mtimeMs + ':' + stat.size;
       let entry = assets.get(filename);
@@ -428,6 +433,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     const {body: b, raw} = await readBody(req);
     if (url.pathname === '/api/login' && method === 'POST') { if (b.password !== cluster.self.password) fail(401, 'Wrong password'); return newSession(res); }
+    // Nuvora: auth própria, antes do gate do dashboard (Dashboard.kt desvia igual).
+    if (url.pathname === '/api/nuvora' || url.pathname.startsWith('/api/nuvora/')) {
+      return nuvora.handle(req, res, url, method, b, raw);
+    }
     if (!authorized(req)) fail(401, 'Log in first');
     let s = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), p = cluster.self;
     if (s[0] === 'nodes') { p = phoneById(s[1]); if (!p.online) fail(502, `${p.name} is offline or unreachable`); s = s.slice(2); }
@@ -806,6 +815,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   });
   server.on('close', () => { for (const timer of timers) clearTimeout(timer); });
   server.state = cluster;
+  server.nuvora = nuvora;
   return server;
 }
 module.exports = {createMockServer, CSP};
