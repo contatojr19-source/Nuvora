@@ -506,5 +506,28 @@
     <string name="apps_setup_login_err_rejected">%1$s rejected the login settings</string>
     <string name="apps_setup_login_err_unsupported">%1$s does not support login setup here</string>
     <string name="apps_setup_login_ready">%1$s login saved — now reachable on your network</string>
-    <string name="apps_setup_login_restarting">%1$s login saved; finishing network startup</string>
+    <string name="apps_setup_login_restarting">%1$s login saved — finishing network startup</string>
+    <!-- Nuvora (family cloud): setup wizard, drive, admin, storage alerts. -->
+    <string name="nuvora_title">Nuvora</string>
+    <string name="nuvora_setup_title">Set up Nuvora</string>
+    <string name="nuvora_setup_intro">Nuvora turns this phone into your family cloud. Connect a USB drive to store your photos and files.</string>
+    <string name="nuvora_setup_hd">Storage drive</string>
+    <string name="nuvora_setup_hd_empty">No USB drive found — connect one and try again</string>
+    <string name="nuvora_setup_hd_free">%1$s free of %2$s</string>
+    <string name="nuvora_setup_admin">Administrator account</string>
+    <string name="nuvora_setup_name">Name</string>
+    <string name="nuvora_setup_email">Email</string>
+    <string name="nuvora_setup_password">Password</string>
+    <string name="nuvora_setup_password_hint">At least 12 characters</string>
+    <string name="nuvora_setup_confirm_password">Confirm password</string>
+    <string name="nuvora_setup_create">Create administrator and finish setup</string>
+    <string name="nuvora_setup_done">Nuvora is ready — your family cloud is set up on %1$s</string>
+    <string name="nuvora_setup_err_already_done">Nuvora is already set up</string>
+    <string name="nuvora_setup_err_hd_missing">The selected drive is no longer connected</string>
+    <string name="nuvora_setup_err_hd_not_writable">The selected drive is not writable</string>
+    <string name="nuvora_setup_err_hd_no_space">The selected drive needs at least 1 GB free</string>
+    <string name="nuvora_storage_full">Storage is almost full (%1$d%% used)</string>
+    <string name="nuvora_hd_missing">USB drive disconnected — reconnect it to access your files</string>
+    <string name="nuvora_quota_exceeded">Storage quota exceeded</string>
+    <string name="nuvora_backup_done">Database backup saved</string>
 </resources>

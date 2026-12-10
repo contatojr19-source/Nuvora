@@ -206,6 +206,23 @@ class Config(ctx: Context) {
             }
         }
 
+    /**
+     * Estado do rate limiting do Nuvora (segunda instância de [AuthSecurity],
+     * separada da do dashboard): tentativas falhas de login, setup e convite
+     * por peer/global, com cooldown de 15 min. Persistido como JSON, no mesmo
+     * padrão de [dashboardAuth] — a instância é criada como
+     * `AuthSecurity(cfg.nuvoraAuth, persist = { cfg.nuvoraAuth = it })`.
+     * As sessões Nuvora em si vivem no SQLite ([NuvoraStore]), não aqui.
+     */
+    var nuvoraAuth: String
+        get() = prefs.getString("nuvora_auth_v2", "{}")!!
+        set(v) {
+            // Persist before accepting a new attempt, including across process death.
+            check(prefs.edit().putString("nuvora_auth_v2", v).commit()) {
+                "Could not persist Nuvora authentication state"
+            }
+        }
+
     /** The built-in MCP server (see [Mcp]); off until the user turns it on. */
     var mcpEnabled: Boolean
         get() = prefs.getBoolean("mcp", false)

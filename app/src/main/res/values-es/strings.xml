@@ -507,4 +507,26 @@
     <string name="apps_setup_login_err_unsupported">%1$s no admite configurar el acceso aquí</string>
     <string name="apps_setup_login_ready">Acceso a %1$s guardado; ya se puede usar desde tu red</string>
     <string name="apps_setup_login_restarting">Acceso a %1$s guardado; terminando el arranque de red</string>
+    <string name="nuvora_title">Nuvora</string>
+    <string name="nuvora_setup_title">Configurar Nuvora</string>
+    <string name="nuvora_setup_intro">Nuvora convierte este teléfono en la nube de tu familia. Conecta un disco USB para guardar tus fotos y archivos.</string>
+    <string name="nuvora_setup_hd">Disco de almacenamiento</string>
+    <string name="nuvora_setup_hd_empty">No se encontró ningún disco USB — conecta uno e inténtalo de nuevo</string>
+    <string name="nuvora_setup_hd_free">%1$s libres de %2$s</string>
+    <string name="nuvora_setup_admin">Cuenta del administrador</string>
+    <string name="nuvora_setup_name">Nombre</string>
+    <string name="nuvora_setup_email">Correo electrónico</string>
+    <string name="nuvora_setup_password">Contraseña</string>
+    <string name="nuvora_setup_password_hint">Al menos 12 caracteres</string>
+    <string name="nuvora_setup_confirm_password">Confirmar contraseña</string>
+    <string name="nuvora_setup_create">Crear administrador y terminar la configuración</string>
+    <string name="nuvora_setup_done">Nuvora está listo — tu nube familiar está configurada en %1$s</string>
+    <string name="nuvora_setup_err_already_done">Nuvora ya está configurado</string>
+    <string name="nuvora_setup_err_hd_missing">El disco seleccionado ya no está conectado</string>
+    <string name="nuvora_setup_err_hd_not_writable">El disco seleccionado no permite escritura</string>
+    <string name="nuvora_setup_err_hd_no_space">El disco seleccionado necesita al menos 1 GB libre</string>
+    <string name="nuvora_storage_full">Almacenamiento casi lleno (%1$d%% usado)</string>
+    <string name="nuvora_hd_missing">Disco USB desconectado — vuelve a conectarlo para acceder a tus archivos</string>
+    <string name="nuvora_quota_exceeded">Cuota de almacenamiento superada</string>
+    <string name="nuvora_backup_done">Copia de seguridad de la base de datos guardada</string>
 </resources>

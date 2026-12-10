@@ -497,5 +497,28 @@
     <string name="apps_setup_login_err_rejected">O %1$s recusou as configurações de login</string>
     <string name="apps_setup_login_err_unsupported">O %1$s não oferece configuração de login por aqui</string>
     <string name="apps_setup_login_ready">Login do %1$s salvo — já acessível na sua rede</string>
-    <string name="apps_setup_login_restarting">Login do %1$s salvo; concluindo inicialização na rede</string>
+    <string name="apps_setup_login_restarting">Login do %1$s salvo — concluindo a inicialização da rede</string>
+    <!-- Nuvora (nuvem familiar): assistente inicial, HD, admin, alertas de armazenamento. -->
+    <string name="nuvora_title">Nuvora</string>
+    <string name="nuvora_setup_title">Configurar o Nuvora</string>
+    <string name="nuvora_setup_intro">O Nuvora transforma este celular na nuvem da sua família. Conecte um HD USB para guardar suas fotos e arquivos.</string>
+    <string name="nuvora_setup_hd">HD de armazenamento</string>
+    <string name="nuvora_setup_hd_empty">Nenhum HD USB encontrado — conecte um e tente novamente</string>
+    <string name="nuvora_setup_hd_free">%1$s livres de %2$s</string>
+    <string name="nuvora_setup_admin">Conta do administrador</string>
+    <string name="nuvora_setup_name">Nome</string>
+    <string name="nuvora_setup_email">E-mail</string>
+    <string name="nuvora_setup_password">Senha</string>
+    <string name="nuvora_setup_password_hint">Pelo menos 12 caracteres</string>
+    <string name="nuvora_setup_confirm_password">Confirmar senha</string>
+    <string name="nuvora_setup_create">Criar administrador e concluir a configuração</string>
+    <string name="nuvora_setup_done">Nuvora pronto — sua nuvem familiar está configurada em %1$s</string>
+    <string name="nuvora_setup_err_already_done">O Nuvora já está configurado</string>
+    <string name="nuvora_setup_err_hd_missing">O HD selecionado não está mais conectado</string>
+    <string name="nuvora_setup_err_hd_not_writable">O HD selecionado não permite escrita</string>
+    <string name="nuvora_setup_err_hd_no_space">O HD selecionado precisa de pelo menos 1 GB livre</string>
+    <string name="nuvora_storage_full">Armazenamento quase cheio (%1$d%% usado)</string>
+    <string name="nuvora_hd_missing">HD USB desconectado — reconecte-o para acessar seus arquivos</string>
+    <string name="nuvora_quota_exceeded">Cota de armazenamento excedida</string>
+    <string name="nuvora_backup_done">Backup do banco de dados salvo</string>
 </resources>

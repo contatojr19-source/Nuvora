@@ -520,4 +520,26 @@
     <string name="apps_romm_resource_note">يبقى MariaDB وعمليات Python في الذاكرة؛ ويستهلك جلب بيانات مكتبة جديدة نواة معالجة لبعض الوقت.</string>
     <string name="apps_fireshare_description">شارك مقاطع اللعب والفيديو في معرض يمكن تصفّحه. يفحص Fireshare مجلد الفيديو، وينشئ صورًا مصغّرة، ويقدّم روابط عامة ووسومًا وصفحات للألعاب. سجّل الدخول بكلمة مرور المسؤول الظاهرة في بيانات الاتصال وغيّرها بعد أول دخول.</string>
     <string name="apps_fireshare_resource_note">نحو 200 MB في وضع الخمول؛ ويستهلك إنشاء الصور المصغّرة والمعاينات المحوّلة نواة معالجة لبعض الوقت.</string>
+    <string name="nuvora_title">Nuvora</string>
+    <string name="nuvora_setup_title">إعداد Nuvora</string>
+    <string name="nuvora_setup_intro">يحوّل Nuvora هذا الهاتف إلى سحابة عائلتك. وصّل قرص USB لتخزين صورك وملفاتك.</string>
+    <string name="nuvora_setup_hd">قرص التخزين</string>
+    <string name="nuvora_setup_hd_empty">لم يتم العثور على قرص USB — وصّل قرصًا وحاول مجددًا</string>
+    <string name="nuvora_setup_hd_free">%1$s متاحة من %2$s</string>
+    <string name="nuvora_setup_admin">حساب المسؤول</string>
+    <string name="nuvora_setup_name">الاسم</string>
+    <string name="nuvora_setup_email">البريد الإلكتروني</string>
+    <string name="nuvora_setup_password">كلمة المرور</string>
+    <string name="nuvora_setup_password_hint">12 حرفًا على الأقل</string>
+    <string name="nuvora_setup_confirm_password">تأكيد كلمة المرور</string>
+    <string name="nuvora_setup_create">إنشاء المسؤول وإنهاء الإعداد</string>
+    <string name="nuvora_setup_done">Nuvora جاهز — تم إعداد سحابة عائلتك على %1$s</string>
+    <string name="nuvora_setup_err_already_done">تم إعداد Nuvora بالفعل</string>
+    <string name="nuvora_setup_err_hd_missing">القرص المحدد لم يعد متصلًا</string>
+    <string name="nuvora_setup_err_hd_not_writable">القرص المحدد غير قابل للكتابة</string>
+    <string name="nuvora_setup_err_hd_no_space">يحتاج القرص المحدد إلى 1 GB فارغة على الأقل</string>
+    <string name="nuvora_storage_full">التخزين يكاد يمتلئ (%1$d%% مستخدم)</string>
+    <string name="nuvora_hd_missing">تم فصل قرص USB — أعد توصيله للوصول إلى ملفاتك</string>
+    <string name="nuvora_quota_exceeded">تم تجاوز حصة التخزين</string>
+    <string name="nuvora_backup_done">تم حفظ نسخة قاعدة البيانات الاحتياطية</string>
 </resources>
