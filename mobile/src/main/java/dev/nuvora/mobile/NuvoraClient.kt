@@ -37,6 +37,9 @@ class NuvoraClient(
         token = null
     }
 
+    /** O token de sessão atual (para guardar no [SessionStore] após o login). */
+    fun sessionToken(): String? = token
+
     // --- status e sessão ----------------------------------------------------
 
     /** `GET /api/nuvora/status` (público): confirma que é um servidor Nuvora. */
@@ -147,6 +150,19 @@ class NuvoraClient(
     /** `DELETE /api/nuvora/files/{id}`: exclusão permanente (só da lixeira). */
     fun delete(id: String) {
         request("DELETE", "/api/nuvora/files/${encode(id)}")
+    }
+
+    /**
+     * `GET /api/nuvora/trash`: arquivos na lixeira (do usuário; o admin vê
+     * os de todos). Paginação com `limit` (máx. 200 no servidor) e `offset`.
+     */
+    fun listTrash(limit: Int? = null, offset: Long? = null): List<NuvoraFile> {
+        val params = LinkedHashMap<String, String>()
+        limit?.let { params["limit"] = it.toString() }
+        offset?.let { params["offset"] = it.toString() }
+        val json = json("GET", "/api/nuvora/trash" + queryString(params))
+        return json.optJSONArray("files").orEmpty()
+            .map { NuvoraFile.fromJson(it as JSONObject) }
     }
 
     /**

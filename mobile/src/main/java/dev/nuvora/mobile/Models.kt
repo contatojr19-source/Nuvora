@@ -61,6 +61,18 @@ data class NuvoraUser(
     /** Quota 0 = ilimitada (admin). */
     val hasUnlimitedQuota: Boolean get() = quotaBytes == 0L
 
+    /** Serializa o usuário para guardar no [SessionStore] (sem senha). */
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("email", email)
+        .put("role", role)
+        .put("quotaBytes", quotaBytes)
+        .put("usedBytes", usedBytes)
+        .put("disabled", disabled)
+        .put("createdAt", createdAt)
+        .put("updatedAt", updatedAt)
+
     companion object {
         fun fromJson(json: JSONObject): NuvoraUser = NuvoraUser(
             id = json.getString("id"),

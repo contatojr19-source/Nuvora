@@ -234,3 +234,41 @@ test("website locale routes expose a scalable language selector", () => {
   assert.doesNotMatch(englishFaq, /Is Homedroid available in Portuguese/i);
   assert.doesNotMatch(portugueseFaq, /O Homedroid está disponível em português/i);
 });
+
+// --- Módulo :mobile (Nuvora) -------------------------------------------------
+// O app do celular tem catálogo próprio (EN + PT-BR) e segue as mesmas regras
+// de paridade do app principal: toda chave em inglês tem tradução em PT-BR,
+// sem mudar placeholders, e toda referência R.string.* no Kotlin existe.
+
+const MOBILE_EN = path.join(root, "mobile/src/main/res/values/strings.xml");
+const MOBILE_PT = path.join(root, "mobile/src/main/res/values-pt-rBR/strings.xml");
+const MOBILE_SRC = path.join(root, "mobile/src/main/java/dev/nuvora/mobile");
+
+test("mobile module: Portuguese translates every English string", () => {
+  const en = catalog(read(MOBILE_EN)).strings;
+  const pt = catalog(read(MOBILE_PT)).strings;
+  const missing = [...en.keys()].filter((k) => !pt.has(k));
+  const extra = [...pt.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `missing mobile pt-BR strings: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `unknown mobile pt-BR strings: ${extra.join(", ")}`);
+  for (const [key, body] of pt) {
+    assert.ok(body.trim().length > 0, `mobile ${key} is empty`);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `mobile ${key} changed its placeholders`);
+  }
+});
+
+test("mobile module: Portuguese plurals preserve arguments", () => {
+  assertPluralCatalog(catalog(read(MOBILE_EN)).plurals, catalog(read(MOBILE_PT)).plurals, "pt-BR");
+});
+
+test("mobile module: every R.string reference exists in the English catalogue", () => {
+  const en = catalog(read(MOBILE_EN)).strings;
+  const referenced = new Set();
+  for (const file of fs.readdirSync(MOBILE_SRC).filter((f) => f.endsWith(".kt"))) {
+    const source = read(path.join(MOBILE_SRC, file));
+    for (const m of source.matchAll(/R\.string\.([A-Za-z0-9_]+)/g)) referenced.add(m[1]);
+  }
+  assert.ok(referenced.size > 0, "no R.string references found in the mobile module");
+  const missing = [...referenced].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `mobile strings referenced but not defined: ${missing.join(", ")}`);
+});

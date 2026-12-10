@@ -1,5 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nuvora</string>
-    <string name="mobile_placeholder">Nuvora — em breve</string>
+
+    <!-- Login -->
+    <string name="login_title">Entrar no Nuvora</string>
+    <string name="server_address">Endereço do servidor</string>
+    <string name="server_address_hint">http://192.168.1.10:8800</string>
+    <string name="email">E-mail</string>
+    <string name="password">Senha</string>
+    <string name="sign_in">Entrar</string>
+    <string name="scan_qr">Escanear QR</string>
+    <string name="paste_pair_link">Colar link de pareamento</string>
+    <string name="paste_link_hint">nuvora://pair?u=...&amp;t=... ou https://.../nuvora/pair?t=...</string>
+    <string name="pairing_ok">Link de pareamento aceito para %1$s</string>
+    <string name="invalid_pair_link">Esse link de pareamento não é válido</string>
+    <string name="no_scanner">Nenhum leitor de QR instalado — digite o endereço ou cole o link de pareamento</string>
+
+    <!-- Erros -->
+    <string name="error_invalid_address">Digite um endereço de servidor válido, como http://192.168.1.10:8800</string>
+    <string name="error_not_nuvora">Esse endereço não respondeu como um servidor Nuvora</string>
+    <string name="error_setup_not_done">O servidor ainda não concluiu a configuração</string>
+    <string name="error_invalid_credentials">E-mail ou senha inválidos</string>
+    <string name="error_too_many_attempts">Muitas tentativas — tente novamente em %1$d segundos</string>
+    <string name="error_no_connection">Sem conexão com o servidor — confira o endereço e a rede</string>
+    <string name="error_quota">Sem espaço suficiente no servidor para este arquivo</string>
+    <string name="error_generic">Algo deu errado: %1$s</string>
+
+    <!-- Comum -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Salvar</string>
+    <string name="create">Criar</string>
+    <string name="loading">Carregando…</string>
+    <string name="search">Buscar</string>
+
+    <!-- Arquivos -->
+    <string name="files_title">Arquivos</string>
+    <string name="search_hint">Buscar arquivos</string>
+    <string name="tab_all">Todos</string>
+    <string name="tab_favorites">Favoritos</string>
+    <string name="tab_recent">Recentes</string>
+    <string name="tab_trash">Lixeira</string>
+    <string name="folder_empty">Esta pasta está vazia</string>
+    <string name="trash_empty">A lixeira está vazia</string>
+    <string name="folder">Pasta</string>
+    <string name="photo">Foto</string>
+    <string name="video">Vídeo</string>
+    <string name="create_folder">Nova pasta</string>
+    <string name="folder_name">Nome da pasta</string>
+    <string name="rename">Renomear</string>
+    <string name="move_to_trash">Mover para a lixeira</string>
+    <string name="restore">Restaurar</string>
+    <string name="delete_forever">Excluir para sempre</string>
+    <string name="delete_confirm">Excluir %1$s para sempre? Não dá para desfazer.</string>
+    <string name="favorite">Favoritar</string>
+    <string name="unfavorite">Remover favorito</string>
+    <string name="upload">Enviar</string>
+    <string name="uploading">Enviando %1$s (%2$d%%)</string>
+    <string name="upload_done">Envio concluído</string>
+    <string name="upload_duplicate">Envio concluído — este arquivo já existia no servidor</string>
+    <string name="upload_failed">Falha no envio: %1$s</string>
+    <string name="quota_used">Usados %1$s de %2$s</string>
+    <string name="quota_unlimited">Usados %1$s (ilimitado)</string>
+    <string name="photo_viewer_error">Não foi possível abrir este arquivo</string>
+
+    <!-- Ajustes -->
+    <string name="settings">Ajustes</string>
+    <string name="server_info">Servidor: %1$s (versão %2$s)</string>
+    <string name="backup_enable">Fazer backup das fotos e vídeos da câmera</string>
+    <string name="backup_wifi_only">Somente no Wi-Fi</string>
+    <string name="backup_now">Fazer backup agora</string>
+    <string name="backup_started">Backup iniciado</string>
+    <string name="backup_done">Backup concluído: %1$d arquivo(s) novo(s) enviado(s)</string>
+    <string name="backup_permission_needed">Permita o acesso a fotos e vídeos para ligar o backup</string>
+    <string name="change_password">Trocar senha</string>
+    <string name="current_password">Senha atual</string>
+    <string name="new_password">Nova senha</string>
+    <string name="confirm_password">Confirmar senha</string>
+    <string name="password_changed">Senha alterada</string>
+    <string name="sign_out">Sair</string>
+    <string name="sign_out_all">Sair de todos os aparelhos</string>
+    <string name="signed_out">Sessão encerrada</string>
+
+    <!-- Administração -->
+    <string name="admin">Administração</string>
+    <string name="users">Usuários</string>
+    <string name="invites">Convites</string>
+    <string name="sessions">Sessões</string>
+    <string name="audit">Auditoria</string>
+    <string name="create_invite">Novo convite</string>
+    <string name="invite_created">Convite criado — compartilhe este link uma vez: %1$s</string>
+    <string name="invite_used">Usado</string>
+    <string name="invite_pending">Pendente</string>
+    <string name="role_member">Membro</string>
+    <string name="role_admin">Administrador</string>
+    <string name="quota_mb">Quota em MB (0 = ilimitada)</string>
+    <string name="user_name">Nome</string>
+    <string name="disabled">Desabilitado</string>
+    <string name="delete_user">Excluir usuário</string>
+    <string name="delete_user_confirm">Excluir o usuário %1$s?</string>
+    <string name="revoke">Revogar</string>
+    <string name="revoke_confirm">Revogar este(a) %1$s?</string>
+    <string name="no_users">Nenhum usuário</string>
+    <string name="no_invites">Nenhum convite</string>
+    <string name="no_sessions">Nenhuma sessão ativa</string>
+    <string name="no_audit_events">Nenhum evento de auditoria</string>
+    <string name="notification_channel">Backup</string>
+    <string name="notification_backup_title">Backup do Nuvora</string>
 </resources>
