@@ -62,6 +62,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     private val upload = NuvoraUpload(store, auth, setup)
     private val rateLimit = AuthSecurity(cfg.nuvoraAuth, persist = { cfg.nuvoraAuth = it })
     private val config = cfg
+    private val tailscale = Tailscale(paths, config)
 
     /** Páginas web da família, lidas uma vez dos assets (só mudam com o app). */
     private val setupPage by lazy { appCtx.assets.open("nuvora/setup.html").use { it.readBytes() } }
@@ -142,6 +143,8 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             r.method == "GET" && seg == listOf("audit") -> audit(r)
             r.method == "POST" && seg == listOf("pairing") -> createPairing(r)
             r.method == "GET" && seg.size == 2 && seg[0] == "pairing" -> validatePairing(r, seg[1])
+            r.method == "GET" && seg == listOf("remote-access") -> remoteAccess(r)
+            r.method == "POST" && seg == listOf("remote-access") -> setRemoteAccess(r)
             r.method == "GET" && seg == listOf("trash") -> files.trash(r, requireSession(r))
             seg.firstOrNull() == "files" -> files.handle(r, requireSession(r), seg.drop(1))
             seg.firstOrNull() == "upload" -> upload.handle(r, requireSession(r), seg.drop(1))
@@ -656,6 +659,55 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     }
 
     /**
+     * `GET /api/nuvora/remote-access` (admin): o estado do acesso remoto —
+     * o formato do [NuvoraRemoteAccessCore.response], montado a partir de
+     * `Config.tailscaleServe`/`tailscaleHostname` e do [Tailscale.status].
+     * Com o módulo desligado, o status não é lido: a resposta diz
+     * `tailscaleEnabled=false` e `state=Stopped`.
+     */
+    private fun remoteAccess(r: Request): Response {
+        requireAdmin(requireSession(r))
+        return Response.json(remoteAccessJson())
+    }
+
+    /** O corpo do acesso remoto, no formato do GET (ver [remoteAccess]). */
+    private fun remoteAccessJson(): JSONObject {
+        val enabled = config.tailscaleEnabled
+        val status = if (enabled) tailscale.status() else JSONObject().put("state", "Stopped")
+        return NuvoraRemoteAccessCore.response(enabled, config.tailscaleServe, config.tailscaleHostname, status)
+    }
+
+    /**
+     * `POST /api/nuvora/remote-access` (admin, corpo `{serve}`): troca o modo
+     * de publicação do painel (`off`, `tailnet` ou `funnel`) e aplica em
+     * background com `tailscale.apply()` — o mesmo que o `tailscaleRoute` do
+     * Dashboard faz: sem restart, só o apply; o proxy não muda aqui. A
+     * resposta traz o formato do GET com o estado como ele está agora: o
+     * apply é assíncrono, então `state` e `publicUrl` podem ainda mostrar o
+     * estado anterior até o `tailscale up` terminar — o cliente lê de novo
+     * com o GET para confirmar.
+     *
+     * Rate limit: a mesma instância do login (`rateLimit`): um peer bloqueado
+     * por falhas de login recebe 429 aqui também; o POST de um admin conta
+     * como sucesso e zera o contador, como no login.
+     */
+    private fun setRemoteAccess(r: Request): Response {
+        requireAdmin(requireSession(r))
+        val result = rateLimit.password(r.client) { true }
+        if (!result.accepted) return rateLimited(result)
+        val serve = r.json().optString("serve")
+        if (!NuvoraRemoteAccessCore.isValidServe(serve)) {
+            throw NuvoraApiError(400, "Invalid serve mode", CODE_INVALID_SERVE)
+        }
+        if (!config.tailscaleEnabled) {
+            throw NuvoraApiError(409, "Turn on the Tailscale module first", CODE_TAILSCALE_DISABLED)
+        }
+        config.tailscaleServe = serve
+        Thread({ tailscale.apply() }, "tailscale-up").apply { isDaemon = true; start() }
+        return Response.json(remoteAccessJson())
+    }
+
+    /**
      * Endereço-base do servidor como visto na requisição: esquema + header
      * `Host` como veio. O esquema é https só quando a origem é https (o
      * mesmo sinal do `Secure` do cookie de sessão); sem ele, http. A porta
@@ -778,6 +830,8 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         const val CODE_INVALID_CURRENT_PASSWORD = "INVALID_CURRENT_PASSWORD"
         const val CODE_INVALID_INVITE = "INVALID_INVITE"
         const val CODE_INVALID_PAIRING = "INVALID_PAIRING"
+        const val CODE_INVALID_SERVE = "INVALID_SERVE"
+        const val CODE_TAILSCALE_DISABLED = "TAILSCALE_DISABLED"
         const val CODE_EMAIL_EXISTS = "EMAIL_EXISTS"
         const val CODE_LAST_ADMIN = "LAST_ADMIN"
         const val CODE_SELF_OPERATION = "SELF_OPERATION"

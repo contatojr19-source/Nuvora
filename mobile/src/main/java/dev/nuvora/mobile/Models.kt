@@ -299,6 +299,45 @@ data class UserUpdate(
     val disabled: Boolean? = null,
 )
 
+/**
+ * Estado do acesso remoto (`GET /api/nuvora/remote-access`, admin; o POST
+ * com `{serve}` devolve o mesmo formato). `publicUrl` é
+ * `https://<hostname>.<tailnet>.ts.net` quando `serve` é `"funnel"` e o
+ * Tailscale está Running; senão null. `tailnet` é derivado do `publicUrl`
+ * (ou do campo `tailnet`, quando o servidor o mandar).
+ */
+data class RemoteAccessStatus(
+    val tailscaleEnabled: Boolean,
+    val serve: String,
+    val hostname: String,
+    val publicUrl: String?,
+    val state: String,
+    val authUrl: String?,
+    val loginRequired: Boolean,
+    val tailnet: String? = null,
+) {
+    /** Verdadeiro quando o Funnel está publicado e a URL pública existe. */
+    val isPublic: Boolean get() = serve == "funnel" && publicUrl != null
+
+    companion object {
+        fun fromJson(json: JSONObject): RemoteAccessStatus {
+            val publicUrl = json.optString("publicUrl").takeIf { it.isNotEmpty() }
+            val tailnet = json.optString("tailnet").takeIf { it.isNotEmpty() }
+                ?: publicUrl?.let { RemoteAccessCore.tailnetFromPublicUrl(it) }
+            return RemoteAccessStatus(
+                tailscaleEnabled = json.optBoolean("tailscaleEnabled", false),
+                serve = json.optString("serve", "off").takeIf { it.isNotEmpty() } ?: "off",
+                hostname = json.optString("hostname", ""),
+                publicUrl = publicUrl,
+                state = json.optString("state", ""),
+                authUrl = json.optString("authUrl").takeIf { it.isNotEmpty() },
+                loginRequired = json.optBoolean("loginRequired", false),
+                tailnet = tailnet,
+            )
+        }
+    }
+}
+
 internal fun JSONArray?.orEmpty(): List<Any> {
     if (this == null) return emptyList()
     val out = ArrayList<Any>(length())

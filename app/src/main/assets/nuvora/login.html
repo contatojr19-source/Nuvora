@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -34,26 +34,26 @@
 <body>
 <main>
   <h1 data-i18n="title">Nuvora</h1>
-  <p class="muted" data-i18n="intro">Sign in to your family cloud.</p>
+  <p class="muted" data-i18n="intro">Entre na sua nuvem familiar.</p>
 
   <div id="setupNotice" class="notice" hidden>
-    <span data-i18n="notSetUp">Nuvora is not set up yet on this device.</span>
-    <a href="setup.html" data-i18n="goToSetup">Set it up first</a>
+    <span data-i18n="notSetUp">O Nuvora ainda não foi configurado neste aparelho.</span>
+    <a href="setup.html" data-i18n="goToSetup">Configure primeiro</a>
   </div>
 
   <form id="loginForm" novalidate>
-    <label><span data-i18n="email">Email</span>
+    <label><span data-i18n="email">E-mail</span>
       <input id="email" name="email" type="email" autocomplete="username" required></label>
-    <label><span data-i18n="password">Password</span>
+    <label><span data-i18n="password">Senha</span>
       <input id="password" name="password" type="password" autocomplete="current-password" required></label>
     <div id="formError" class="error" hidden></div>
-    <button type="submit" id="submitBtn" data-i18n="submit">Sign in</button>
+    <button type="submit" id="submitBtn" data-i18n="submit">Entrar</button>
   </form>
 
   <section id="successPanel" hidden>
-    <h2 data-i18n="successTitle">Signed in</h2>
-    <p data-i18n="successText">Welcome back. Your files and photos live here — the family Drive arrives in the next step.</p>
-    <p><a href="index.html" data-i18n="goHome">Open Nuvora</a></p>
+    <h2 data-i18n="successTitle">Login feito</h2>
+    <p data-i18n="successText">Bem-vindo de volta. Seus arquivos e fotos ficam aqui — o Drive da família chega no próximo passo.</p>
+    <p><a href="index.html" data-i18n="goHome">Abrir o Nuvora</a></p>
   </section>
 </main>
 <script>
@@ -95,12 +95,12 @@ const STR = {
     errStatus: 'Não foi possível falar com o servidor. Verifique a conexão e recarregue a página.',
   },
 };
-/** Língua da página: pt-BR quando o navegador é pt, senão EN (como moduleConnectionLocale()). */
+/** Língua da página: EN quando o navegador é inglês, senão PT-BR (padrão). */
 function nuvoraLocale() {
   const language = typeof navigator !== 'undefined' ? navigator.language : '';
-  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : 'en';
+  return /^en(?:-|$)/i.test(language) ? 'en' : 'pt-BR';
 }
-const T = STR[nuvoraLocale()] || STR.en;
+const T = STR[nuvoraLocale()] || STR['pt-BR'];
 const $ = id => document.getElementById(id);
 /**
  * Chama a API do próprio servidor, como api() do dashboard.html:

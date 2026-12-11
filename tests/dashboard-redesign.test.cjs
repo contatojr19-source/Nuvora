@@ -591,6 +591,52 @@ test('Tailscale settings list every installed app and save each app route', asyn
   assert.deepEqual(JSON.parse(JSON.stringify((await body).appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
 });
 
+test('the Tailscale dialog and card are translated to PT-BR', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const elements = {
+    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, clearAuthKey: {checked: false},
+    serve: {value: 'funnel'}, exitNode: {checked: false}, routes: {value: ''}, tags: {value: ''}, proxy: {checked: false},
+    route_vaultwarden: {value: 'tailnet'},
+  };
+  const form = {innerHTML: '', elements, textContent: ''};
+  const dialog = {returnValue: '', showModal() { this.open = true; }};
+  const apps = [{id: 'vaultwarden', name: 'Vaultwarden', installed: true, port: 8000}];
+  const tailscale = {hostname: 'homedroid', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'funnel',
+    proxy: false, proxyPort: 1055, appRoutes: {vaultwarden: 'tailnet'}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'pt-BR'},
+    moduleConnectionLocale: () => 'pt-BR',
+    findMod: id => id === 'tailscale' ? {id, tailscale} : null,
+    modules: {core: [], apps},
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.tailscaleDialog = tailscaleDialog;\nthis.tailscaleInfo = tailscaleInfo;', ctx);
+  ctx.tailscaleDialog(false);
+  assert.match(form.innerHTML, /Configurações do Tailscale/);
+  assert.match(form.innerHTML, /Nome do aparelho/);
+  assert.match(form.innerHTML, /Chave de autenticação \(opcional\)/);
+  assert.match(form.innerHTML, /Endereço HTTPS deste painel/);
+  assert.match(form.innerHTML, /<option value="off">Desligado<\/option>/);
+  assert.match(form.innerHTML, /<option value="tailnet">Só na Tailnet \(Tailscale Serve\)<\/option>/);
+  assert.match(form.innerHTML, /<option value="funnel">Internet pública \(Tailscale Funnel\)<\/option>/);
+  assert.match(form.innerHTML, /Dá ao painel um endereço https:\/\/…ts\.net/);
+  assert.match(form.innerHTML, /Oferecer este aparelho como nó de saída/);
+  assert.match(form.innerHTML, /Proxy local na porta 1055/);
+  assert.match(form.innerHTML, /Salvar/);
+  assert.doesNotMatch(form.innerHTML, /Device name|Turn on Tailscale|HTTPS address for this dashboard/);
+  const login = ctx.tailscaleInfo({serve: 'off', hasAuthKey: false, status: {state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1'}});
+  assert.match(login, /Entre para adicionar este aparelho à sua tailnet/);
+  assert.match(login, /Entrar no Tailscale/);
+  assert.match(login, /Precisa de login/);
+  const running = ctx.tailscaleInfo({serve: 'funnel', exitNode: true, status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
+    ips: ['100.101.102.103'], peers: 2, peersOnline: 1, serveUrl: 'https://homedroid.tail1234.ts.net', routes: [], serveWarnings: []}});
+  assert.match(running, /Conectado/);
+  assert.match(running, /1 de 2 aparelhos online/);
+  assert.match(running, /HTTPS pública/);
+  assert.match(running, /Nó de saída/);
+});
+
 test('the Tailscale card links each app route and warns about port conflicts', () => {
   const start = script.indexOf('// ---- Tailscale');
   const end = script.indexOf('// ---- Setup guides', start);

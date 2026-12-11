@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nuvora — Pair a phone</title>
+<title>Nuvora — Parear um celular</title>
 <style>
   :root { color-scheme: light dark; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 1rem;
@@ -33,19 +33,19 @@
 </head>
 <body>
 <main>
-  <h1 data-i18n="title">Pair a phone</h1>
-  <p class="muted" data-i18n="intro">Scan this code with the Nuvora app to pair it with this server. The code works once and expires in 15 minutes.</p>
+  <h1 data-i18n="title">Parear um celular</h1>
+  <p class="muted" data-i18n="intro">Leia este código com o app Nuvora para pareá-lo com este servidor. O código vale uma vez e expira em 15 minutos.</p>
 
   <div id="pairError" class="error" hidden></div>
 
   <section id="pairBody" hidden>
     <div id="qrBox"></div>
     <dl>
-      <div><dt data-i18n="address">Server address</dt><dd><code id="serverUrl"></code></dd></div>
-      <div><dt data-i18n="token">Pairing token</dt><dd><code id="pairToken"></code></dd></div>
-      <div><dt data-i18n="expires">Expires</dt><dd id="expiresText"></dd></div>
+      <div><dt data-i18n="address">Endereço do servidor</dt><dd><code id="serverUrl"></code></dd></div>
+      <div><dt data-i18n="token">Código de pareamento</dt><dd><code id="pairToken"></code></dd></div>
+      <div><dt data-i18n="expires">Expira em</dt><dd id="expiresText"></dd></div>
     </dl>
-    <button type="button" id="refreshBtn" data-i18n="refresh">Generate a new code</button>
+    <button type="button" id="refreshBtn" data-i18n="refresh">Gerar um novo código</button>
   </section>
 </main>
 <script>
@@ -2382,12 +2382,12 @@ const STR = {
     errStatus: 'Não foi possível falar com o servidor. Verifique a conexão e recarregue a página.',
   },
 };
-/** Língua da página: pt-BR quando o navegador é pt, senão EN (como moduleConnectionLocale()). */
+/** Língua da página: EN quando o navegador é inglês, senão PT-BR (padrão). */
 function nuvoraLocale() {
   const language = typeof navigator !== 'undefined' ? navigator.language : '';
-  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : 'en';
+  return /^en(?:-|$)/i.test(language) ? 'en' : 'pt-BR';
 }
-const T = STR[nuvoraLocale()] || STR.en;
+const T = STR[nuvoraLocale()] || STR['pt-BR'];
 const $ = id => document.getElementById(id);
 /**
  * Chama a API do próprio servidor, como api() do dashboard.html:

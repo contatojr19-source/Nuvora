@@ -81,7 +81,7 @@ test('status shows setup pending with volumes, and /nuvora serves setup.html', a
   assert.equal(status.data.volumes[0].filesystem, 'exfat');
   const page = await fetch(`${f.base}/nuvora`);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Nuvora setup/);
+  assert.match(await page.text(), /Configuração do Nuvora/);
   const setupPage = await fetch(`${f.base}/nuvora/setup.html`);
   assert.equal(setupPage.status, 200);
   assert.equal((await fetch(`${f.base}/nuvora/index.html`)).status, 404);
@@ -106,7 +106,7 @@ test('setup validates the payload before creating the admin', async t => {
   assert.deepEqual(status.data.volumes, []);
   const loginPage = await fetch(`${f.base}/nuvora`);
   assert.equal(loginPage.status, 200);
-  assert.match(await loginPage.text(), /Sign in to your family cloud/);
+  assert.match(await loginPage.text(), /Entre na sua nuvem familiar/);
 });
 
 test('second setup is rejected with SETUP_DONE', async t => {
@@ -498,4 +498,93 @@ test('mkdir validates names and rejects duplicates at the root', async t => {
   const root = await f.api('/api/nuvora/files', {cookie});
   assert.deepEqual(root.data.files.map(x => x.name), ['Fotos']);
   assert.equal(root.data.parent, null);
+});
+
+test('remote access: GET shows the Tailscale state, admin only', async t => {
+  const f = await fixture(t);
+  const admin = await f.setupAdmin();
+  const member = await f.inviteMember(admin.cookie);
+  assert.equal((await f.api('/api/nuvora/remote-access')).status, 401);
+  assert.equal((await f.api('/api/nuvora/remote-access', {cookie: member.cookie})).status, 403);
+  // Módulo desligado: sem URL pública e state Stopped.
+  const off = await f.api('/api/nuvora/remote-access', {cookie: admin.cookie});
+  assert.equal(off.status, 200);
+  assert.deepEqual(off.data, {
+    tailscaleEnabled: false, serve: 'off', hostname: 'homedroid', publicUrl: null,
+    state: 'Stopped', authUrl: null, loginRequired: false,
+  });
+  // Ligado, funnel e Running: a URL pública é o endereço do tailnet.
+  Object.assign(f.server.nuvora.state.tailscale, {
+    enabled: true, serve: 'funnel', hostname: 'homedroid', state: 'Running',
+    authUrl: '', dnsName: 'homedroid.tail1234.ts.net',
+  });
+  const on = await f.api('/api/nuvora/remote-access', {cookie: admin.cookie});
+  assert.equal(on.status, 200);
+  assert.equal(on.data.tailscaleEnabled, true);
+  assert.equal(on.data.serve, 'funnel');
+  assert.equal(on.data.publicUrl, 'https://homedroid.tail1234.ts.net');
+  assert.equal(on.data.state, 'Running');
+  assert.equal(on.data.loginRequired, false);
+  // Tailnet (não funnel) não tem URL pública, mesmo Running.
+  f.server.nuvora.state.tailscale.serve = 'tailnet';
+  const tailnet = await f.api('/api/nuvora/remote-access', {cookie: admin.cookie});
+  assert.equal(tailnet.data.publicUrl, null);
+  assert.equal(tailnet.data.serve, 'tailnet');
+  // Aguardando login: o link de login volta e loginRequired é true.
+  Object.assign(f.server.nuvora.state.tailscale, {
+    serve: 'off', state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c', dnsName: '',
+  });
+  const login = await f.api('/api/nuvora/remote-access', {cookie: admin.cookie});
+  assert.equal(login.data.authUrl, 'https://login.tailscale.com/a/1a2b3c');
+  assert.equal(login.data.loginRequired, true);
+  assert.equal(login.data.publicUrl, null);
+});
+
+test('remote access: POST validates serve, requires Tailscale on, and saves the mode', async t => {
+  const f = await fixture(t);
+  const admin = await f.setupAdmin();
+  const member = await f.inviteMember(admin.cookie);
+  assert.equal((await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'funnel'}})).status, 401);
+  assert.equal((await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'funnel'}, cookie: member.cookie})).status, 403);
+  // Modo inválido é 400 mesmo com o módulo desligado (a validação vem antes).
+  const bad = await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'publico'}, cookie: admin.cookie});
+  assert.equal(bad.status, 400);
+  assert.equal(bad.data.code, 'INVALID_SERVE');
+  assert.equal((await f.api('/api/nuvora/remote-access', {method: 'POST', body: {}, cookie: admin.cookie})).status, 400);
+  // Modo válido com o módulo desligado é 409.
+  const disabled = await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'funnel'}, cookie: admin.cookie});
+  assert.equal(disabled.status, 409);
+  assert.equal(disabled.data.code, 'TAILSCALE_DISABLED');
+  // Ligado: salva o modo e devolve o formato do GET.
+  Object.assign(f.server.nuvora.state.tailscale, {
+    enabled: true, serve: 'off', hostname: 'homedroid', state: 'Running',
+    authUrl: '', dnsName: 'homedroid.tail1234.ts.net',
+  });
+  const saved = await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'funnel'}, cookie: admin.cookie});
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.serve, 'funnel');
+  assert.equal(saved.data.tailscaleEnabled, true);
+  assert.equal(saved.data.publicUrl, 'https://homedroid.tail1234.ts.net');
+  assert.equal(saved.data.hostname, 'homedroid');
+  const after = await f.api('/api/nuvora/remote-access', {cookie: admin.cookie});
+  assert.equal(after.data.serve, 'funnel');
+  const backOff = await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'off'}, cookie: admin.cookie});
+  assert.equal(backOff.status, 200);
+  assert.equal(backOff.data.serve, 'off');
+  assert.equal(backOff.data.publicUrl, null);
+});
+
+test('remote access POST shares the login rate limit', async t => {
+  const f = await fixture(t);
+  const {cookie} = await f.setupAdmin();
+  Object.assign(f.server.nuvora.state.tailscale, {enabled: true, state: 'Running', dnsName: 'homedroid.tail1234.ts.net'});
+  for (let i = 0; i < 5; i++) {
+    const attempt = await f.api('/api/nuvora/login', {method: 'POST', body: {email: 'admin@nuvora.local', password: 'wrong-password'}});
+    assert.equal(attempt.status, 401, `attempt ${i + 1}`);
+  }
+  const limited = await f.api('/api/nuvora/remote-access', {method: 'POST', body: {serve: 'tailnet'}, cookie});
+  assert.equal(limited.status, 429);
+  assert.equal(limited.data.code, 'RATE_LIMITED');
+  assert.equal(typeof limited.data.retryAfter, 'number');
+  assert.ok(limited.data.retryAfter > 0);
 });

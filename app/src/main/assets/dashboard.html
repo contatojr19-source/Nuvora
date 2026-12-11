@@ -3621,7 +3621,12 @@ async function setupAppLogin(b) {
 }
 
 // ---- Tailscale -------------------------------------------------------------------------
-const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'};
+// Service states, one label per dashboard locale (moduleConnectionLocale()).
+const tailscaleStateCopy = {
+  en: {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'},
+  'pt-BR': {Running: 'Conectado', NeedsLogin: 'Precisa de login', NeedsMachineAuth: 'Aguardando aprovação', Starting: 'Conectando', NoState: 'Iniciando', Stopped: 'Iniciando'},
+  ar: {Running: 'متصل', NeedsLogin: 'يحتاج إلى تسجيل الدخول', NeedsMachineAuth: 'بانتظار الموافقة', Starting: 'جارٍ الاتصال', NoState: 'جارٍ البدء', Stopped: 'جارٍ البدء'},
+};
 // Per-app Serve/Funnel routes (issue #120): the settings section and the card's route chips.
 const tailscaleServeCopy = {
   en: {
@@ -3631,6 +3636,21 @@ const tailscaleServeCopy = {
     optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
     publicChip: 'Public', tailnetChip: 'Tailnet',
     conflict: 'Two routes share one address: %1. Give each app its own address.',
+    dlgTurnOn: 'Turn on Tailscale', dlgSettings: 'Tailscale settings', guide: 'Setup guide',
+    deviceName: 'Device name', deviceNameHint: 'How the phone shows up in your tailnet. With MagicDNS, other devices reach it as http://%1:8800.',
+    authKey: 'Auth key (optional)', authKeyPlaceholder: 'tskey-auth-…, or leave empty to log in with a link', authKeySaved: 'Saved; leave empty to keep it', forgetAuthKey: 'Forget the saved auth key',
+    serveLabel: 'HTTPS address for this dashboard', serveOff: 'Off', serveTailnet: 'Tailnet only (Tailscale Serve)', serveFunnel: 'Public internet (Tailscale Funnel)',
+    serveHint: 'Gives the dashboard an https://…ts.net address. Funnel makes it reachable by anyone who knows the address; the password still protects it.',
+    exitNode: 'Offer this phone as an exit node', exitNodeHint: 'Your other devices can send their internet traffic through the phone. Approve it in the admin console.',
+    routesLabel: 'Subnet routes (optional)', routesPlaceholder: '192.168.1.0/24', routesHint: "Lets tailnet devices reach other machines on the phone's network. Comma-separated; approve them in the admin console.",
+    tagsLabel: 'Tags (optional)', tagsPlaceholder: 'tag:server', tagsHint: 'ACL tags to request. Your tailnet policy must allow them.',
+    proxyLabel: 'Local proxy on port %1', proxyHint: 'A SOCKS5 and HTTP proxy at 127.0.0.1:%1, so programs on the phone can reach your other devices.',
+    turnOn: 'Turn on', save: 'Save',
+    loginText: 'Log in to add this phone to your tailnet.', loginLink: 'Log in to Tailscale',
+    loginPendingKey: 'Logging in with the saved auth key…', loginPendingLink: 'Getting a login link…', retry: 'Retry',
+    approveText: 'Approve this phone in the Tailscale admin console.', machines: 'Machines',
+    exitNodeChip: 'Exit node', deviceOnline: '%1 of %2 device online', devicesOnline: '%1 of %2 devices online',
+    serveHttpsTailnet: 'Tailnet HTTPS', serveHttpsPublic: 'Public HTTPS',
   },
   'pt-BR': {
     appRoutes: 'Endereços HTTPS dos apps',
@@ -3639,6 +3659,21 @@ const tailscaleServeCopy = {
     optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
     publicChip: 'Público', tailnetChip: 'Tailnet',
     conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
+    dlgTurnOn: 'Ligar o Tailscale', dlgSettings: 'Configurações do Tailscale', guide: 'Guia de configuração',
+    deviceName: 'Nome do aparelho', deviceNameHint: 'Como o aparelho aparece na sua tailnet. Com o MagicDNS, outros aparelhos o acessam em http://%1:8800.',
+    authKey: 'Chave de autenticação (opcional)', authKeyPlaceholder: 'tskey-auth-…, ou deixe vazio para entrar com um link', authKeySaved: 'Salva; deixe vazio para manter', forgetAuthKey: 'Esquecer a chave de autenticação salva',
+    serveLabel: 'Endereço HTTPS deste painel', serveOff: 'Desligado', serveTailnet: 'Só na Tailnet (Tailscale Serve)', serveFunnel: 'Internet pública (Tailscale Funnel)',
+    serveHint: 'Dá ao painel um endereço https://…ts.net. O Funnel deixa o painel acessível a quem souber o endereço; a senha continua protegendo.',
+    exitNode: 'Oferecer este aparelho como nó de saída', exitNodeHint: 'Seus outros aparelhos podem enviar o tráfego de internet por este aparelho. Aprove na console de administração.',
+    routesLabel: 'Rotas de sub-rede (opcional)', routesPlaceholder: '192.168.1.0/24', routesHint: 'Permite que aparelhos da tailnet alcancem outras máquinas na rede do aparelho. Separadas por vírgula; aprove-as na console de administração.',
+    tagsLabel: 'Tags (opcional)', tagsPlaceholder: 'tag:server', tagsHint: 'Tags de ACL a solicitar. A política da sua tailnet precisa permiti-las.',
+    proxyLabel: 'Proxy local na porta %1', proxyHint: 'Um proxy SOCKS5 e HTTP em 127.0.0.1:%1, para que programas do aparelho alcancem seus outros aparelhos.',
+    turnOn: 'Ligar', save: 'Salvar',
+    loginText: 'Entre para adicionar este aparelho à sua tailnet.', loginLink: 'Entrar no Tailscale',
+    loginPendingKey: 'Entrando com a chave de autenticação salva…', loginPendingLink: 'Obtendo um link de login…', retry: 'Tentar novamente',
+    approveText: 'Aprove este aparelho na console de administração do Tailscale.', machines: 'Aparelhos',
+    exitNodeChip: 'Nó de saída', deviceOnline: '%1 de %2 aparelho online', devicesOnline: '%1 de %2 aparelhos online',
+    serveHttpsTailnet: 'HTTPS na Tailnet', serveHttpsPublic: 'HTTPS pública',
   },
   ar: {
     appRoutes: 'عناوين HTTPS للتطبيقات',
@@ -3647,6 +3682,21 @@ const tailscaleServeCopy = {
     optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
     publicChip: 'عام', tailnetChip: 'Tailnet',
     conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
+    dlgTurnOn: 'تشغيل Tailscale', dlgSettings: 'إعدادات Tailscale', guide: 'دليل الإعداد',
+    deviceName: 'اسم الجهاز', deviceNameHint: 'هكذا يظهر الهاتف في شبكتك. مع MagicDNS، تصل إليه الأجهزة الأخرى عبر http://%1:8800.',
+    authKey: 'مفتاح المصادقة (اختياري)', authKeyPlaceholder: 'tskey-auth-…، أو اتركه فارغًا لتسجيل الدخول عبر رابط', authKeySaved: 'محفوظ؛ اتركه فارغًا للاحتفاظ به', forgetAuthKey: 'نسيان مفتاح المصادقة المحفوظ',
+    serveLabel: 'عنوان HTTPS لهذه اللوحة', serveOff: 'إيقاف', serveTailnet: 'Tailnet فقط (Tailscale Serve)', serveFunnel: 'الإنترنت العام (Tailscale Funnel)',
+    serveHint: 'يمنح اللوحة عنوان https://…ts.net. ويجعل Funnel اللوحة متاحة لأي شخص يعرف العنوان؛ وتبقى كلمة المرور تحميها.',
+    exitNode: 'عرض هذا الهاتف كعقدة خروج', exitNodeHint: 'يمكن لأجهزتك الأخرى إرسال حركة الإنترنت عبر الهاتف. وافق عليها في وحدة تحكم المسؤول.',
+    routesLabel: 'مسارات الشبكات الفرعية (اختياري)', routesPlaceholder: '192.168.1.0/24', routesHint: 'تتيح لأجهزة الشبكة الوصول إلى الأجهزة الأخرى على شبكة الهاتف. مفصولة بفواصل؛ وافق عليها في وحدة تحكم المسؤول.',
+    tagsLabel: 'الوسوم (اختياري)', tagsPlaceholder: 'tag:server', tagsHint: 'وسوم ACL المطلوبة. يجب أن تسمح بها سياسة شبكتك.',
+    proxyLabel: 'وكيل محلي على المنفذ %1', proxyHint: 'وكيل SOCKS5 وHTTP على 127.0.0.1:%1، لتتمكن برامج الهاتف من الوصول إلى أجهزتك الأخرى.',
+    turnOn: 'تشغيل', save: 'حفظ',
+    loginText: 'سجّل الدخول لإضافة هذا الهاتف إلى شبكتك.', loginLink: 'تسجيل الدخول إلى Tailscale',
+    loginPendingKey: 'جارٍ تسجيل الدخول بمفتاح المصادقة المحفوظ…', loginPendingLink: 'جارٍ الحصول على رابط تسجيل الدخول…', retry: 'إعادة المحاولة',
+    approveText: 'وافق على هذا الهاتف في وحدة تحكم مسؤول Tailscale.', machines: 'الأجهزة',
+    exitNodeChip: 'عقدة خروج', deviceOnline: '%1 من %2 جهاز متصل', devicesOnline: '%1 من %2 جهازًا متصلًا',
+    serveHttpsTailnet: 'HTTPS عبر Tailnet', serveHttpsPublic: 'HTTPS عام',
   },
 };
 /** Asks before any app is newly published on the internet; true when nothing is, or the user agrees. */
@@ -3660,22 +3710,24 @@ async function confirmPublicRoutes(body) {
 function tailscaleInfo(t) {
   const st = t?.status || {}, parts = [];
   const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
+  const stateCopy = tailscaleStateCopy[locale] || tailscaleStateCopy.en;
   if (st.state === 'NeedsLogin') {
     parts.push(st.authUrl
-      ? `<div class="notice info">${icon('key')}<span>Log in to add this phone to your tailnet.</span><a class="btn primary sm" href="${esc(st.authUrl)}" target="_blank" rel="noopener">Log in to Tailscale</a></div>`
-      : `<div class="notice info">${icon('key')}<span>${t.hasAuthKey ? 'Logging in with the saved auth key…' : 'Getting a login link…'}</span><button class="btn sm" data-act="tsLogin">Retry</button></div>`);
+      ? `<div class="notice info">${icon('key')}<span>${esc(copy.loginText)}</span><a class="btn primary sm" href="${esc(st.authUrl)}" target="_blank" rel="noopener">${esc(copy.loginLink)}</a></div>`
+      : `<div class="notice info">${icon('key')}<span>${esc(t.hasAuthKey ? copy.loginPendingKey : copy.loginPendingLink)}</span><button class="btn sm" data-act="tsLogin">${esc(copy.retry)}</button></div>`);
   } else if (st.state === 'NeedsMachineAuth') {
-    parts.push(`<div class="notice">${icon('alert')}<span>Approve this phone in the Tailscale admin console.</span><a class="btn sm" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">Machines</a></div>`);
+    parts.push(`<div class="notice">${icon('alert')}<span>${esc(copy.approveText)}</span><a class="btn sm" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">${esc(copy.machines)}</a></div>`);
   }
-  const chips = [`<span class="chip">${icon('pulse')}${esc(TS_STATE[st.state] || st.state || 'Starting')}</span>`];
+  const chips = [`<span class="chip">${icon('pulse')}${esc(stateCopy[st.state] || st.state || 'Starting')}</span>`];
   if (st.state === 'Running') {
     (st.ips || []).filter(ip => !ip.includes(':')).forEach(ip => chips.push(`<span class="chip mono">${esc(ip)}</span>`));
     if (st.dnsName) chips.push(`<span class="chip mono" title="MagicDNS name">${esc(st.dnsName)}</span>`);
-    chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
-    if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
+    const onlineCopy = st.peers === 1 ? copy.deviceOnline : copy.devicesOnline;
+    chips.push(`<span class="chip">${esc(onlineCopy.replace('%1', st.peersOnline).replace('%2', st.peers))}</span>`);
+    if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${esc(t.serve === 'funnel' ? copy.serveHttpsPublic : copy.serveHttpsTailnet)}</a>`);
     // One chip per saved app route, linking straight at the app's own https address.
     if (st.dnsName) (st.routes || []).forEach(r => chips.push(`<a class="chip" href="https://${esc(st.dnsName)}:${r.listen}" target="_blank" rel="noopener" title="https://${esc(st.dnsName)}:${r.listen}">${icon('external')}${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`));
-    if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
+    if (t.exitNode) chips.push(`<span class="chip">${esc(copy.exitNodeChip)}</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
   if ((st.serveWarnings || []).length) parts.push(`<div class="notice" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.conflict.replace('%1', st.serveWarnings.join('; ')))}</span></div>`);
@@ -3694,32 +3746,32 @@ function tailscaleDialog(turnOn) {
       <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}</select></label>`;
   };
   form.innerHTML = `
-    <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Tailscale' : 'Tailscale settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}Setup guide</button></div>
+    <div class="dlg-head"><h3 id="modalTitle">${esc(turnOn ? copy.dlgTurnOn : copy.dlgSettings)}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}${esc(copy.guide)}</button></div>
     <div class="dlg-body">
-      <label class="field">Device name<input name="hostname" required maxlength="63" spellcheck="false" autocomplete="off">
-        <span class="hint" style="font-weight:400">How the phone shows up in your tailnet. With MagicDNS, other devices reach it as <span class="mono">http://<span data-host></span>:8800</span>.</span></label>
-      <label class="field">Auth key (optional)<input name="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="${t.hasAuthKey ? 'Saved; leave empty to keep it' : 'tskey-auth-…, or leave empty to log in with a link'}"></label>
-      ${t.hasAuthKey ? `<label class="check"><input type="checkbox" name="clearAuthKey"><span>Forget the saved auth key</span></label>` : ''}
-      <label class="field">HTTPS address for this dashboard<select name="serve">
-        <option value="off">Off</option>
-        <option value="tailnet">Tailnet only (Tailscale Serve)</option>
-        <option value="funnel">Public internet (Tailscale Funnel)</option></select>
-        <span class="hint" style="font-weight:400">Gives the dashboard an https://…ts.net address. Funnel makes it reachable by anyone who knows the address; the password still protects it.</span></label>
+      <label class="field">${esc(copy.deviceName)}<input name="hostname" required maxlength="63" spellcheck="false" autocomplete="off">
+        <span class="hint" style="font-weight:400">${copy.deviceNameHint.replace('%1', '<span data-host></span>')}</span></label>
+      <label class="field">${esc(copy.authKey)}<input name="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(t.hasAuthKey ? copy.authKeySaved : copy.authKeyPlaceholder)}"></label>
+      ${t.hasAuthKey ? `<label class="check"><input type="checkbox" name="clearAuthKey"><span>${esc(copy.forgetAuthKey)}</span></label>` : ''}
+      <label class="field">${esc(copy.serveLabel)}<select name="serve">
+        <option value="off">${esc(copy.serveOff)}</option>
+        <option value="tailnet">${esc(copy.serveTailnet)}</option>
+        <option value="funnel">${esc(copy.serveFunnel)}</option></select>
+        <span class="hint" style="font-weight:400">${esc(copy.serveHint)}</span></label>
       ${routeApps.length ? `<div lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''} style="display:flex;flex-direction:column;gap:8px">
         <span style="font-size:var(--text-sm);font-weight:550;color:var(--text-2)">${esc(copy.appRoutes)}</span>
         <span class="hint">${esc(copy.appRoutesHint)}</span>
         ${routeApps.map(routeRow).join('')}
       </div>` : ''}
-      <label class="check"><input type="checkbox" name="exitNode"><span>Offer this phone as an exit node<br><span class="hint">Your other devices can send their internet traffic through the phone. Approve it in the admin console.</span></span></label>
-      <label class="field">Subnet routes (optional)<input name="routes" placeholder="192.168.1.0/24" spellcheck="false" autocomplete="off">
-        <span class="hint" style="font-weight:400">Lets tailnet devices reach other machines on the phone's network. Comma-separated; approve them in the admin console.</span></label>
-      <label class="field">Tags (optional)<input name="tags" placeholder="tag:server" spellcheck="false" autocomplete="off">
-        <span class="hint" style="font-weight:400">ACL tags to request. Your tailnet policy must allow them.</span></label>
-      <label class="check"><input type="checkbox" name="proxy"><span>Local proxy on port ${t.proxyPort}<br><span class="hint">A SOCKS5 and HTTP proxy at 127.0.0.1:${t.proxyPort}, so programs on the phone can reach your other devices.</span></span></label>
+      <label class="check"><input type="checkbox" name="exitNode"><span>${esc(copy.exitNode)}<br><span class="hint">${esc(copy.exitNodeHint)}</span></span></label>
+      <label class="field">${esc(copy.routesLabel)}<input name="routes" placeholder="${esc(copy.routesPlaceholder)}" spellcheck="false" autocomplete="off">
+        <span class="hint" style="font-weight:400">${esc(copy.routesHint)}</span></label>
+      <label class="field">${esc(copy.tagsLabel)}<input name="tags" placeholder="${esc(copy.tagsPlaceholder)}" spellcheck="false" autocomplete="off">
+        <span class="hint" style="font-weight:400">${esc(copy.tagsHint)}</span></label>
+      <label class="check"><input type="checkbox" name="proxy"><span>${esc(copy.proxyLabel.replace('%1', t.proxyPort))}<br><span class="hint">${esc(copy.proxyHint.replace('%1', t.proxyPort))}</span></span></label>
     </div>
     <div class="dlg-foot">
-      <button class="btn primary" value="ok">${turnOn ? 'Turn on' : 'Save'}</button>
-      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="ok">${esc(turnOn ? copy.turnOn : copy.save)}</button>
+      <button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button>
     </div>`;
   const f = form.elements;
   f.hostname.value = t.hostname; f.serve.value = t.serve; f.exitNode.checked = t.exitNode;

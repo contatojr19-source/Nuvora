@@ -282,6 +282,57 @@ class NuvoraClientTest {
         assertEquals(0L, storage.byUser[0].quotaBytes)
     }
 
+    @Test fun getRemoteAccessParsesStatus() {
+        val transport = FakeTransport()
+        val client = NuvoraClient("http://192.168.1.5:8800", transport)
+        transport.handler = { _, path, _, _ ->
+            assertEquals("/api/nuvora/remote-access", path)
+            jsonResponse(200, """{"tailscaleEnabled":true,"serve":"funnel","hostname":"homedroid","publicUrl":"https://homedroid.taila3598c.ts.net","state":"Running","authUrl":null,"loginRequired":false}""")
+        }
+        val status = client.getRemoteAccess()
+        assertTrue(status.tailscaleEnabled)
+        assertEquals("funnel", status.serve)
+        assertEquals("https://homedroid.taila3598c.ts.net", status.publicUrl)
+        assertEquals("taila3598c.ts.net", status.tailnet)
+        assertTrue(status.isPublic)
+    }
+
+    @Test fun setRemoteAccessPostsServeAndParsesNewStatus() {
+        val transport = FakeTransport()
+        val client = NuvoraClient("http://192.168.1.5:8800", transport)
+        transport.handler = { method, path, _, body ->
+            assertEquals("POST", method)
+            assertEquals("/api/nuvora/remote-access", path)
+            assertTrue(body!!.toString(Charsets.UTF_8).contains("\"serve\":\"funnel\""))
+            jsonResponse(200, """{"tailscaleEnabled":true,"serve":"funnel","hostname":"homedroid","publicUrl":"https://homedroid.taila3598c.ts.net","state":"Running","authUrl":null,"loginRequired":false}""")
+        }
+        val status = client.setRemoteAccess("funnel")
+        assertEquals("funnel", status.serve)
+        assertEquals("https://homedroid.taila3598c.ts.net", status.publicUrl)
+    }
+
+    @Test fun setRemoteAccessTailscaleDisabledThrows409() {
+        val transport = FakeTransport()
+        val client = NuvoraClient("http://192.168.1.5:8800", transport)
+        transport.handler = { _, _, _, _ ->
+            jsonResponse(409, """{"error":"Tailscale is disabled on this server","code":"TAILSCALE_DISABLED"}""")
+        }
+        val e = assertThrowsNuvora { client.setRemoteAccess("funnel") }
+        assertEquals(409, e.status)
+        assertEquals("TAILSCALE_DISABLED", e.code)
+    }
+
+    @Test fun setRemoteAccessInvalidServeThrows400() {
+        val transport = FakeTransport()
+        val client = NuvoraClient("http://192.168.1.5:8800", transport)
+        transport.handler = { _, _, _, _ ->
+            jsonResponse(400, """{"error":"Invalid serve mode","code":"INVALID_SERVE"}""")
+        }
+        val e = assertThrowsNuvora { client.setRemoteAccess("banana") }
+        assertEquals(400, e.status)
+        assertEquals("INVALID_SERVE", e.code)
+    }
+
     private fun assertThrowsNuvora(block: () -> Unit): NuvoraApiException {
         try {
             block()

@@ -7,11 +7,16 @@ import java.net.URL
 
 /**
  * Transporte real sobre [HttpURLConnection]. Timeouts de 15 s (connect) e
- * 30 s (read). Nunca usa chunked: todo corpo é enviado com `Content-Length`
- * fixo (`setFixedLengthStreamingMode`) — o servidor rejeita
+ * 30 s (read) por padrão; [probe] usa timeouts curtos (~5 s) para testar
+ * qual endereço responde. Nunca usa chunked: todo corpo é enviado com
+ * `Content-Length` fixo (`setFixedLengthStreamingMode`) — o servidor rejeita
  * `Transfer-Encoding: chunked` na entrada.
  */
-class UrlConnectionTransport(private val baseUrl: String) : HttpTransport {
+class UrlConnectionTransport(
+    private val baseUrl: String,
+    private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+    private val readTimeoutMs: Int = READ_TIMEOUT_MS,
+) : HttpTransport {
 
     override fun request(method: String, path: String, headers: Map<String, String>, bodyBytes: ByteArray?): RawResponse {
         val connection = openConnection(method, path, headers, bodyBytes)
@@ -43,8 +48,8 @@ class UrlConnectionTransport(private val baseUrl: String) : HttpTransport {
     private fun openConnection(method: String, path: String, headers: Map<String, String>, bodyBytes: ByteArray?): HttpURLConnection {
         val url = URL(baseUrl.trimEnd('/') + path)
         val connection = url.openConnection() as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
+        connection.connectTimeout = connectTimeoutMs
+        connection.readTimeout = readTimeoutMs
         connection.requestMethod = method
         connection.instanceFollowRedirects = false
         for ((name, value) in headers) {
@@ -97,5 +102,7 @@ class UrlConnectionTransport(private val baseUrl: String) : HttpTransport {
     companion object {
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 30_000
+        /** Timeouts curtos para testar qual endereço responde (local/remoto). */
+        const val PROBE_TIMEOUT_MS = 5_000
     }
 }

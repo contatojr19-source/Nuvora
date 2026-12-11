@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nuvora</string>
+    <string name="app_subtitle">A nuvem privada da sua família</string>
 
     <!-- Login -->
     <string name="login_title">Entrar no Nuvora</string>
     <string name="server_address">Endereço do servidor</string>
     <string name="server_address_hint">http://192.168.1.10:8800</string>
+    <string name="local_address">Endereço na rede local</string>
+    <string name="local_address_hint">http://192.168.1.30:8800</string>
+    <string name="remote_address">Endereço remoto (opcional)</string>
+    <string name="remote_address_hint">https://homedroid.taila3598c.ts.net</string>
+    <string name="test_connection">Testar conexão</string>
+    <string name="testing">Testando…</string>
+    <string name="connected_via_local">Conectado pela rede local</string>
+    <string name="connected_via_remote">Conectado pelo endereço remoto</string>
+    <string name="no_address_responded">Nenhum endereço respondeu — confira os endereços e a rede</string>
     <string name="email">E-mail</string>
     <string name="password">Senha</string>
     <string name="sign_in">Entrar</string>
@@ -18,6 +28,9 @@
 
     <!-- Erros -->
     <string name="error_invalid_address">Digite um endereço de servidor válido, como http://192.168.1.10:8800</string>
+    <string name="error_invalid_local_address">Digite um endereço local válido, como http://192.168.1.30:8800</string>
+    <string name="error_tailscale_disabled">O acesso remoto está desligado no servidor</string>
+    <string name="error_invalid_serve">Modo de publicação inválido</string>
     <string name="error_not_nuvora">Esse endereço não respondeu como um servidor Nuvora</string>
     <string name="error_setup_not_done">O servidor ainda não concluiu a configuração</string>
     <string name="error_invalid_credentials">E-mail ou senha inválidos</string>
@@ -66,6 +79,11 @@
 
     <!-- Ajustes -->
     <string name="settings">Ajustes</string>
+    <string name="section_server">Servidor</string>
+    <string name="section_backup">Backup</string>
+    <string name="section_account">Conta</string>
+    <string name="remote_access">Acesso remoto</string>
+    <string name="remote_access_desc">Acesse seu servidor de qualquer lugar</string>
     <string name="server_info">Servidor: %1$s (versão %2$s)</string>
     <string name="backup_enable">Fazer backup das fotos e vídeos da câmera</string>
     <string name="backup_wifi_only">Somente no Wi-Fi</string>
@@ -107,4 +125,25 @@
     <string name="no_audit_events">Nenhum evento de auditoria</string>
     <string name="notification_channel">Backup</string>
     <string name="notification_backup_title">Backup do Nuvora</string>
+
+    <!-- Acesso remoto -->
+    <string name="remote_access_mode">Modo de publicação: %1$s</string>
+    <string name="mode_off">Desligado</string>
+    <string name="mode_tailnet">Só na rede Tailscale</string>
+    <string name="mode_funnel">Público (Funnel)</string>
+    <string name="public_url_label">Endereço público: %1$s</string>
+    <string name="public_url_none">Sem endereço público — o acesso remoto está desligado</string>
+    <string name="tailscale_state">Tailscale: %1$s</string>
+    <string name="tailscale_login_required">É preciso entrar no Tailscale — abra o link para fazer login</string>
+    <string name="open_tailscale_login">Abrir login do Tailscale</string>
+    <string name="test_local">Testar local</string>
+    <string name="test_remote">Testar remoto</string>
+    <string name="test_ok">%1$s está respondendo</string>
+    <string name="test_failed">%1$s não respondeu</string>
+    <string name="enable_remote_access">Ativar acesso remoto</string>
+    <string name="remote_access_enabled">Acesso remoto ativado: %1$s</string>
+    <string name="local_address_value">Endereço local: %1$s</string>
+    <string name="remote_address_value">Endereço remoto: %1$s</string>
+    <string name="not_set">Não definido</string>
+    <string name="admin_only_remote">Só o administrador vê o modo de publicação</string>
 </resources>

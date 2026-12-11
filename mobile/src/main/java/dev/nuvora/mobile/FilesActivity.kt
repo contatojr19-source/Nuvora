@@ -4,6 +4,9 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.database.Cursor
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -29,6 +32,8 @@ import java.io.FileOutputStream
  * visualizador; vídeo baixa e reproduz no visualizador. O botão de envio
  * usa o seletor do sistema e sobe por TUS com progresso. Miniaturas são
  * geradas localmente a partir dos bytes baixados (a API não tem thumbnail).
+ * As abas são chips (Todos / Favoritos / Recentes / Lixeira) e cada arquivo
+ * é um cartão com miniatura, nome e descrição.
  */
 class FilesActivity : ComponentActivity() {
 
@@ -39,6 +44,7 @@ class FilesActivity : ComponentActivity() {
     private lateinit var quotaView: TextView
     private lateinit var listView: ListView
     private lateinit var searchField: EditText
+    private val chipButtons = LinkedHashMap<Mode, Button>()
 
     private var mode = Mode.BROWSE
     private var files: List<NuvoraFile> = emptyList()
@@ -55,25 +61,42 @@ class FilesActivity : ComponentActivity() {
             val file = files[position]
             val row = (convertView as? LinearLayout) ?: LinearLayout(this@FilesActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(16, 16, 16, 16)
+                background = UiKit.cardBackground(this@FilesActivity)
+                setPadding(
+                    UiKit.dp(this@FilesActivity, 12),
+                    UiKit.dp(this@FilesActivity, 12),
+                    UiKit.dp(this@FilesActivity, 12),
+                    UiKit.dp(this@FilesActivity, 12),
+                )
             }
             row.removeAllViews()
+            val thumb = thumbs[file.id]
             val thumbView = ImageView(this@FilesActivity).apply {
-                layoutParams = LinearLayout.LayoutParams(128, 128)
-                setImageBitmap(thumbs[file.id])
+                layoutParams = LinearLayout.LayoutParams(
+                    UiKit.dp(this@FilesActivity, 56),
+                    UiKit.dp(this@FilesActivity, 56),
+                )
+                if (thumb != null) {
+                    setImageBitmap(thumb)
+                } else {
+                    setBackgroundColor(UiKit.BLUE_SOFT)
+                }
             }
             row.addView(thumbView)
             val texts = LinearLayout(this@FilesActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(16, 0, 0, 0)
+                setPadding(UiKit.dp(this@FilesActivity, 12), 0, 0, 0)
             }
             texts.addView(TextView(this@FilesActivity).apply {
                 text = file.name
                 textSize = 16f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(UiKit.TEXT)
             })
             texts.addView(TextView(this@FilesActivity).apply {
                 text = describe(file)
                 textSize = 13f
+                setTextColor(UiKit.TEXT_SECONDARY)
             })
             row.addView(texts)
             if (file.isImage()) loadThumb(file)
@@ -108,37 +131,57 @@ class FilesActivity : ComponentActivity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleView = TextView(this).apply { textSize = 20f; setPadding(16, 16, 16, 8) }
-        root.addView(titleView)
-        quotaView = TextView(this).apply { textSize = 13f; setPadding(16, 0, 16, 8) }
-        root.addView(quotaView)
+        val root = UiKit.screenRoot(this)
 
-        val searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        searchField = EditText(this).apply {
-            hint = getString(R.string.search_hint)
-            setSingleLine()
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(UiKit.CARD)
+            setPadding(UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 8))
+        }
+        titleView = TextView(this).apply {
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(UiKit.TEXT)
+        }
+        header.addView(titleView)
+        quotaView = TextView(this).apply {
+            textSize = 13f
+            setTextColor(UiKit.TEXT_SECONDARY)
+            setPadding(0, UiKit.dp(this@FilesActivity, 2), 0, 0)
+        }
+        header.addView(quotaView)
+        root.addView(header)
+        root.addView(UiKit.divider(this))
+
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 12), UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 4))
+        }
+        searchField = UiKit.textField(this, getString(R.string.search_hint)).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         searchRow.addView(searchField)
-        searchRow.addView(Button(this).apply {
-            text = getString(R.string.search)
+        val searchButton = UiKit.ghostButton(this, getString(R.string.search)).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(UiKit.dp(this@FilesActivity, 8), 0, 0, 0) }
             setOnClickListener {
                 mode = Mode.SEARCH
                 refresh()
             }
-        })
+        }
+        searchRow.addView(searchButton)
         root.addView(searchRow)
 
-        val modesRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val (chipScroll, modesRow) = UiKit.chipRow(this)
         for ((labelRes, target) in listOf(
             R.string.tab_all to Mode.BROWSE,
             R.string.tab_favorites to Mode.FAVORITES,
             R.string.tab_recent to Mode.RECENT,
             R.string.tab_trash to Mode.TRASH,
         )) {
-            modesRow.addView(Button(this).apply {
-                text = getString(labelRes)
+            val chip = UiKit.chip(this, getString(labelRes), target == mode).apply {
                 setOnClickListener {
                     mode = target
                     if (target == Mode.BROWSE) {
@@ -147,15 +190,26 @@ class FilesActivity : ComponentActivity() {
                     }
                     refresh()
                 }
-            })
+            }
+            chipButtons[target] = chip
+            modesRow.addView(chip)
         }
-        root.addView(modesRow)
+        root.addView(chipScroll)
 
         listView = ListView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f,
             )
             adapter = this@FilesActivity.adapter
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = UiKit.dp(this@FilesActivity, 8)
+            setPadding(
+                UiKit.dp(this@FilesActivity, 16),
+                UiKit.dp(this@FilesActivity, 4),
+                UiKit.dp(this@FilesActivity, 16),
+                UiKit.dp(this@FilesActivity, 8),
+            )
+            clipToPadding = false
             setOnItemClickListener { _, _, position, _ -> openFile(files[position]) }
             setOnItemLongClickListener { _, _, position, _ ->
                 showActions(files[position])
@@ -164,29 +218,39 @@ class FilesActivity : ComponentActivity() {
         }
         root.addView(listView)
 
-        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bottom.addView(Button(this).apply {
-            text = getString(R.string.create_folder)
-            setOnClickListener { createFolderDialog() }
-        })
-        bottom.addView(Button(this).apply {
-            text = getString(R.string.upload)
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(UiKit.CARD)
+            setPadding(UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 12), UiKit.dp(this@FilesActivity, 16), UiKit.dp(this@FilesActivity, 12))
+        }
+        bottom.addView(UiKit.primaryButton(this, getString(R.string.upload)).apply {
+            layoutParams = bottomButtonParams()
             setOnClickListener { pickFiles() }
         })
-        bottom.addView(Button(this).apply {
-            text = getString(R.string.settings)
+        bottom.addView(UiKit.ghostButton(this, getString(R.string.create_folder)).apply {
+            layoutParams = bottomButtonParams()
+            setOnClickListener { createFolderDialog() }
+        })
+        bottom.addView(UiKit.ghostButton(this, getString(R.string.settings)).apply {
+            layoutParams = bottomButtonParams()
             setOnClickListener { startActivity(Intent(this@FilesActivity, SettingsActivity::class.java)) }
         })
         val user = ClientHelper.currentUser(this)
         if (user?.isAdmin == true) {
-            bottom.addView(Button(this).apply {
-                text = getString(R.string.admin)
+            bottom.addView(UiKit.ghostButton(this, getString(R.string.admin)).apply {
+                layoutParams = bottomButtonParams()
                 setOnClickListener { startActivity(Intent(this@FilesActivity, AdminActivity::class.java)) }
             })
         }
         root.addView(bottom)
         setContentView(root)
     }
+
+    /** Botões da barra inferior dividem a largura em partes iguais. */
+    private fun bottomButtonParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            setMargins(UiKit.dp(this@FilesActivity, 4), 0, UiKit.dp(this@FilesActivity, 4), 0)
+        }
 
     private fun describe(file: NuvoraFile): String {
         val kind = when {
@@ -209,6 +273,11 @@ class FilesActivity : ComponentActivity() {
             Mode.FAVORITES -> getString(R.string.tab_favorites)
             Mode.RECENT -> getString(R.string.tab_recent)
             Mode.TRASH -> getString(R.string.tab_trash)
+        }
+        for ((target, chip) in chipButtons) {
+            val selected = target == mode
+            UiKit.styleChip(this, chip, selected)
+            chip.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
         }
         Thread {
             try {
@@ -325,10 +394,7 @@ class FilesActivity : ComponentActivity() {
     }
 
     private fun createFolderDialog() {
-        val field = EditText(this).apply {
-            hint = getString(R.string.folder_name)
-            setSingleLine()
-        }
+        val field = UiKit.textField(this, getString(R.string.folder_name))
         AlertDialog.Builder(this)
             .setTitle(R.string.create_folder)
             .setView(field)
@@ -341,10 +407,7 @@ class FilesActivity : ComponentActivity() {
     }
 
     private fun renameDialog(file: NuvoraFile) {
-        val field = EditText(this).apply {
-            setText(file.name)
-            setSingleLine()
-        }
+        val field = UiKit.textField(this, "").apply { setText(file.name) }
         AlertDialog.Builder(this)
             .setTitle(R.string.rename)
             .setView(field)

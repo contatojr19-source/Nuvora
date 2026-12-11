@@ -43,6 +43,9 @@
         <activity
             android:name=".AdminActivity"
             android:exported="false" />
+        <activity
+            android:name=".RemoteAccessActivity"
+            android:exported="false" />
 
         <!-- Backup automático via JobScheduler (sem serviço em foreground). -->
         <service

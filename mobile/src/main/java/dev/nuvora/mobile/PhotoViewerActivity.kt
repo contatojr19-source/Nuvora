@@ -2,6 +2,7 @@ package dev.nuvora.mobile
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -30,18 +31,28 @@ class PhotoViewerActivity : Activity() {
             finish()
             return
         }
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val root = UiKit.screenRoot(this)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(UiKit.CARD)
+            setPadding(UiKit.dp(this@PhotoViewerActivity, 16), UiKit.dp(this@PhotoViewerActivity, 16), UiKit.dp(this@PhotoViewerActivity, 16), UiKit.dp(this@PhotoViewerActivity, 8))
+        }
         val title = TextView(this).apply {
             text = name
             textSize = 18f
-            setPadding(16, 16, 16, 8)
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(UiKit.TEXT)
         }
-        root.addView(title)
+        header.addView(title)
         val status = TextView(this).apply {
             text = getString(R.string.loading)
-            setPadding(16, 0, 16, 8)
+            textSize = 13f
+            setTextColor(UiKit.TEXT_SECONDARY)
+            setPadding(0, UiKit.dp(this@PhotoViewerActivity, 2), 0, 0)
         }
-        root.addView(status)
+        header.addView(status)
+        root.addView(header)
+        root.addView(UiKit.divider(this))
         setContentView(root)
 
         Thread {
@@ -61,10 +72,14 @@ class PhotoViewerActivity : Activity() {
                             finish()
                             return@runOnUiThread
                         }
-                        root.addView(ImageView(this).apply {
+                        val card = UiKit.card(this).apply {
+                            setPadding(0, 0, 0, 0)
+                        }
+                        card.addView(ImageView(this).apply {
                             setImageBitmap(bitmap)
                             adjustViewBounds = true
                         })
+                        root.addView(card)
                     } else {
                         val video = VideoView(this).apply {
                             layoutParams = LinearLayout.LayoutParams(

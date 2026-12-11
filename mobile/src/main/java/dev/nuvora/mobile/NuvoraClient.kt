@@ -365,6 +365,26 @@ class NuvoraClient(
             .map { AuditEvent.fromJson(it as JSONObject) }
     }
 
+    // --- acesso remoto (Tailscale Funnel) --------------------------------------
+
+    /**
+     * `GET /api/nuvora/remote-access` (admin): estado do Tailscale, modo de
+     * publicação (`off`, `tailnet` ou `funnel`), URL pública e link de login
+     * quando o Tailscale precisa de autenticação.
+     */
+    fun getRemoteAccess(): RemoteAccessStatus =
+        RemoteAccessStatus.fromJson(json("GET", "/api/nuvora/remote-access"))
+
+    /**
+     * `POST /api/nuvora/remote-access` `{serve}` (admin): muda o modo de
+     * publicação (`off`, `tailnet` ou `funnel`); devolve o estado novo.
+     * Erros: 400 `INVALID_SERVE`, 409 `TAILSCALE_DISABLED`.
+     */
+    fun setRemoteAccess(serve: String): RemoteAccessStatus {
+        val body = JSONObject().put("serve", serve)
+        return RemoteAccessStatus.fromJson(json("POST", "/api/nuvora/remote-access", jsonBody = body))
+    }
+
     // --- pareamento por QR (opcional) -------------------------------------------
 
     /**

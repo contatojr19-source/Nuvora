@@ -5,9 +5,6 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.text.InputType
-import android.view.View
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -15,14 +12,18 @@ import android.widget.Toast
 
 /**
  * Entrada do app: login com endereço do servidor + e-mail + senha.
- * O endereço é validado com `status()` (tem que responder como Nuvora) e o
- * login guarda só o token no [SessionStore] — a senha nunca é guardada.
- * Com sessão salva, pula direto para os arquivos. O pareamento por QR é só
- * opção extra: ler com app externo ou colar o link de pareamento.
+ * Dois campos de endereço: o da rede local (obrigatório) e o remoto
+ * opcional (Funnel do Tailscale). O login testa o local primeiro e cai
+ * para o remoto quando o local não responde; a tela diz qual respondeu.
+ * Com sessão salva, resolve o endereço (local, depois remoto) e pula
+ * direto para os arquivos. O pareamento por QR é só opção extra: ler com
+ * app externo ou colar o link de pareamento. A senha nunca é guardada —
+ * só o token, no [SessionStore].
  */
 class MainActivity : Activity() {
 
-    private lateinit var addressField: EditText
+    private lateinit var localField: EditText
+    private lateinit var remoteField: EditText
     private lateinit var emailField: EditText
     private lateinit var passwordField: EditText
     private lateinit var statusView: TextView
@@ -30,7 +31,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (SessionStore(this).load() != null) {
-            openFiles()
+            showResolving()
+            resolveSavedSession()
             return
         }
         buildUi()
@@ -42,60 +44,89 @@ class MainActivity : Activity() {
         intent?.let { handlePairIntent(it) }
     }
 
-    private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
-        }
-        val title = TextView(this).apply {
-            text = getString(R.string.login_title)
-            textSize = 24f
-        }
-        root.addView(title)
-        statusView = TextView(this).apply { text = "" }
-        root.addView(statusView)
-
-        addressField = EditText(this).apply {
-            hint = getString(R.string.server_address_hint)
-            setSingleLine()
-        }
-        root.addView(labeled(getString(R.string.server_address), addressField))
-        emailField = EditText(this).apply {
-            hint = getString(R.string.email)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            setSingleLine()
-        }
-        root.addView(labeled(getString(R.string.email), emailField))
-        passwordField = EditText(this).apply {
-            hint = getString(R.string.password)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine()
-        }
-        root.addView(labeled(getString(R.string.password), passwordField))
-
-        val signIn = Button(this).apply {
-            text = getString(R.string.sign_in)
-            setOnClickListener { doSignIn() }
-        }
-        root.addView(signIn)
-        val scan = Button(this).apply {
-            text = getString(R.string.scan_qr)
-            setOnClickListener { scanQr() }
-        }
-        root.addView(scan)
-        val paste = Button(this).apply {
-            text = getString(R.string.paste_pair_link)
-            setOnClickListener { pastePairLink() }
-        }
-        root.addView(paste)
-        setContentView(root)
+    /** Tela curta de espera enquanto o endereço salvo é resolvido. */
+    private fun showResolving() {
+        val (scroll, column) = UiKit.screenColumn(this)
+        column.addView(UiKit.logo(this, getString(R.string.app_subtitle)))
+        statusView = UiKit.statusText(this).apply { text = getString(R.string.loading) }
+        column.addView(statusView)
+        setContentView(scroll)
     }
 
-    private fun labeled(label: String, field: View): LinearLayout {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(TextView(this).apply { text = label })
-        box.addView(field)
-        return box
+    /** Resolve o endereço salvo (local, depois remoto) e abre os arquivos. */
+    private fun resolveSavedSession() {
+        Thread {
+            try {
+                val resolved = ClientHelper.resolveConnection(this)
+                if (resolved != null) ClientHelper.saveLastWorking(this, resolved.which)
+            } catch (error: Exception) {
+                // Sem rede na abertura: abre mesmo assim com o último endereço.
+            }
+            runOnUiThread { openFiles() }
+        }.start()
+    }
+
+    private fun buildUi() {
+        val (scroll, root) = UiKit.screenColumn(this)
+        root.addView(UiKit.logo(this, getString(R.string.app_subtitle)))
+        val card = UiKit.card(this)
+        statusView = UiKit.statusText(this)
+        card.addView(statusView)
+
+        val session = SessionStore(this).load()
+        localField = UiKit.textField(this, getString(R.string.local_address_hint)).apply {
+            setText(session?.localUrl ?: "")
+        }
+        card.addView(UiKit.labeled(this, getString(R.string.local_address), localField))
+        remoteField = UiKit.textField(this, getString(R.string.remote_address_hint)).apply {
+            setText(session?.remoteUrl ?: "")
+        }
+        card.addView(UiKit.labeled(this, getString(R.string.remote_address), remoteField))
+        emailField = UiKit.emailField(this, getString(R.string.email))
+        card.addView(UiKit.labeled(this, getString(R.string.email), emailField))
+        passwordField = UiKit.passwordField(this, getString(R.string.password))
+        card.addView(UiKit.labeled(this, getString(R.string.password), passwordField))
+
+        card.addView(UiKit.primaryButton(this, getString(R.string.sign_in)).apply {
+            setOnClickListener { doSignIn() }
+        })
+        card.addView(UiKit.ghostButton(this, getString(R.string.test_connection)).apply {
+            setOnClickListener { testConnection() }
+        })
+        root.addView(card)
+
+        val links = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        links.addView(UiKit.textLink(this, getString(R.string.scan_qr)).apply {
+            setOnClickListener { scanQr() }
+        })
+        links.addView(UiKit.textLink(this, getString(R.string.paste_pair_link)).apply {
+            setOnClickListener { pastePairLink() }
+        })
+        root.addView(links)
+        setContentView(scroll)
+    }
+
+    /** Testa os dois endereços e diz qual respondeu (sem fazer login). */
+    private fun testConnection() {
+        val local = RemoteAccessCore.normalizeAddress(localField.text.toString())
+        val remote = RemoteAccessCore.normalizeAddress(remoteField.text.toString())
+        if (local == null && remote == null) {
+            Toast.makeText(this, R.string.error_invalid_local_address, Toast.LENGTH_LONG).show()
+            return
+        }
+        statusView.text = getString(R.string.testing)
+        Thread {
+            val resolved = ClientHelper.resolveConnection(local, remote, null)
+            runOnUiThread {
+                statusView.text = when (resolved?.which) {
+                    RemoteAccessCore.LAST_WORKING_LOCAL -> getString(R.string.connected_via_local)
+                    RemoteAccessCore.LAST_WORKING_REMOTE -> getString(R.string.connected_via_remote)
+                    else -> getString(R.string.no_address_responded)
+                }
+            }
+        }.start()
     }
 
     /** Deep link `nuvora://pair?u=...&t=...` (QR): valida e preenche o endereço. */
@@ -115,8 +146,9 @@ class MainActivity : Activity() {
                 val client = NuvoraClient(info.baseUrl, UrlConnectionTransport(info.baseUrl))
                 val validation = client.validatePairing(info.token)
                 runOnUiThread {
-                    if (!::addressField.isInitialized) return@runOnUiThread
-                    addressField.setText(info.baseUrl)
+                    if (!::localField.isInitialized) return@runOnUiThread
+                    val field = if (RemoteAccessCore.isLocalAddress(info.baseUrl)) localField else remoteField
+                    field.setText(info.baseUrl)
                     statusView.text = if (validation.ok) {
                         getString(R.string.pairing_ok, validation.serverName)
                     } else {
@@ -132,12 +164,12 @@ class MainActivity : Activity() {
     }
 
     private fun doSignIn() {
-        val rawAddress = addressField.text.toString().trim()
-        val baseUrl = PairingCore.normalizeBaseUrl(rawAddress)
-        if (baseUrl == null) {
-            Toast.makeText(this, R.string.error_invalid_address, Toast.LENGTH_LONG).show()
+        val local = RemoteAccessCore.normalizeAddress(localField.text.toString())
+        if (local == null) {
+            Toast.makeText(this, R.string.error_invalid_local_address, Toast.LENGTH_LONG).show()
             return
         }
+        val remote = RemoteAccessCore.normalizeAddress(remoteField.text.toString())
         val email = emailField.text.toString().trim()
         val password = passwordField.text.toString()
         if (!email.contains('@') || password.isEmpty()) {
@@ -147,16 +179,21 @@ class MainActivity : Activity() {
         statusView.text = getString(R.string.loading)
         Thread {
             try {
+                // Local primeiro, remoto depois; guarda qual respondeu.
+                val resolved = ClientHelper.resolveConnection(local, remote, null)
+                    ?: throw IllegalStateException("no-address")
+                val baseUrl = resolved.baseUrl
                 val client = NuvoraClient(baseUrl, UrlConnectionTransport(baseUrl))
                 val status = client.status()
                 if (status.serverName.isEmpty()) throw IllegalStateException("not-nuvora")
                 if (!status.setupDone) throw IllegalStateException("setup-not-done")
                 val user = client.login(email, password)
-                ClientHelper.saveSession(this, baseUrl, client, user)
+                ClientHelper.saveSession(this, local, remote, resolved.which, client, user)
                 runOnUiThread { openFiles() }
             } catch (error: Exception) {
                 runOnUiThread {
                     statusView.text = when (error.message) {
+                        "no-address" -> getString(R.string.no_address_responded)
                         "not-nuvora" -> getString(R.string.error_not_nuvora)
                         "setup-not-done" -> getString(R.string.error_setup_not_done)
                         else -> ClientHelper.friendlyError(this, error)
@@ -179,10 +216,7 @@ class MainActivity : Activity() {
     }
 
     private fun pastePairLink() {
-        val field = EditText(this).apply {
-            hint = getString(R.string.paste_link_hint)
-            setSingleLine()
-        }
+        val field = UiKit.textField(this, getString(R.string.paste_link_hint))
         AlertDialog.Builder(this)
             .setTitle(R.string.paste_pair_link)
             .setView(field)

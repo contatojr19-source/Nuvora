@@ -205,6 +205,7 @@ test('pair page is a single file with the vendored QR encoder and no token stora
 });
 
 test('pair catalogue has the same keys in English and PT-BR, and PT-BR is translated', () => {
+  assert.match(pair.html, /<html lang="pt-BR">/, 'the static markup defaults to PT-BR');
   const ctx = vm.createContext({document: makeDocument(), navigator: {language: 'en-US'}, fetch: async () => makeResponse(200, {})});
   vm.runInContext(pair.scripts[1], ctx);
   const catalogue = vm.runInContext('STR', ctx);
@@ -264,7 +265,7 @@ test('pair page is served by the mock at /nuvora/pair and /nuvora/pair.html', as
   for (const path of ['/nuvora/pair', '/nuvora/pair.html']) {
     const res = await fetch(`${f.base}${path}`);
     assert.equal(res.status, 200, path);
-    assert.match(await res.text(), /Pair a phone/);
+    assert.match(await res.text(), /Parear um celular/);
   }
   assert.equal((await fetch(`${f.base}/nuvora/outra.html`)).status, 404);
 });

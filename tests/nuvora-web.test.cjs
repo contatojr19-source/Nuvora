@@ -98,18 +98,24 @@ test('both catalogues have the same keys in English and PT-BR, and PT-BR is tran
   }
 });
 
-test('the locale follows navigator.language with English fallback', () => {
-  for (const language of ['pt-BR', 'pt-PT', 'pt']) {
+test('the locale follows navigator.language with PT-BR fallback', () => {
+  for (const language of ['pt-BR', 'pt-PT', 'pt', 'es', 'de', '']) {
     const ctx = vm.createContext({document: makeDocument(), navigator: {language}, fetch: async () => makeResponse(200, {})});
     vm.runInContext(setup.script, ctx);
     assert.equal(vm.runInContext('nuvoraLocale()', ctx), 'pt-BR', language);
     assert.match(vm.runInContext('T.title', ctx), /Configuração/);
   }
-  for (const language of ['en-US', 'es', 'de', '']) {
+  for (const language of ['en-US', 'en-GB', 'en']) {
     const ctx = vm.createContext({document: makeDocument(), navigator: {language}, fetch: async () => makeResponse(200, {})});
     vm.runInContext(login.script, ctx);
     assert.equal(vm.runInContext('nuvoraLocale()', ctx), 'en', language);
     assert.match(vm.runInContext('T.submit', ctx), /Sign in/);
+  }
+});
+
+test('the pages default to PT-BR in the static markup', () => {
+  for (const {html} of [setup, login]) {
+    assert.match(html, /<html lang="pt-BR">/);
   }
 });
 

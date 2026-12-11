@@ -23,7 +23,7 @@ object LocaleCore {
      * or copied into another device.
      */
     const val ARABIC_TAG = "ar-u-nu-latn"
-    const val DEFAULT = ENGLISH
+    const val DEFAULT = PORTUGUESE_BRAZIL
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
     val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH)

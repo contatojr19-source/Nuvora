@@ -7,18 +7,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
 /**
  * Ajustes: backup automático (liga/desliga, só no Wi-Fi, fazer agora),
- * informações do servidor, uso de armazenamento, troca de senha e logout
- * (só desta sessão ou de todos os aparelhos).
+ * informações do servidor, acesso remoto, uso de armazenamento, troca de
+ * senha e logout (só desta sessão ou de todos os aparelhos).
  */
 class SettingsActivity : Activity() {
 
@@ -42,19 +40,28 @@ class SettingsActivity : Activity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
-        }
-        root.addView(TextView(this).apply {
-            text = getString(R.string.settings)
-            textSize = 24f
-        })
-        serverView = TextView(this)
-        root.addView(serverView)
-        storageView = TextView(this)
-        root.addView(storageView)
+        val (scroll, root) = UiKit.screenColumn(this)
+        root.addView(UiKit.toolbar(this, getString(R.string.settings)))
 
+        root.addView(UiKit.sectionTitle(this, getString(R.string.section_server)))
+        val serverCard = UiKit.card(this)
+        serverView = UiKit.statusText(this)
+        serverCard.addView(serverView)
+        storageView = UiKit.statusText(this)
+        serverCard.addView(storageView)
+        serverCard.addView(UiKit.ghostButton(this, getString(R.string.remote_access)).apply {
+            setOnClickListener { startActivity(Intent(this@SettingsActivity, RemoteAccessActivity::class.java)) }
+        })
+        val remoteDesc = TextView(this).apply {
+            text = getString(R.string.remote_access_desc)
+            textSize = 13f
+            setTextColor(UiKit.TEXT_SECONDARY)
+        }
+        serverCard.addView(remoteDesc)
+        root.addView(serverCard)
+
+        root.addView(UiKit.sectionTitle(this, getString(R.string.section_backup)))
+        val backupCard = UiKit.card(this)
         val store = BackupStore(this)
         backupBox = CheckBox(this).apply {
             text = getString(R.string.backup_enable)
@@ -67,7 +74,7 @@ class SettingsActivity : Activity() {
                 applyBackupEnabled(checked)
             }
         }
-        root.addView(backupBox)
+        backupCard.addView(backupBox)
         wifiBox = CheckBox(this).apply {
             text = getString(R.string.backup_wifi_only)
             isChecked = store.wifiOnly
@@ -76,9 +83,8 @@ class SettingsActivity : Activity() {
                 BackupScheduler.schedule(this@SettingsActivity)
             }
         }
-        root.addView(wifiBox)
-        root.addView(Button(this).apply {
-            text = getString(R.string.backup_now)
+        backupCard.addView(wifiBox)
+        backupCard.addView(UiKit.primaryButton(this, getString(R.string.backup_now)).apply {
             setOnClickListener {
                 if (!hasMediaPermission()) {
                     requestPermissions(mediaPermissions(), REQUEST_MEDIA)
@@ -88,19 +94,21 @@ class SettingsActivity : Activity() {
                 Toast.makeText(this@SettingsActivity, R.string.backup_started, Toast.LENGTH_SHORT).show()
             }
         })
-        root.addView(Button(this).apply {
-            text = getString(R.string.change_password)
+        root.addView(backupCard)
+
+        root.addView(UiKit.sectionTitle(this, getString(R.string.section_account)))
+        val accountCard = UiKit.card(this)
+        accountCard.addView(UiKit.ghostButton(this, getString(R.string.change_password)).apply {
             setOnClickListener { changePasswordDialog() }
         })
-        root.addView(Button(this).apply {
-            text = getString(R.string.sign_out)
+        accountCard.addView(UiKit.ghostButton(this, getString(R.string.sign_out)).apply {
             setOnClickListener { signOut(all = false) }
         })
-        root.addView(Button(this).apply {
-            text = getString(R.string.sign_out_all)
+        accountCard.addView(UiKit.dangerButton(this, getString(R.string.sign_out_all)).apply {
             setOnClickListener { signOut(all = true) }
         })
-        setContentView(root)
+        root.addView(accountCard)
+        setContentView(scroll)
     }
 
     private fun applyBackupEnabled(enabled: Boolean) {
@@ -160,22 +168,16 @@ class SettingsActivity : Activity() {
     }
 
     private fun changePasswordDialog() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val current = EditText(this).apply {
-            hint = getString(R.string.current_password)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(UiKit.dp(this@SettingsActivity, 16), UiKit.dp(this@SettingsActivity, 8), UiKit.dp(this@SettingsActivity, 16), UiKit.dp(this@SettingsActivity, 8))
         }
-        val next = EditText(this).apply {
-            hint = getString(R.string.new_password)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val confirm = EditText(this).apply {
-            hint = getString(R.string.confirm_password)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        box.addView(current)
-        box.addView(next)
-        box.addView(confirm)
+        val current = UiKit.passwordField(this, getString(R.string.current_password))
+        val next = UiKit.passwordField(this, getString(R.string.new_password))
+        val confirm = UiKit.passwordField(this, getString(R.string.confirm_password))
+        box.addView(UiKit.labeled(this, getString(R.string.current_password), current))
+        box.addView(UiKit.labeled(this, getString(R.string.new_password), next))
+        box.addView(UiKit.labeled(this, getString(R.string.confirm_password), confirm))
         AlertDialog.Builder(this)
             .setTitle(R.string.change_password)
             .setView(box)

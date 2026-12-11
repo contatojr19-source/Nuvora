@@ -53,6 +53,8 @@ function createNuvora({send, fail, need}) {
     uploads: [],
     audit: [],
     pairings: [],
+    // Tailscale (acesso remoto): espelha Config.tailscale* + Tailscale.status().
+    tailscale: {enabled: false, serve: 'off', hostname: 'homedroid', state: 'Stopped', authUrl: '', dnsName: ''},
     meta: new Map(),
     failedAttempts: 0,
     blockedUntil: 0,
@@ -389,6 +391,37 @@ function createNuvora({send, fail, need}) {
       state.pairings = state.pairings.filter(p => p !== entry);
       recordSuccess();
       return send(res, {ok: true, serverName: state.serverName, setupDone: state.setupDone});
+    }
+    // --- acesso remoto (Tailscale) ---------------------------------------------------------
+    // Espelha o NuvoraRemoteAccessCore: publicUrl só existe com serve funnel e
+    // o daemon Running; com o módulo desligado, state é Stopped e nada de URL.
+    const remoteAccessJson = () => {
+      const t = state.tailscale;
+      const publicUrl = t.enabled && t.serve === 'funnel' && t.state === 'Running' && t.dnsName
+        ? `https://${t.dnsName}` : null;
+      return {
+        tailscaleEnabled: t.enabled, serve: t.serve, hostname: t.hostname, publicUrl,
+        state: t.enabled ? t.state : 'Stopped',
+        authUrl: t.enabled && t.authUrl ? t.authUrl : null,
+        loginRequired: !!(t.enabled && t.authUrl),
+      };
+    };
+    if (method === 'GET' && seg.join('/') === 'remote-access') {
+      requireAdmin(requireSession(req));
+      return send(res, remoteAccessJson());
+    }
+    if (method === 'POST' && seg.join('/') === 'remote-access') {
+      requireAdmin(requireSession(req));
+      // Mesmo rate limit do login (instância única): um peer bloqueado por
+      // falhas de login recebe 429 aqui também; o POST de um admin conta
+      // como sucesso e zera o contador, como no login.
+      if (rateLimited(res)) return;
+      const serve = body.serve;
+      if (!['off', 'tailnet', 'funnel'].includes(serve)) apiFail(400, 'Invalid serve mode', 'INVALID_SERVE');
+      if (!state.tailscale.enabled) apiFail(409, 'Turn on the Tailscale module first', 'TAILSCALE_DISABLED');
+      state.tailscale.serve = serve;
+      recordSuccess();
+      return send(res, remoteAccessJson());
     }
     // --- lixeira -----------------------------------------------------------------------------
     if (method === 'GET' && seg.join('/') === 'trash') {

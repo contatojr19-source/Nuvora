@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nuvora — Setup</title>
+<title>Nuvora — Configuração</title>
 <style>
   :root { color-scheme: light dark; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 1rem;
@@ -41,49 +41,49 @@
 </head>
 <body>
 <main>
-  <h1 data-i18n="title">Nuvora setup</h1>
-  <p class="muted" data-i18n="intro">Set up your family cloud on this device: pick the USB drive and create the administrator account.</p>
+  <h1 data-i18n="title">Configuração do Nuvora</h1>
+  <p class="muted" data-i18n="intro">Configure sua nuvem familiar neste aparelho: escolha o HD USB e crie a conta do administrador.</p>
 
   <div id="statusError" class="error" hidden></div>
 
   <section id="donePanel" hidden>
-    <p data-i18n="alreadyDone">Nuvora is already set up on this device.</p>
-    <p><a href="login.html" data-i18n="goToLogin">Go to login</a></p>
+    <p data-i18n="alreadyDone">O Nuvora já está configurado neste aparelho.</p>
+    <p><a href="login.html" data-i18n="goToLogin">Ir para o login</a></p>
   </section>
 
   <div id="setupBody" hidden>
     <section>
-      <h2 data-i18n="diagnosis">This device</h2>
+      <h2 data-i18n="diagnosis">Este aparelho</h2>
       <dl id="diag"></dl>
       <div id="issues"></div>
     </section>
 
     <section>
-      <h2 data-i18n="drive">Storage drive</h2>
+      <h2 data-i18n="drive">HD de armazenamento</h2>
       <div id="volumes"></div>
-      <p id="noVolumes" class="warn" hidden data-i18n="noVolumes">No storage drive found. Connect the USB drive and reload this page.</p>
+      <p id="noVolumes" class="warn" hidden data-i18n="noVolumes">Nenhum HD encontrado. Conecte o HD USB e recarregue esta página.</p>
     </section>
 
     <form id="setupForm" novalidate>
-      <h2 data-i18n="admin">Administrator account</h2>
-      <label><span data-i18n="name">Name</span>
+      <h2 data-i18n="admin">Conta do administrador</h2>
+      <label><span data-i18n="name">Nome</span>
         <input id="name" name="name" type="text" autocomplete="name" maxlength="64" required></label>
-      <label><span data-i18n="email">Email</span>
+      <label><span data-i18n="email">E-mail</span>
         <input id="email" name="email" type="email" autocomplete="email" required></label>
-      <label><span data-i18n="password">Password</span>
+      <label><span data-i18n="password">Senha</span>
         <input id="password" name="password" type="password" autocomplete="new-password" required>
-        <span class="hint" data-i18n="passwordHint">At least 12 characters.</span></label>
-      <label><span data-i18n="confirmPassword">Confirm password</span>
+        <span class="hint" data-i18n="passwordHint">Pelo menos 12 caracteres.</span></label>
+      <label><span data-i18n="confirmPassword">Confirmar senha</span>
         <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required></label>
       <div id="formError" class="error" hidden></div>
-      <button type="submit" id="submitBtn" data-i18n="submit">Create administrator and finish setup</button>
+      <button type="submit" id="submitBtn" data-i18n="submit">Criar administrador e concluir a configuração</button>
     </form>
   </div>
 
   <section id="successPanel" hidden>
-    <h2 data-i18n="successTitle">Setup complete</h2>
-    <p data-i18n="successText">Your family cloud is ready. Sign in with the administrator account you just created.</p>
-    <p><a href="login.html" data-i18n="goToLogin">Go to login</a></p>
+    <h2 data-i18n="successTitle">Configuração concluída</h2>
+    <p data-i18n="successText">Sua nuvem familiar está pronta. Entre com a conta de administrador que você acabou de criar.</p>
+    <p><a href="login.html" data-i18n="goToLogin">Ir para o login</a></p>
   </section>
 </main>
 <script>
@@ -92,7 +92,7 @@
  * Assistente inicial do Nuvora (módulo M7, desenho §2g).
  * Arquivo único, sem recursos externos: só chama a API do próprio servidor.
  * O catálogo inline segue o padrão do dashboard.html (directLinkCopy):
- * EN + PT-BR, língua por navigator.language, fallback EN.
+ * EN + PT-BR, língua por navigator.language, fallback PT-BR.
  */
 const STR = {
   en: {
@@ -162,12 +162,12 @@ const STR = {
     issuesTitle: 'Avisos',
   },
 };
-/** Língua da página: pt-BR quando o navegador é pt, senão EN (como moduleConnectionLocale()). */
+/** Língua da página: EN quando o navegador é inglês, senão PT-BR (padrão). */
 function nuvoraLocale() {
   const language = typeof navigator !== 'undefined' ? navigator.language : '';
-  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : 'en';
+  return /^en(?:-|$)/i.test(language) ? 'en' : 'pt-BR';
 }
-const T = STR[nuvoraLocale()] || STR.en;
+const T = STR[nuvoraLocale()] || STR['pt-BR'];
 const $ = id => document.getElementById(id);
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
