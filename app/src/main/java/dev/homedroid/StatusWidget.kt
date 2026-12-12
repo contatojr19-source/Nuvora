@@ -35,7 +35,7 @@ object WidgetModel {
     fun services(daemons: List<Triple<String, String, Int>>): List<Row> = daemons
         .map { (label, state, restarts) ->
             val color = when (state) { "running" -> if (restarts > 0) WARN else OK; "starting" -> WARN; "backoff" -> BAD; else -> OFF }
-            Row(label, when (state) { "backoff" -> "crashing"; "running" -> if (restarts > 0) "running · $restarts restarts" else "running"; else -> state }, color)
+            Row(label, when (state) { "backoff" -> "falhando"; "running" -> if (restarts > 0) "em execução · $restarts reinicializações" else "em execução"; "starting" -> "iniciando"; "stopped" -> "parado"; else -> state }, color)
         }
         .sortedWith(compareBy({ listOf(BAD, WARN, OK, OFF).indexOf(it.color) }, { it.name.lowercase() }))
 
@@ -60,7 +60,7 @@ object WidgetModel {
         val s = when {
             services.size <= room -> services
             room == 0 -> emptyList()
-            else -> services.take(room - 1) + Row("+${services.size - room + 1} more", "", OFF)
+            else -> services.take(room - 1) + Row("+${services.size - room + 1} mais", "", OFF)
         }
         return p to s
     }
@@ -69,19 +69,19 @@ object WidgetModel {
     data class Status(val label: String, val color: Int)
 
     fun status(running: Boolean, active: Boolean, services: List<Row>): Status = when {
-        running && services.any { it.color == BAD } -> Status("Needs attention", BAD)
+        running && services.any { it.color == BAD } -> Status("Precisa de atenção", BAD)
         running -> Status("Online", OK)
-        active -> Status("Starting", WARN)
-        else -> Status("Stopped", OFF)
+        active -> Status("Iniciando", WARN)
+        else -> Status("Parado", OFF)
     }
 
     /** The line under the metrics, e.g. "5 of 6 services running". */
     fun summary(running: Boolean, services: List<Row>): String {
-        if (!running) return "Server stopped"
-        if (services.isEmpty()) return "No services turned on"
-        val up = services.count { it.detail.startsWith("running") }
-        return if (up == services.size) "All ${services.size} service${if (services.size == 1) "" else "s"} running"
-            else "$up of ${services.size} services running"
+        if (!running) return "Servidor parado"
+        if (services.isEmpty()) return "Nenhum serviço ligado"
+        val up = services.count { it.detail.startsWith("em execução") }
+        return if (up == services.size) "Todos os ${services.size} ${if (services.size == 1) "serviço em execução" else "serviços em execução"}"
+            else "$up de ${services.size} serviços em execução"
     }
 
     /** Big-number formatting: "84%", "31°", "—" when unknown. */
@@ -92,14 +92,14 @@ object WidgetModel {
 
     /** The caption under the battery figure. */
     fun batteryLabel(percent: Int, charging: Boolean): String = when {
-        charging && percent >= 100 -> "Full"
-        charging -> "Charging"
-        else -> "Battery"
+        charging && percent >= 100 -> "Cheia"
+        charging -> "Carregando"
+        else -> "Bateria"
     }
 
     /** The clock widget's status line: "Online · 84% charging". */
     fun clockLine(status: Status, battery: Int, charging: Boolean): String =
-        status.label + if (battery < 0) "" else " · $battery%" + if (charging) " charging" else ""
+        status.label + if (battery < 0) "" else " · $battery%" + if (charging) " carregando" else ""
 
     /**
      * The layouts, smallest first, with the least size (dp) each needs. Android 12+ gets them all
@@ -117,8 +117,8 @@ object WidgetModel {
     /** The Dock clock widget: a one-line strip below 180×110 dp, the stacked clock above. */
     fun clockFull(widthDp: Int, heightDp: Int): Boolean = widthDp >= 180 && heightDp >= 110
 
-    private val CORE = mapOf("sshd" to "SSH & SFTP", "caddy" to "Web hosting", "cloudflared" to "Cloudflare Tunnel",
-        "tailscaled" to "Tailscale", Ai.SERVICE to "AI model")
+    private val CORE = mapOf("sshd" to "SSH & SFTP", "caddy" to "Hospedagem web", "cloudflared" to "Cloudflare Tunnel",
+        "tailscaled" to "Tailscale", Ai.SERVICE to "Modelo de IA")
 }
 
 /**
@@ -225,7 +225,7 @@ class StatusWidget : AppWidgetProvider() {
         /** Running: open the dashboard in the browser. Stopped: start the server. */
         private fun action(ctx: Context, v: RemoteViews, d: Data) {
             val running = d.running && d.url != null
-            v.setTextViewText(R.id.widget_action, if (d.running) "Dashboard" else if (ServerService.active) "Starting…" else "Start server")
+            v.setTextViewText(R.id.widget_action, if (d.running) "Painel" else if (ServerService.active) "Iniciando…" else "Iniciar o servidor")
             val intent = when {
                 running -> PendingIntent.getActivity(ctx, 1, Intent(Intent.ACTION_VIEW, Uri.parse(d.url)), PendingIntent.FLAG_IMMUTABLE)
                 d.running -> appIntent(ctx)
@@ -272,11 +272,11 @@ class StatusWidget : AppWidgetProvider() {
             removeAllViews(R.id.widget_services)
             (p + s).forEach { addView(R.id.widget_services, row(ctx, it)) }
             val empty = !d.running || d.services.isEmpty()
-            setTextViewText(R.id.widget_services_label, if (p.isNotEmpty()) "Cluster & services" else "Services")
+            setTextViewText(R.id.widget_services_label, if (p.isNotEmpty()) "Cluster e serviços" else "Serviços")
             setViewVisibility(R.id.widget_services_label, if (p.isEmpty() && empty) View.GONE else View.VISIBLE)
             setViewVisibility(R.id.widget_message, if (empty) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.widget_message, if (!d.running) "The server is stopped. Start it to bring your apps online."
-                else "Nothing is running yet. Turn on a module in the dashboard.")
+            setTextViewText(R.id.widget_message, if (!d.running) "O servidor está parado. Inicie-o para colocar seus apps online."
+                else "Nada está rodando ainda. Ligue um módulo no painel.")
             action(ctx, this, d)
             setOnClickPendingIntent(R.id.widget_dock, DockClockWidget.dockIntent(ctx))
             setOnClickPendingIntent(android.R.id.background, appIntent(ctx))

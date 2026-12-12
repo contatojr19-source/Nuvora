@@ -1,5 +1,5 @@
 // Run with node --test tests/dashboard-prefs.test.cjs (no dependencies).
-// Covers the pure "Layout" script section (prefs schema, migration, widget layout, OLED care), the theme tokens in the
+// Covers the pure "Layout" script section (prefs schema, migration, widget layout, Cuidado com OLED), the theme tokens in the
 // stylesheet (WCAG AA), and the phone sync of GET/PUT /api/ui/prefs.
 'use strict';
 const {test} = require('node:test');
@@ -203,7 +203,7 @@ test('font choices, layouts and appearance attributes all have CSS behind them',
 test('navigation groups and reserved slots are in place for new pages', () => {
   const nav = html.match(/<nav class="nav"[\s\S]*?<\/nav>/)[0];
   assert.deepEqual([...nav.matchAll(/class="ng(?: solo)?" data-group="(\w+)"/g)].map(m => m[1]), ['overview', 'apps', 'data', 'network', 'devices', 'intelligence', 'system']);
-  for (const slot of ['pipelines', 'Databases', 'Documents', 'Domains', 'Request logs', 'Dynamic DNS', 'Firewall', 'Desktop', 'MCP']) assert.ok(nav.includes(slot), 'slot ' + slot);
+  for (const slot of ['Implantações', 'Bancos de dados', 'Documentos', 'Domínios', 'Registros de requisições', 'DNS dinâmico', 'Firewall', 'Desktop', 'MCP']) assert.ok(nav.includes(slot), 'slot ' + slot);
   assert.match(script, /How to add a page/); assert.match(html, /id="ovGrid"/);
   for (const id of ['ovHealth', 'ovStats', 'ovReach', 'ovSvcHead', 'ovServices', 'ovSub']) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(html, /id="customize"/); assert.match(html, /id="saver"/); assert.match(html, /id="inspector"/);

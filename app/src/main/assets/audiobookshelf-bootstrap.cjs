@@ -242,7 +242,7 @@ function runBootstrap({
   const sockPath = prepareSetupSocket(configDir);
   writeFileAtomic(statePath, `${STATE_PENDING}\n`);
   fs.rmSync(promotePath, { force: true });
-  console.log('Homedroid audiobookshelf: First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.');
+  console.log('Nuvora audiobookshelf: Configuração inicial necessária — a porta 13378 fica fechada até você configurar o login de administrador no Nuvora.');
 
   // Upstream Audiobookshelf binds only a Unix domain socket when HOST starts with "unix/",
   // leaving TCP PORT closed so direct/proxied/tunnelled loopback routes cannot reach /init.
@@ -348,7 +348,7 @@ function runBootstrap({
 
           writeFileAtomic(statePath, `${STATE_CONFIGURED}\n`);
           fs.rmSync(promotePath, { force: true });
-          console.log('Homedroid audiobookshelf: Admin account created; Audiobookshelf is now reachable on your network.');
+          console.log('Nuvora audiobookshelf: Conta de administrador criada; o Audiobookshelf já está acessível na sua rede.');
           finish(0);
           return;
         }
@@ -388,7 +388,7 @@ async function main() {
       })
     );
   }
-  console.error(`Usage: ${path.basename(process.argv[1] || 'audiobookshelf-bootstrap.cjs')} <check|bootstrap>`);
+  console.error(`Uso: ${path.basename(process.argv[1] || 'audiobookshelf-bootstrap.cjs')} <check|bootstrap>`);
   process.exit(2);
 }
 

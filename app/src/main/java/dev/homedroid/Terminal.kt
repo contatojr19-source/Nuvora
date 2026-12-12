@@ -55,13 +55,13 @@ object Terminal {
     /** [fromPeer]: forwarded by another phone in the cluster, which checked the browser's origin itself. */
     fun open(r: Request, running: Boolean, fromPeer: Boolean = false, authorized: () -> Boolean = { false }): Response {
         val key = r.headers["sec-websocket-key"]
-        if (r.headers["upgrade"]?.lowercase() != "websocket" || key == null) return Response.error(400, "expected a WebSocket")
+        if (r.headers["upgrade"]?.lowercase() != "websocket" || key == null) return Response.error(400, "esperava um WebSocket")
         // Cookies ride along on cross-site WebSockets too, so insist on this origin.
-        if (!fromPeer && !AuthSecurity.browserAllowed(r.method, r.headers, websocket = true)) return Response.error(403, "wrong origin")
+        if (!fromPeer && !AuthSecurity.browserAllowed(r.method, r.headers, websocket = true)) return Response.error(403, "origem errada")
         if (r.headers["sec-websocket-version"] != "13" || runCatching { Base64.getDecoder().decode(key).size }.getOrNull() != 16) {
-            return Response.error(400, "invalid WebSocket handshake")
+            return Response.error(400, "handshake WebSocket inválido")
         }
-        if (!running) return Response.error(409, "start the server to use the terminal")
+        if (!running) return Response.error(409, "inicie o servidor para usar o terminal")
         val cols = r.query["cols"]?.toIntOrNull() ?: 80
         val rows = r.query["rows"]?.toIntOrNull() ?: 24
         val alpine = r.query["alpine"] == "1"
@@ -79,8 +79,8 @@ object Terminal {
         val shell = try {
             Socket().apply { connect(InetSocketAddress("127.0.0.1", port()), 3000) }
         } catch (e: IOException) {
-            android.util.Log.w("Homedroid", "web terminal: can't reach sshd on 127.0.0.1:${port()}", e)
-            ws.send("The shell service isn't running yet, so the terminal can't start. Try again in a moment.\r\n".toByteArray())
+            android.util.Log.w("Homedroid", "terminal web: não foi possível alcançar o sshd em 127.0.0.1:${port()}", e)
+            ws.send("O serviço de shell ainda não está em execução, então o terminal não pode iniciar. Tente de novo em instantes.\r\n".toByteArray())
             ws.close()
             return
         }
@@ -151,12 +151,12 @@ class WebSocket(input: InputStream, output: OutputStream) {
             val b1 = input.readUnsignedByte()
             val fin = b0 and 0x80 != 0
             val op = b0 and 0x0f
-            if (b0 and 0x70 != 0 || b1 and 0x80 == 0) throw IOException("invalid client frame")
+            if (b0 and 0x70 != 0 || b1 and 0x80 == 0) throw IOException("quadro de cliente inválido")
             var len = (b1 and 0x7f).toLong()
             if (len == 126L) len = input.readUnsignedShort().toLong()
             else if (len == 127L) len = input.readLong()
             if (len < 0 || len > MAX_MESSAGE || (op == 0 && payload.size.toLong() + len > MAX_MESSAGE)) throw IOException("message too large")
-            if (op >= 8 && (!fin || len > 125)) throw IOException("invalid control frame")
+            if (op >= 8 && (!fin || len > 125)) throw IOException("quadro de controle inválido")
             val mask = ByteArray(4).also { if (b1 and 0x80 != 0) input.readFully(it) }
             val data = ByteArray(len.toInt()).also(input::readFully)
             if (b1 and 0x80 != 0) for (i in data.indices) data[i] = (data[i].toInt() xor mask[i and 3].toInt()).toByte()

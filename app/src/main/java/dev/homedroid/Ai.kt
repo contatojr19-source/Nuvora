@@ -102,7 +102,7 @@ class Ai(context: Context) {
     @Synchronized fun start() {
         if (!cfg.enabled || router != null) return
         router = Http(AiCore.PORT, threads = 8, handler = ::handleApi).also {
-            try { it.start() } catch (e: IOException) { Jobs.line("AI: port ${AiCore.PORT} could not open: ${e.message}"); router = null }
+            try { it.start() } catch (e: IOException) { Jobs.line("IA: a porta ${AiCore.PORT} não conseguiu abrir: ${e.message}"); router = null }
         }
     }
 
@@ -119,7 +119,7 @@ class Ai(context: Context) {
     private fun localUp(): Boolean = localAlias != null && try {
         (URL("http://127.0.0.1:${AiCore.LOCAL_PORT}/health").openConnection() as HttpURLConnection).run {
             connectTimeout = 500; readTimeout = 1000
-            try { (responseCode == 200).also { healthError = if (it) null else "health check answered $responseCode" } } finally { disconnect() }
+            try { (responseCode == 200).also { healthError = if (it) null else "a verificação de saúde respondeu $responseCode" } } finally { disconnect() }
         }
     } catch (e: IOException) {
         // Expected while the model loads; shown in the dashboard if it stays that way.
@@ -138,7 +138,7 @@ class Ai(context: Context) {
 
     /** Every model a chat can use, local first. */
     fun models(): JSONArray = JSONArray().apply {
-        localAlias?.let { put(JSONObject().put("id", "local/$it").put("name", it).put("local", true).put("label", "On this phone")) }
+        localAlias?.let { put(JSONObject().put("id", "local/$it").put("name", it).put("local", true).put("label", "Neste celular")) }
         for (p in cfg.providers) for (m in p.models) put(JSONObject().put("id", "${p.id}/$m").put("name", m).put("local", false).put("label", p.name))
     }
 
@@ -162,8 +162,8 @@ class Ai(context: Context) {
     /** Forwards an OpenAI chat request, streaming the answer (server-sent events when asked). */
     fun proxyChat(body: JSONObject): Response {
         val t = try { target(body.optString("model")) } catch (e: IllegalArgumentException) {
-            return Response.error(404, e.message ?: "Unknown model")
-        } catch (e: IllegalStateException) { return Response.error(503, e.message ?: "Not available") }
+            return Response.error(404, e.message ?: "Modelo desconhecido")
+        } catch (e: IllegalStateException) { return Response.error(503, e.message ?: "Não disponível") }
         val conn = try { open(t, body) } catch (e: IOException) {
             return Response.error(502, "${t.label} isn't reachable: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -215,12 +215,12 @@ class Ai(context: Context) {
     // --- the API for other apps -------------------------------------------------------------
 
     private fun handleApi(r: Request): Response {
-        if (r.method == "GET" && r.path == "/") return Response(200, "Homedroid AI: OpenAI-compatible API at /v1\n".toByteArray(), "text/plain")
-        val given = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "Send the Homedroid AI key as: Authorization: Bearer <key>")
+        if (r.method == "GET" && r.path == "/") return Response(200, "IA do Nuvora: API compatível com a OpenAI em /v1\n".toByteArray(), "text/plain")
+        val given = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "Envie a chave de IA do Nuvora como: Authorization: Bearer <key>")
         val result = guard.password(r.remote) { MessageDigest.isEqual(given.toByteArray(), cfg.key.toByteArray()) }
         if (!result.accepted) {
-            return if (result.retrySeconds > 0) Response.json(JSONObject().put("error", "Too many wrong keys; try again in ${result.retrySeconds} seconds"), 429)
-            else Response.error(401, "Wrong key")
+            return if (result.retrySeconds > 0) Response.json(JSONObject().put("error", "Chaves erradas demais; tente de novo em ${result.retrySeconds} segundos"), 429)
+            else Response.error(401, "Chave errada")
         }
         return when {
             r.method == "GET" && r.path == "/v1/models" -> Response.json(JSONObject().put("object", "list").put("data", JSONArray().apply {
@@ -229,7 +229,7 @@ class Ai(context: Context) {
                     .put("owned_by", ms.getJSONObject(i).getString("label")))
             }))
             r.method == "POST" && r.path == "/v1/chat/completions" -> proxyChat(r.json())
-            else -> Response.error(404, "Supported: GET /v1/models, POST /v1/chat/completions")
+            else -> Response.error(404, "Suportado: GET /v1/models, POST /v1/chat/completions")
         }
     }
 
@@ -273,7 +273,7 @@ class Ai(context: Context) {
             .put("modelsDir", modelsDir.path)
             .put("modelsFree", modelsDir.apply { mkdirs() }.usableSpace)
             .put("modelsDirs", JSONArray().apply {
-                put(JSONObject().put("path", JSONObject.NULL).put("label", "Inside the app"))
+                put(JSONObject().put("path", JSONObject.NULL).put("label", "Dentro do app"))
                 Storage.volumes(ctx).filter { it.removable }.forEach { v -> v.appDir?.let { put(JSONObject().put("path", File(it, "models").path).put("label", v.label)) } }
             })
             .put("files", JSONArray().apply { files.forEach { put(JSONObject().put("file", it.name).put("bytes", it.length())) } })
@@ -305,8 +305,8 @@ class Ai(context: Context) {
             r.method == "POST" && seg == listOf("key") -> { cfg.key = AiConfig.newKey(); Response.ok() }
             r.method == "POST" && seg == listOf("providers") -> saveProvider(body)
             r.method == "POST" && seg.size == 3 && seg[0] == "providers" && seg[2] == "refresh" -> {
-                val p = cfg.providers.firstOrNull { it.id == seg[1] } ?: return Response.error(404, "No such service")
-                refresh(p).fold({ Response.json(it.toPublic()) }, { Response.error(502, it.message ?: "Couldn't list models") })
+                val p = cfg.providers.firstOrNull { it.id == seg[1] } ?: return Response.error(404, "Serviço não encontrado")
+                refresh(p).fold({ Response.json(it.toPublic()) }, { Response.error(502, it.message ?: "Não foi possível listar os modelos") })
             }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "providers" -> {
                 cfg.providers = cfg.providers.filter { it.id != seg[1] }
@@ -320,7 +320,7 @@ class Ai(context: Context) {
             r.method == "POST" && seg == listOf("runtime", "upload") -> llama.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also { if (cfg.enabled) ServerService.restart(ctx) }
             r.method == "POST" && seg == listOf("benchmark") -> benchmark()
             r.method == "POST" && seg == listOf("runtime", "remove") -> { llama.remove(); if (cfg.enabled) ServerService.restart(ctx); Response.ok() }
-            else -> Response.error(404, "No such AI endpoint")
+            else -> Response.error(404, "Endpoint de IA não encontrado")
         }
     }
 
@@ -328,37 +328,37 @@ class Ai(context: Context) {
         var restart = false
         if (body.has("localModel")) {
             val f = body.optString("localModel").ifEmpty { null }
-            if (f != null && !File(modelsDir, f).isFile) return Response.error(400, "Download that model first")
+            if (f != null && !File(modelsDir, f).isFile) return Response.error(400, "Baixe esse modelo primeiro")
             if (f != cfg.localModel) { cfg.localModel = f; restart = true }
         }
         if (body.has("contextSize")) {
             val c = body.getInt("contextSize")
-            if (c !in 512..32768) return Response.error(400, "Context must be 512–32768 tokens")
+            if (c !in 512..32768) return Response.error(400, "O contexto deve ter entre 512 e 32768 tokens")
             if (c != cfg.contextSize) { cfg.contextSize = c; restart = true }
         }
         if (body.has("threads")) {
             val t = body.getInt("threads")
-            if (t !in 0..64) return Response.error(400, "Invalid thread count")
+            if (t !in 0..64) return Response.error(400, "Número de threads inválido")
             if (t != cfg.threads) { cfg.threads = t; restart = true }
         }
         if (body.has("device")) {
             val d = body.optString("device")
-            if (d !in setOf("auto", "cpu", "gpu")) return Response.error(400, "Pick Auto, CPU or GPU")
+            if (d !in setOf("auto", "cpu", "gpu")) return Response.error(400, "Escolha Automático, CPU ou GPU")
             if (d != llama.device) { llama.device = d; restart = true }
         }
         if (body.has("fallback")) {
             val f = body.optString("fallback")
             if (f.isNotEmpty() && (f.startsWith("local/") || cfg.providers.none { f.startsWith(it.id + "/") })) {
-                return Response.error(400, "Pick a cloud model as the fallback")
+                return Response.error(400, "Escolha um modelo na nuvem como reserva")
             }
             cfg.fallback = f
         }
         if (body.has("modelsDir")) {
             val d = body.optString("modelsDir").ifEmpty { null }
             val allowed = listOf<String?>(null) + Storage.volumes(ctx).filter { it.removable }.mapNotNull { v -> v.appDir?.let { File(it, "models").path } }
-            if (d !in allowed) return Response.error(400, "Pick one of the offered locations")
+            if (d !in allowed) return Response.error(400, "Escolha um dos locais oferecidos")
             if (d != cfg.modelsDir) {
-                if (download?.state == "running") return Response.error(409, "Wait for the download to finish")
+                if (download?.state == "running") return Response.error(409, "Aguarde o download terminar")
                 cfg.modelsDir = d
                 cfg.localModel = cfg.localModel?.takeIf { File(dir(ctx), it).isFile }
                 restart = true
@@ -370,18 +370,18 @@ class Ai(context: Context) {
 
     private fun saveProvider(body: JSONObject): Response {
         val type = body.optString("type")
-        if (type !in setOf("openai", "gemini", "compatible")) return Response.error(400, "Pick a service type")
+        if (type !in setOf("openai", "gemini", "compatible")) return Response.error(400, "Escolha um tipo de serviço")
         val existing = cfg.providers.firstOrNull { it.id == body.optString("id") }
-        val name = Peer.cleanName(body.optString("name")).ifEmpty { mapOf("openai" to "OpenAI", "gemini" to "Google Gemini")[type] ?: "AI service" }
+        val name = Peer.cleanName(body.optString("name")).ifEmpty { mapOf("openai" to "OpenAI", "gemini" to "Google Gemini")[type] ?: "Serviço de IA" }
         val base = AiCore.baseUrl(type, body.optString("baseUrl"))
-        if (!AiCore.validBaseUrl(base)) return Response.error(400, "Enter the API address, like http://192.168.1.10:11434/v1")
+        if (!AiCore.validBaseUrl(base)) return Response.error(400, "Digite o endereço da API, como http://192.168.1.10:11434/v1")
         val key = body.optString("apiKey").trim().ifEmpty { existing?.apiKey.orEmpty() }
-        if (type != "compatible" && key.isEmpty()) return Response.error(400, "Paste an API key")
-        if (key.any { it.isISOControl() } || key.length > 512) return Response.error(400, "That key doesn't look right")
+        if (type != "compatible" && key.isEmpty()) return Response.error(400, "Cole uma chave de API")
+        if (key.any { it.isISOControl() } || key.length > 512) return Response.error(400, "Essa chave não parece correta")
         val id = existing?.id ?: AiCore.slug(if (type == "compatible") name else type, cfg.providers.map { it.id })
         val p = Provider(id, type, name, base, key, existing?.models.orEmpty())
         // Check the key works before saving it: listing models is free on every service.
-        val listed = refresh(p, save = false).getOrElse { return Response.error(400, "Couldn't connect: ${it.message}") }
+        val listed = refresh(p, save = false).getOrElse { return Response.error(400, "Não foi possível conectar: ${it.message}") }
         cfg.providers = cfg.providers.filter { it.id != id } + listed
         return Response.json(listed.toPublic())
     }
@@ -399,19 +399,19 @@ class Ai(context: Context) {
             val data = JSONObject(text).optJSONArray("data") ?: JSONArray()
             val ids = (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("id")?.takeIf(String::isNotEmpty) }
             val models = AiCore.chatModels(p.type, ids)
-            if (models.isEmpty()) throw IOException("it offers no chat models")
+            if (models.isEmpty()) throw IOException("ele não oferece modelos de conversa")
             p.withModels(models).also { updated -> if (save) cfg.providers = cfg.providers.map { if (it.id == p.id) updated else it } }
         } finally { conn.disconnect() }
     }
 
     private fun startDownload(body: JSONObject): Response {
-        if (!localSupported) return Response.error(409, "Models can't run on this phone's CPU; connect a cloud service instead")
-        if (download?.state == "running") return Response.error(409, "Another model is downloading")
+        if (!localSupported) return Response.error(409, "Os modelos não rodam na CPU deste celular; conecte um serviço na nuvem")
+        if (download?.state == "running") return Response.error(409, "Outro modelo está sendo baixado")
         val entry = AiCore.CATALOG.firstOrNull { it.id == body.optString("id") }
         val url = entry?.url ?: body.optString("url").trim()
         val name = Regex("[A-Za-z0-9._-]+\\.gguf").matchEntire(url.substringBefore('?').substringAfterLast('/'))?.value
-        if (!url.startsWith("https://") || name == null) return Response.error(400, "Paste an https:// link to a .gguf file, like a Hugging Face \"resolve\" link")
-        if (File(modelsDir, name).isFile) return Response.error(409, "$name is already downloaded")
+        if (!url.startsWith("https://") || name == null) return Response.error(400, "Cole um link https:// para um arquivo .gguf, como um link \"resolve\" do Hugging Face")
+        if (File(modelsDir, name).isFile) return Response.error(409, "$name já está baixado")
         val d = Download(entry?.name ?: name, name)
         download = d
         Thread({ fetch(d, url, entry?.sha256) }, "ai-download").apply { isDaemon = true; start() }
@@ -430,11 +430,11 @@ class Ai(context: Context) {
             }
             try {
                 val status = conn.responseCode
-                if (status !in setOf(200, 206)) throw IOException("the server answered HTTP $status")
+                if (status !in setOf(200, 206)) throw IOException("o servidor respondeu HTTP $status")
                 if (status == 200) have = 0
                 d.total = have + conn.contentLengthLong.coerceAtLeast(0)
                 d.done = have
-                if (d.total - have > dir.usableSpace - (512L shl 20)) throw IOException("not enough space: needs ${d.total shr 20} MB")
+                if (d.total - have > dir.usableSpace - (512L shl 20)) throw IOException("espaço insuficiente: precisa de ${d.total shr 20} MB")
                 conn.inputStream.use { input ->
                     java.io.FileOutputStream(part, status == 206).use { out ->
                         val buf = ByteArray(1 shl 16)
@@ -454,10 +454,10 @@ class Ai(context: Context) {
                 part.inputStream().use { s -> val buf = ByteArray(1 shl 16); while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
                 if (md.digest().joinToString("") { "%02x".format(it) } != sha256) {
                     part.delete()
-                    throw IOException("the download was damaged; try again")
+                    throw IOException("o download foi danificado; tente de novo")
                 }
             }
-            if (!part.renameTo(File(dir, d.file))) throw IOException("could not save the model")
+            if (!part.renameTo(File(dir, d.file))) throw IOException("não foi possível salvar o modelo")
             // The first model is the one to run.
             if (cfg.localModel == null) { cfg.localModel = d.file; if (cfg.enabled && runtimeInstalled) ServerService.restart(ctx) }
             d.state = "done"
@@ -469,9 +469,9 @@ class Ai(context: Context) {
     }
 
     private fun deleteModel(file: String): Response {
-        if (!Regex("[A-Za-z0-9._-]+\\.gguf").matches(file)) return Response.error(400, "invalid file")
+        if (!Regex("[A-Za-z0-9._-]+\\.gguf").matches(file)) return Response.error(400, "arquivo inválido")
         val f = File(modelsDir, file)
-        if (!f.isFile) return Response.error(404, "No such model")
+        if (!f.isFile) return Response.error(404, "Modelo não encontrado")
         if (cfg.localModel == file) { cfg.localModel = null; if (cfg.enabled) ServerService.restart(ctx) }
         // Give the server a moment to let go of it.
         Thread({ Thread.sleep(1500); f.delete() }, "ai-delete").start()
@@ -480,7 +480,7 @@ class Ai(context: Context) {
 
     /** Runs [work] as the dashboard's job (one at a time with installs), then restarts the model. */
     private fun job(title: String, work: () -> String?): Response {
-        if (Jobs.running) return Response.error(409, "Another job is running; wait for it to finish")
+        if (Jobs.running) return Response.error(409, "Outra tarefa está em andamento; aguarde ela terminar")
         Jobs.begin(title)
         Thread({
             val error = try { work() } catch (e: Exception) { e.message ?: e.toString() }
@@ -492,13 +492,13 @@ class Ai(context: Context) {
 
     /** Downloads llama.cpp for this phone from this version's release. */
     private fun installRuntime(): Response {
-        if (!llama.supported) return Response.error(409, "llama.cpp isn't available for this phone's CPU in this build")
-        return job("Installing llama.cpp for this phone") {
+        if (!llama.supported) return Response.error(409, "o llama.cpp não está disponível para a CPU deste celular nesta versão")
+        return job("Instalando o llama.cpp neste celular") {
             Jobs.line("Downloading ${llama.bundle?.optString("file")} (${(llama.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
             llama.download()?.also { Jobs.line(it) } ?: run {
                 val devices = llama.devices()
-                Jobs.line(if (devices.isEmpty()) "Installed. No GPU that llama.cpp can use was found; models run on the CPU."
-                    else "Installed. GPU: " + devices.joinToString { "${it.second} (${it.first})" })
+                Jobs.line(if (devices.isEmpty()) "Instalado. Nenhuma GPU que o llama.cpp possa usar foi encontrada; os modelos rodam na CPU."
+                    else "Instalado. GPU: " + devices.joinToString { "${it.second} (${it.first})" })
                 null
             }
         }
@@ -509,8 +509,8 @@ class Ai(context: Context) {
      * the faster. The model server is stopped meanwhile: the phone has memory for one copy.
      */
     private fun benchmark(): Response {
-        val file = cfg.localModel?.let { File(modelsDir, it) }?.takeIf { it.isFile } ?: return Response.error(409, "Pick a model to run first")
-        if (!llama.installed) return Response.error(409, "Install llama.cpp first")
+        val file = cfg.localModel?.let { File(modelsDir, it) }?.takeIf { it.isFile } ?: return Response.error(409, "Escolha um modelo para executar primeiro")
+        if (!llama.installed) return Response.error(409, "Instale o llama.cpp primeiro")
         return job("Benchmarking ${file.name}") {
             benchmarking = true
             try {

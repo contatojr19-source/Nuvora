@@ -85,7 +85,7 @@ class ClockState {
     var serverLine = ""
     /** Seconds and/or AM-PM for faces that show them together, e.g. "07 PM". */
     var secondsLine = ""
-    var prompt = "homedroid:~$ date"
+    var prompt = "nuvora:~$ date"
 }
 
 /** Hosts one clock face; redraws only when told the time or data changed. */
@@ -138,7 +138,7 @@ object DockFaces {
     const val RING = "ring"
     const val MONO = "mono"
     val IDS = listOf(BOLD, ANALOG, SPLIT, RING, MONO)
-    val NAMES = mapOf(BOLD to "Bold", ANALOG to "Analog", SPLIT to "Split", RING to "Ring", MONO to "Mono")
+    val NAMES = mapOf(BOLD to "Negrito", ANALOG to "Analógico", SPLIT to "Dividido", RING to "Anel", MONO to "Mono")
 
     fun create(id: String, v: ClockView): Face = when (id) {
         ANALOG -> Analog(v)

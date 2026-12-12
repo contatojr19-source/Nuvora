@@ -51,18 +51,18 @@ build() { # app arch -> "url sha256", empty if there is no build for this CPU
 install_app() {
   app=$1 name=$(title "$1")
   set -- $(build "$app" "$(apk --print-arch)")
-  [ $# -eq 2 ] || { echo "$name has no build for this phone's CPU"; exit 1; }
+  [ $# -eq 2 ] || { echo "O $name não tem uma versão para a CPU deste celular"; exit 1; }
   url=$1 sum=$2
-  apk add --no-cache icu-libs sqlite-libs ca-certificates curl jq >/dev/null || { echo "Installing $name's libraries failed"; exit 1; }
+  apk add --no-cache icu-libs sqlite-libs ca-certificates curl jq >/dev/null || { echo "Falha ao instalar as bibliotecas do $name"; exit 1; }
   if [ "$(cat "$R/opt/$name/.homedroid-build" 2>/dev/null)" != "$sum" ]; then
-    log "downloading $name…"
+    log "baixando o $name…"
     # Everything is prepared beside the installed copy, which is only replaced once the new one
     # is complete; the build marker is written last.
     tmp=$R/opt/.$app-new
     fail() { echo "$1"; rm -rf "$tmp"; exit 1; }
     rm -rf "$tmp"; mkdir -p "$tmp" || fail "Can't write to /opt"
     wget -q -O "$tmp/app.tgz" "$url" || fail "Download failed: $url"
-    echo "$sum  $tmp/app.tgz" | sha256sum -c - >/dev/null || fail "Checksum mismatch for $url"
+    echo "$sum  $tmp/app.tgz" | sha256sum -c - >/dev/null || fail "A soma de verificação não confere para $url"
     tar xzf "$tmp/app.tgz" -C "$tmp" || fail "Unpacking $name failed (is the phone out of space?)"
     rm -f "$tmp/app.tgz"
     [ -f "$tmp/$name/$name.dll" ] || fail "$name's download is incomplete"
@@ -92,12 +92,12 @@ install_app() {
   <AuthenticationRequired>Enabled</AuthenticationRequired>
   <LaunchBrowser>False</LaunchBrowser>
   <UpdateMechanism>External</UpdateMechanism>
-  <UpdateMechanismMessage>Updated with Homedroid: Apps, then Update.</UpdateMechanismMessage>
+  <UpdateMechanismMessage>Atualizado pelo Nuvora: Módulos e depois Atualizar.</UpdateMechanismMessage>
   <AnalyticsEnabled>False</AnalyticsEnabled>
   <LogLevel>info</LogLevel>
 </Config>
 XML
-    mv "$R/var/lib/$app/config.xml.new" "$R/var/lib/$app/config.xml" || { echo "Can't write $name's settings"; exit 1; }
+    mv "$R/var/lib/$app/config.xml.new" "$R/var/lib/$app/config.xml" || { echo "Não foi possível gravar os ajustes do $name"; exit 1; }
   fi
   case $app in
   radarr) mkdir -p "$R$MEDIA/Movies" "$R$MEDIA/Downloads" ;;
@@ -223,7 +223,7 @@ add_qbittorrent() { # app category-field category
     "$(jq -nc --arg p "$(cat "$QBT_CRED")" --arg f "$2" --arg c "$3" \
       '{host: "127.0.0.1", port: 8081, useSsl: false, username: "admin", password: $p} + {($f): $c}')" qBittorrent) || return 1
   call "$1" POST '/downloadclient?forceSave=true' "$body" >/dev/null || return 1
-  log "$(title "$1") now sends downloads to qBittorrent"
+  log "O $(title "$1") agora envia os downloads para o qBittorrent"
 }
 
 # Connections made while qBittorrent let this phone in without a login have no username. Give them
@@ -238,7 +238,7 @@ fix_qbittorrent_login() { # app
     [.[] | select(.id == $id)][0]
     | .fields |= map(if .name == "username" then .value = "admin" elif .name == "password" then .value = $p else . end)') || return 0
   call "$1" PUT "/downloadclient/$id?forceSave=true" "$body" >/dev/null || return 0
-  log "$(title "$1") now logs in to qBittorrent"
+  log "O $(title "$1") agora entra no qBittorrent"
 }
 
 # Radarr, Sonarr and Prowlarr talk to aria2 over XML-RPC at /rpc. aria2 has no categories, so
@@ -249,14 +249,14 @@ add_aria2() { # app
   body=$(from_schema "$1" /downloadclient Aria2 \
     "$(jq -nc --arg t "$(aria2_secret)" '{host: "127.0.0.1", port: 6800, rpcPath: "/rpc", useSsl: false, secretToken: $t}')" aria2) || return 1
   call "$1" POST '/downloadclient?forceSave=true' "$body" >/dev/null || return 1
-  log "$(title "$1") now sends downloads to aria2"
+  log "O $(title "$1") agora envia os downloads para o aria2"
 }
 
 add_root() { # app folder
   mkdir -p "$R$2"
   call "$1" GET /rootfolder | jq -e --arg p "$2" 'any(.[]; .path == $p or .path == ($p + "/"))' >/dev/null && return 0
   call "$1" POST /rootfolder "{\"path\":\"$2\"}" >/dev/null || return 1
-  log "$(title "$1") keeps its library in $2"
+  log "O $(title "$1") mantém a biblioteca dele em $2"
 }
 
 add_to_prowlarr() { # radarr|sonarr
@@ -266,7 +266,7 @@ add_to_prowlarr() { # radarr|sonarr
     "{\"prowlarrUrl\":\"http://127.0.0.1:9696\",\"baseUrl\":\"http://127.0.0.1:$(port "$1")\",\"apiKey\":\"$(key "$1")\"}" "$(title "$1")") || return 1
   body=$(printf '%s' "$body" | jq -c '.syncLevel = "fullSync"')
   call prowlarr POST '/applications?forceSave=true' "$body" >/dev/null || return 1
-  log "Prowlarr now gives its indexers to $(title "$1")"
+  log "O Prowlarr agora entrega os indexadores dele ao $(title "$1")"
 }
 
 # The Cloudflare solver (Homedroid's FlareSolverr-compatible module) is added as an indexer proxy with a "flaresolverr" tag. Prowlarr only sends an
@@ -283,7 +283,7 @@ add_flaresolverr() {
   body=$(from_schema prowlarr /indexerproxy FlareSolverr "{\"host\":\"$FLARE/\"}" FlareSolverr) || return 1
   body=$(printf '%s' "$body" | jq -c --argjson t "$tag" '.tags = [$t]') || return 1
   call prowlarr POST '/indexerproxy?forceSave=true' "$body" >/dev/null || return 1
-  log "Prowlarr can solve Cloudflare checks with FlareSolverr for indexers tagged flaresolverr"
+  log "O Prowlarr pode resolver verificações do Cloudflare com o FlareSolverr para indexadores com a tag flaresolverr"
 }
 
 # Every indexer in Prowlarr gets the "flaresolverr" tag, once, so the solver is used where a site
@@ -304,7 +304,7 @@ tag_indexers() {
   body=$(printf '%s\n' $new | jq -Rn --argjson t "$tag" '{ids: [inputs | tonumber], tags: [$t], applyTags: "add"}') || return 1
   call prowlarr PUT /indexer/bulk "$body" >/dev/null || return 1
   printf '%s\n' $new >> "$done"
-  log "Prowlarr's indexers are tagged flaresolverr, so Cloudflare checks are passed for them:$new"
+  log "Os indexadores do Prowlarr receberam a tag flaresolverr, então as verificações do Cloudflare são resolvidas para eles:$new"
 }
 
 # The tagging alone, on its own short pass: Prowlarr tests an indexer when it is added, and the test
@@ -351,11 +351,11 @@ link_now() {
 
 run_app() {
   app=$1 name=$(title "$1")
-  installed "$app" || { echo "$name is not installed"; exit 1; }
+  installed "$app" || { echo "O $name não está instalado"; exit 1; }
   # Connect once the app answers, then look again every few minutes: for apps installed or
   # started later, and to retry anything that failed. Done connections cost one status check.
   ( wait_up "$app" && while :; do
-    initial_login "$app" || log "$name could not prepare its initial login; will retry"
+    initial_login "$app" || log "O $name não conseguiu preparar o login inicial dele; vai tentar de novo"
     link
     sleep 300
   done ) &
@@ -398,11 +398,11 @@ seerr_add() { # radarr|sonarr folder
       seriesType: "standard", animeSeriesType: "anime"}') || return 1
   seerr POST "/settings/$sa" "$body" >/dev/null || return 1
   touch "$R/var/lib/seerr/.homedroid-linked-$sa"
-  log "Seerr now sends requests to $(title "$sa")"
+  log "O Seerr agora envia os pedidos para o $(title "$sa")"
 }
 seerr_link() {
   apk info -e curl jq >/dev/null 2>&1 || apk add --no-cache curl jq >/dev/null
-  echo "Homedroid media stack: open Seerr, choose Jellyfin and sign in at 127.0.0.1, port 8096. Radarr and Sonarr are added after that."
+  echo "Nuvora media stack: abra o Seerr, escolha o Jellyfin e entre em 127.0.0.1, porta 8096. Radarr e Sonarr são adicionados depois disso."
   while :; do
     if [ "$(seerr GET /settings/public 2>/dev/null | jq -r .initialized)" = true ]; then
       ok=1

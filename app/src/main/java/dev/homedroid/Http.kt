@@ -56,7 +56,7 @@ class Request(
 
     /** Copies the body to [out] as it arrives; returns false if the client hung up early. */
     fun bodyTo(out: OutputStream): Boolean {
-        if (length < 0) throw IOException("invalid body length")
+        if (length < 0) throw IOException("tamanho de corpo inválido")
         consume()
         val buf = ByteArray(1 shl 16)
         var left = length
@@ -70,7 +70,7 @@ class Request(
     }
 
     private fun consume() {
-        check(!consumed) { "body already read" }
+        check(!consumed) { "corpo já lido" }
         consumed = true
     }
 
@@ -177,11 +177,11 @@ class Http(
             try {
                 handler(request)
             } catch (_: org.json.JSONException) {
-                Response.error(400, "invalid JSON")
+                Response.error(400, "JSON inválido")
             } catch (_: IllegalArgumentException) {
-                Response.error(400, "invalid request")
+                Response.error(400, "solicitação inválida")
             } catch (_: Exception) {
-                Response.error(500, "request failed")
+                Response.error(500, "a solicitação falhou")
             }
         } catch (_: Exception) {
             Response.error(400, "bad request")
@@ -223,16 +223,16 @@ class Http(
             if (bytes > 32768 || headers.size >= 64) throw IOException("too many headers")
             if (line.isEmpty()) break
             val i = line.indexOf(':')
-            if (i <= 0) throw IOException("invalid header")
+            if (i <= 0) throw IOException("cabeçalho inválido")
             val name = line.substring(0, i).lowercase()
             if (!Regex("[a-z0-9!#$%&'*+.^_`|~-]+").matches(name) || headers.containsKey(name) ||
-                line.substring(i + 1).any { it.code < 32 && it != '\t' || it.code == 127 }) throw IOException("invalid header")
+                line.substring(i + 1).any { it.code < 32 && it != '\t' || it.code == 127 }) throw IOException("cabeçalho inválido")
             headers[name] = line.substring(i + 1).trim()
         }
         if (headers["host"].isNullOrEmpty() || headers.containsKey("transfer-encoding")) throw IOException("unsupported framing")
         val length = headers["content-length"]?.let {
-            if (!Regex("[0-9]+").matches(it)) throw IOException("invalid length")
-            it.toLongOrNull() ?: throw IOException("invalid length")
+            if (!Regex("[0-9]+").matches(it)) throw IOException("tamanho inválido")
+            it.toLongOrNull() ?: throw IOException("tamanho inválido")
         } ?: 0
         val target = parts[1]
         val path = decode(target.substringBefore('?'))

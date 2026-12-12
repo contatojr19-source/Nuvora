@@ -187,7 +187,7 @@ test('setup validates locally and shows the API error with its stable code', asy
   // Senhas diferentes: nada é enviado, erro localizado em PT-BR.
   let failSetup = false;
   const page = runPage(setup.script, {language: 'pt-BR', fetchImpl: async path => {
-    if (path === '/api/nuvora/setup' && failSetup) return makeResponse(409, {error: 'Setup already done', code: 'SETUP_DONE'});
+    if (path === '/api/nuvora/setup' && failSetup) return makeResponse(409, {error: 'A configuração já foi feita', code: 'SETUP_DONE'});
     return makeResponse(200, path === '/api/nuvora/status' ? {setupDone: false, volumes: [], issues: []} : {});
   }});
   await flush();
@@ -206,7 +206,7 @@ test('setup validates locally and shows the API error with its stable code', asy
   failSetup = true;
   await page.el('setupForm').listeners.submit({preventDefault() {}});
   assert.equal(page.el('formError').hidden, false);
-  assert.match(page.el('formError').textContent, /Setup already done/);
+  assert.match(page.el('formError').textContent, /A configuração já foi feita/);
   assert.match(page.el('formError').textContent, /SETUP_DONE/);
   assert.equal(page.el('successPanel').hidden, true);
 });
@@ -214,7 +214,7 @@ test('setup validates locally and shows the API error with its stable code', asy
 test('login posts credentials to /api/nuvora/login and shows a generic error on failure', async () => {
   const page = runPage(login.script, {language: 'pt-BR', fetchImpl: async (path, options) => {
     if (path === '/api/nuvora/status') return makeResponse(200, {setupDone: true});
-    return makeResponse(401, {error: 'Invalid email or password', code: 'INVALID_CREDENTIALS'});
+    return makeResponse(401, {error: 'E-mail ou senha inválidos', code: 'INVALID_CREDENTIALS'});
   }});
   await flush();
   assert.equal(page.el('setupNotice').hidden, true);

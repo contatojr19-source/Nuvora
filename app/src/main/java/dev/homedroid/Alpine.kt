@@ -96,12 +96,12 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             val base = "https://dl-cdn.alpinelinux.org/alpine/v$BRANCH/releases/$arch/"
             val name = "alpine-minirootfs-$VERSION-$arch.tar.gz"
             val tgz = File(paths.tmp, name)
-            log("Downloading Alpine $VERSION ($arch)…")
+            log("Baixando o Alpine $VERSION ($arch)…")
             download(base + name, tgz)
             val want = String(fetch(base + name + ".sha256")).trim().substringBefore(' ')
             if (sha256(tgz) != want) {
                 tgz.delete()
-                throw IOException("Alpine download is corrupt (checksum mismatch)")
+                throw IOException("O download do Alpine está corrompido (checksum não confere)")
             }
             log("Unpacking…")
             val partial = File(paths.root, "alpine.partial")
@@ -111,8 +111,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             java.util.zip.GZIPInputStream(tgz.inputStream().buffered(), 64 * 1024).use { Tar(partial).extract(it) }
             tgz.delete()
             removeTree(root)
-            if (!partial.renameTo(root)) throw IOException("could not move Alpine into place")
-            log("Alpine $VERSION installed")
+            if (!partial.renameTo(root)) throw IOException("não foi possível mover o Alpine para o lugar")
+            log("Alpine $VERSION instalado")
         }
         // Alpine's /media is the default media library, which shouldn't open on the empty mount
         // points the base layout ships. delete() leaves them alone once anything is inside.
@@ -173,7 +173,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
                 bundle.parentFile!!.mkdirs()
                 bundle.delete()
                 bundle.writeText(merged)
-                log("apk could not verify the mirror's certificate; added Android's CA certificates, retrying…")
+                log("o apk não conseguiu verificar o certificado do espelho; adicionou os certificados CA do Android, tentando de novo…")
             }
             changed
         } else {
@@ -182,7 +182,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             val changed = AlpineTrustCore.usesHttps(text)
             if (changed) {
                 repos.writeText(AlpineTrustCore.httpRepositories(text))
-                log("TLS still fails on this phone; fetching packages over http (apk verifies signatures), retrying…")
+                log("O TLS continua falhando neste celular; buscando pacotes por http (o apk verifica as assinaturas), tentando de novo…")
             }
             changed
         }
@@ -275,7 +275,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         shim.writeText(
             """
             |#!/bin/sh
-            |# Written by Homedroid on every start; edits are overwritten.
+            |# Escrito pelo Nuvora a cada inicialização; edições são sobrescritas.
             |case " ${'$'}* " in
             |*_v4l2m2m*) ;;
             |*) exec /usr/lib/jellyfin-ffmpeg/ffmpeg "${'$'}@" ;;
@@ -341,7 +341,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     private fun exec(argv: List<String>) {
         val p = ProcessBuilder(argv).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
-        if (p.waitFor() != 0) throw IOException("${argv.first()} failed: $out")
+        if (p.waitFor() != 0) throw IOException("${argv.first()} falhou: $out")
     }
 
     // rm(1) rather than File.deleteRecursively(), which would follow the rootfs's absolute

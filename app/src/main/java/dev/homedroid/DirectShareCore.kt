@@ -38,7 +38,7 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
         val now = clock()
         rooms.values.removeAll { it.until <= now }
         visitors.values.removeAll { it.until <= now }
-        if (action in LOBBY_ACTIONS) return lobby(action, body, scope ?: throw Problem(403, "LAN required"), now)
+        if (action in LOBBY_ACTIONS) return lobby(action, body, scope ?: throw Problem(403, "Rede local obrigatória"), now)
         if (action == "create") return create(body, now)
 
         val fields = if (action == "signal") setOf("room", "token", "description") else setOf("room", "token")
@@ -82,7 +82,7 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
     }
 
     private fun newRoom(now: Long, invite: String?): Pair<String, Room> {
-        if (rooms.size >= MAX_ROOMS) throw Problem(429, "Too many share rooms")
+        if (rooms.size >= MAX_ROOMS) throw Problem(429, "Salas de compartilhamento demais")
         val id = newId(rooms)
         val room = Room(secret(TOKEN_BYTES), invite, now + ROOM_MS)
         rooms[id] = room
@@ -93,7 +93,7 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
         if (action == "enter") {
             val kind = body.opt("kind") as? String ?: invalid()
             if (body.length() != 1 || kind !in DEVICE_KINDS) invalid()
-            if (visitors.size >= MAX_VISITORS) throw Problem(429, "Too many devices")
+            if (visitors.size >= MAX_VISITORS) throw Problem(429, "Aparelhos demais")
             val id = newId(visitors)
             val visitor = Visitor(scope, kind, secret(TOKEN_BYTES), now + PRESENCE_MS)
             visitors[id] = visitor
@@ -200,9 +200,9 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
                 }
         }
 
-        private fun invalid(): Nothing = throw Problem(400, "Invalid share request")
-        private fun missing(): Nothing = throw Problem(404, "Share room unavailable")
-        private fun conflict(): Nothing = throw Problem(409, "Share room state changed")
+        private fun invalid(): Nothing = throw Problem(400, "Solicitação de compartilhamento inválida")
+        private fun missing(): Nothing = throw Problem(404, "Sala de compartilhamento indisponível")
+        private fun conflict(): Nothing = throw Problem(409, "O estado da sala de compartilhamento mudou")
         private fun ok() = JSONObject().put("ok", true)
     }
 }

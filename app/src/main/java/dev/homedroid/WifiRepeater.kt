@@ -59,7 +59,7 @@ class WifiRepeater private constructor(private val app: Context) {
     fun resume() { if (cfg.repeaterEnabled) begin() else refreshIdle() }
 
     /** The server stopped: take the group down, but remember that the user wants it on. */
-    fun suspend() { end("off", "Starts with the server") }
+    fun suspend() { end("off", "Inicia com o servidor") }
 
     /**
      * The user's switch. Returns an explanation if it can't be turned on right now (no permission, no
@@ -72,7 +72,7 @@ class WifiRepeater private constructor(private val app: Context) {
         if (!supported) return message
         if (!hasPermission()) return message
         if (ServerService.active) begin()
-        else { message = "On. It starts with the server."; state = "waiting" }
+        else { message = "Ligado. Ele inicia com o servidor."; state = "waiting" }
         return null
     }
 
@@ -82,13 +82,13 @@ class WifiRepeater private constructor(private val app: Context) {
         passphrase?.let { cfg.repeaterPassphrase = it }
         band?.let { cfg.repeaterBand = it }
         allowLan?.let { cfg.repeaterAllowLan = it }
-        if (running && cfg.repeaterEnabled) { end("starting", "Applying the new settings"); begin() }
+        if (running && cfg.repeaterEnabled) { end("starting", "Aplicando as novas configurações"); begin() }
     }
 
     private fun refreshIdle() {
         when {
-            !supported -> { state = "unsupported"; message = "This phone doesn't support Wi-Fi Direct, which the repeater needs." }
-            !hasPermission() -> { state = "needs_permission"; message = "Allow \"${permissionLabel()}\" in the Homedroid app (Settings, Wi-Fi repeater) so the phone can create the network." }
+            !supported -> { state = "unsupported"; message = "Este celular não suporta Wi-Fi Direct, de que o repetidor precisa." }
+            !hasPermission() -> { state = "needs_permission"; message = "Permita \"${permissionLabel()}\" no app Nuvora (Configurações, Repetidor de Wi-Fi) para o celular poder criar a rede." }
             !cfg.repeaterEnabled -> { state = "off"; message = "" }
         }
     }
@@ -99,8 +99,8 @@ class WifiRepeater private constructor(private val app: Context) {
         if (running) return
         running = true
         val gen = ++generation
-        state = "starting"; message = "Creating the Wi-Fi network…"
-        worker.execute { try { create(gen) } catch (e: Exception) { fail(gen, e.message ?: "Couldn't create the network") } }
+        state = "starting"; message = "Criando a rede Wi-Fi…"
+        worker.execute { try { create(gen) } catch (e: Exception) { fail(gen, e.message ?: "Não foi possível criar a rede") } }
     }
 
     private fun end(newState: String, newMessage: String) {
@@ -115,7 +115,7 @@ class WifiRepeater private constructor(private val app: Context) {
         if (gen != generation) return
         teardown()
         state = "error"; message = why
-        Jobs.line("Wi-Fi repeater: $why")
+        Jobs.line("Repetidor de Wi-Fi: $why")
         // Try again: Wi-Fi Direct is often busy for a moment, or Wi-Fi was off.
         val delay = retryDelaySec
         retryDelaySec = (retryDelaySec * 2).coerceAtMost(60)
@@ -137,17 +137,17 @@ class WifiRepeater private constructor(private val app: Context) {
         await<WifiP2pGroup> { done -> manager!!.requestGroupInfo(ch) { done(it) } }
 
     private fun reason(code: Int) = when (code) {
-        WifiP2pManager.P2P_UNSUPPORTED -> "This phone doesn't support Wi-Fi Direct."
-        WifiP2pManager.BUSY -> "Wi-Fi Direct is busy. Close other apps that use it (screen casting, file sharing) and Homedroid will try again."
-        else -> "Android couldn't create the network. Make sure Wi-Fi is on."
+        WifiP2pManager.P2P_UNSUPPORTED -> "Este celular não suporta Wi-Fi Direct."
+        WifiP2pManager.BUSY -> "O Wi-Fi Direct está ocupado. Feche outros apps que o usam (espelhamento de tela, compartilhamento de arquivos) e o Nuvora tentará de novo."
+        else -> "O Android não conseguiu criar a rede. Confira se o Wi-Fi está ligado."
     }
 
     @SuppressLint("MissingPermission")
     private fun create(gen: Int) {
         if (gen != generation) return
-        val m = manager ?: throw IllegalStateException("No Wi-Fi Direct")
+        val m = manager ?: throw IllegalStateException("Sem Wi-Fi Direct")
         val ch = channel ?: m.initialize(app, Looper.getMainLooper(), null).also { channel = it }
-            ?: throw IllegalStateException("Wi-Fi Direct isn't available right now")
+            ?: throw IllegalStateException("O Wi-Fi Direct não está disponível agora")
         val wifiBefore = wifiOnline()
         // A group left over from before (an earlier run, or the system's own) has to go first.
         if (groupInfo(ch) != null) {
@@ -176,7 +176,7 @@ class WifiRepeater private constructor(private val app: Context) {
             if (group != null && addressOf(group) != null) break
             Thread.sleep(500)
         }
-        group ?: throw IllegalStateException("The network was created but didn't come up. Try again.")
+        group ?: throw IllegalStateException("A rede foi criada, mas não subiu. Tente de novo.")
         if (gen != generation) return
         val addr = addressOf(group) ?: InetAddress.getByName(RepeaterCore.DEFAULT_ADDRESS)
         val own = ownAddresses()
@@ -192,7 +192,7 @@ class WifiRepeater private constructor(private val app: Context) {
         clients = clientsOf(group)
         state = "running"; message = ""
         retryDelaySec = 3
-        Jobs.line("Wi-Fi repeater: ${group.networkName} on $address (proxy $address:${RepeaterCore.HTTP_PORT})")
+        Jobs.line("Repetidor de Wi-Fi: ${group.networkName} em $address (proxy $address:${RepeaterCore.HTTP_PORT})")
         worker.schedule({ if (gen == generation) staKept = if (wifiBefore) wifiOnline() else null }, 5, TimeUnit.SECONDS)
         worker.schedule({ watch(gen) }, 5, TimeUnit.SECONDS)
     }
@@ -204,7 +204,7 @@ class WifiRepeater private constructor(private val app: Context) {
         try {
             val ch = channel
             val group = ch?.let { groupInfo(it) }?.takeIf { it.isGroupOwner }
-            if (group == null) { fail(gen, "Android closed the Wi-Fi network (Wi-Fi was turned off, or another app took Wi-Fi Direct)."); return }
+            if (group == null) { fail(gen, "O Android fechou a rede Wi-Fi (o Wi-Fi foi desligado, ou outro app pegou o Wi-Fi Direct)."); return }
             clients = clientsOf(group)
         } catch (_: Exception) { }
         worker.schedule({ watch(gen) }, 5, TimeUnit.SECONDS)
@@ -227,7 +227,7 @@ class WifiRepeater private constructor(private val app: Context) {
         override fun onFailure(reason: Int) = bad(reason)
     }
 
-    private fun clientsOf(g: WifiP2pGroup) = g.clientList.map { it.deviceName.orEmpty().ifEmpty { "Device" } to it.deviceAddress.orEmpty() }
+    private fun clientsOf(g: WifiP2pGroup) = g.clientList.map { it.deviceName.orEmpty().ifEmpty { "Aparelho" } to it.deviceAddress.orEmpty() }
 
     private fun addressOf(g: WifiP2pGroup): InetAddress? = try {
         NetworkInterface.getByName(g.`interface`)?.inetAddresses?.toList()?.filterIsInstance<Inet4Address>()?.firstOrNull()
@@ -247,7 +247,7 @@ class WifiRepeater private constructor(private val app: Context) {
 
     // --- the API (/api/repeater) ----------------------------------------------------------------------------------------------
 
-    private fun permissionLabel() = if (Build.VERSION.SDK_INT >= 33) "Nearby devices" else "Location"
+    private fun permissionLabel() = if (Build.VERSION.SDK_INT >= 33) "Aparelhos próximos" else "Localização"
 
     /** The status page's data. */
     fun json(): JSONObject {
@@ -256,9 +256,9 @@ class WifiRepeater private constructor(private val app: Context) {
         val addr = address
         val p = proxy
         val concurrent = JSONObject().put("stationKept", staKept ?: JSONObject.NULL).put("note", when (staKept) {
-            true -> "The phone stayed connected to its own Wi-Fi while hosting the network."
-            false -> "The phone's own Wi-Fi dropped when the network started: this phone can't do both at once, so it has no internet source other than mobile data."
-            null -> "Whether the phone can stay on its Wi-Fi while hosting is checked a few seconds after the network starts."
+            true -> "O celular continuou conectado ao próprio Wi-Fi enquanto hospedava a rede."
+            false -> "O Wi-Fi do próprio celular caiu quando a rede iniciou: este celular não consegue fazer as duas coisas ao mesmo tempo, então ele não tem outra fonte de internet além dos dados móveis."
+            null -> "Se o celular consegue continuar no Wi-Fi enquanto hospeda é verificado alguns segundos depois que a rede inicia."
         })
         return JSONObject()
             .put("enabled", cfg.repeaterEnabled)
@@ -276,15 +276,15 @@ class WifiRepeater private constructor(private val app: Context) {
             .put("concurrent", concurrent)
             .put("instructions", RepeaterCore.instructions(addr, ssid = ssid, passphrase = pass))
             .put("limits", JSONArray(listOf(
-                "Only apps that follow the device's proxy settings are carried. Many games, VoIP and streaming apps ignore them.",
-                "TCP goes through the HTTP proxy or SOCKS5. UDP (some games, calls, QUIC) works only in apps that speak SOCKS5 UDP.",
-                "Speed is limited to what Wi-Fi Direct and the phone's single radio can share with its own Wi-Fi; expect a fraction of the line speed.",
-                "The phone's radio and battery work harder: keep it charging.",
+                "Só apps que seguem as configurações de proxy do aparelho são carregados. Muitos jogos, VoIP e apps de streaming as ignoram.",
+                "O TCP passa pelo proxy HTTP ou SOCKS5. O UDP (alguns jogos, chamadas, QUIC) só funciona em apps que falam SOCKS5 UDP.",
+                "A velocidade é limitada ao que o Wi-Fi Direct e o único rádio do celular conseguem compartilhar com o Wi-Fi dele mesmo; espere uma fração da velocidade da linha.",
+                "O rádio e a bateria do celular trabalham mais: mantenha-o carregando.",
             )))
     }
 
     fun handle(r: Request, seg: List<String>): Response {
-        if (seg.isNotEmpty()) return Response.error(404, "No such repeater endpoint")
+        if (seg.isNotEmpty()) return Response.error(404, "Endpoint do repetidor não encontrado")
         return when (r.method) {
             "GET" -> Response.json(json())
             "POST" -> {
@@ -292,15 +292,15 @@ class WifiRepeater private constructor(private val app: Context) {
                 var error: String? = null
                 if (b.has("name") || b.has("passphrase") || b.has("band") || b.has("allowLan") || b.optBoolean("regenerate")) {
                     val pass = if (b.optBoolean("regenerate")) RepeaterCore.newPassphrase() else b.optString("passphrase").takeIf { b.has("passphrase") && it.isNotEmpty() }
-                    if (pass != null && !RepeaterCore.validPassphrase(pass)) return Response.error(400, "The passphrase needs 8 to 63 letters, digits or symbols")
+                    if (pass != null && !RepeaterCore.validPassphrase(pass)) return Response.error(400, "A senha precisa ter de 8 a 63 letras, dígitos ou símbolos")
                     val band = b.optString("band").takeIf { b.has("band") }
-                    if (band != null && RepeaterCore.bandCode(band) == null) return Response.error(400, "Band must be auto, 2.4 or 5")
+                    if (band != null && RepeaterCore.bandCode(band) == null) return Response.error(400, "A banda deve ser auto, 2.4 ou 5")
                     configure(b.optString("name").takeIf { b.has("name") }, pass, band, if (b.has("allowLan")) b.optBoolean("allowLan") else null)
                 }
                 if (b.has("enabled")) error = setEnabled(b.optBoolean("enabled"))
                 if (error != null) Response.json(json().put("error", error), 409) else Response.json(json())
             }
-            else -> Response.error(405, "GET or POST only")
+            else -> Response.error(405, "Só GET ou POST")
         }
     }
 

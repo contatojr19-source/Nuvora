@@ -89,33 +89,33 @@ class DesktopLink private constructor(private val ctx: Context) {
             require(name.isNotBlank() && name.length <= 80 && os in setOf("windows", "linux", "macos") && version.length <= 40)
             return synchronized(this) {
                 val status = pairing.consume(r.client, body.optString("code"))
-                if (status != 200) return@synchronized Response.error(status, if (status == 429) "Too many attempts; wait one minute" else "That code is wrong or expired")
-                if (computers.size >= 8) return@synchronized Response.error(409, "Eight computers are paired; remove one first")
+                if (status != 200) return@synchronized Response.error(status, if (status == 429) "Too many attempts; wait one minute" else "Esse código está errado ou expirou")
+                if (computers.size >= 8) return@synchronized Response.error(409, "Oito computadores estão pareados; remova um primeiro")
                 val token = DesktopCore.token(); val id = "c-${UUID.randomUUID()}"
                 computers[id] = Computer(id, name, os, version, DesktopCore.hash(token), System.currentTimeMillis())
                 try { save() } catch (e: Exception) { computers.remove(id); throw e }
                 Response.json(JSONObject().put("token", token).put("computerId", id).put("phone", Build.MODEL).put("phoneId", phoneId))
             }
         }
-        val id = authenticate(r) ?: return Response.error(401, "Pair again")
+        val id = authenticate(r) ?: return Response.error(401, "Pareie de novo")
         return when (r.method to r.path) {
             "GET" to "/desktop/v1/hello" -> Response.json(JSONObject().put("phone", Build.MODEL).put("computerId", id)
                 .put("cameras", DesktopWebcamService.cameras(ctx)).put("features", JSONArray(listOf("webcam", "macros"))))
             "GET" to "/desktop/v1/events" -> events(id)
             "POST" to "/desktop/v1/ack" -> {
                 val a = r.json(); val ok = a.get("ok"); require(ok is Boolean)
-                val error = if (ok) null else a.optString("error", "Action failed").take(512)
-                if (acknowledgements.ack(a.getString("id"), id, error)) Response.ok() else Response.error(404, "Unknown or expired action")
+                val error = if (ok) null else a.optString("error", "A ação falhou").take(512)
+                if (acknowledgements.ack(a.getString("id"), id, error)) Response.ok() else Response.error(404, "Ação desconhecida ou expirada")
             }
             "GET" to "/desktop/v1/webcam" -> DesktopWebcamService.instance?.stream(id, r.query) { paired(id) }
-                ?: Response.error(409, "Enable Desktop webcam on the phone's MacroPads screen first")
+                ?: Response.error(409, "Ative a webcam do computador na tela MacroPads do celular primeiro")
             "POST" to "/desktop/v1/webcam/control" -> DesktopWebcamService.instance?.control(id, r.json())
-                ?: Response.error(409, "No webcam stream is running")
-            else -> Response.error(404, "No such desktop endpoint")
+                ?: Response.error(409, "Nenhuma transmissão de webcam está em andamento")
+            else -> Response.error(404, "Endpoint de computador não encontrado")
         }
     }
     @Synchronized private fun events(id: String): Response {
-        if (!paired(id)) return Response.error(401, "Pair again")
+        if (!paired(id)) return Response.error(401, "Pareie de novo")
         // A restarted computer may leave a half-open stream behind (a firewall in stealth mode
         // drops the reset, so it lingers for minutes). The token proves it is the same
         // computer, so the newer stream wins; the old loop ends at its next poll.
@@ -136,21 +136,21 @@ class DesktopLink private constructor(private val ctx: Context) {
                 synchronized(this) {
                     stream.active = false
                     if (streams[id] === stream) { streams.remove(id); acknowledgements.disconnect(id) }
-                    runCatching { save() }.onFailure { Jobs.line("Could not save desktop last-seen time: ${it.message}") }
+                    runCatching { save() }.onFailure { Jobs.line("Não foi possível salvar o horário em que o computador foi visto pela última vez: ${it.message}") }
                 }
             })
     }
     /** A broadcast succeeds only when every selected computer acknowledges successfully. */
     @Synchronized fun send(action: JSONObject, target: String?): CompletableFuture<String?> {
         val ids = if (target != null) listOf(target) else streams.filterValues { it.active }.keys.toList()
-        if (ids.isEmpty() || ids.any { streams[it]?.active != true }) return CompletableFuture.completedFuture("Computer is offline; open Homedroid Desktop")
-        if (!acknowledgements.hasCapacity(ids.size)) return CompletableFuture.completedFuture("Too many pending actions; try again shortly")
+        if (ids.isEmpty() || ids.any { streams[it]?.active != true }) return CompletableFuture.completedFuture("O computador está offline; abra o Nuvora Desktop")
+        if (!acknowledgements.hasCapacity(ids.size)) return CompletableFuture.completedFuture("Ações pendentes demais; tente de novo em instantes")
         val futures = ids.map { computer ->
             val stream = streams.getValue(computer); val id = "a-${UUID.randomUUID()}"
             val future = acknowledgements.add(id, computer)
             val wire = JSONObject(action.toString()).apply { remove("computer") }
             if (!stream.queue.offer(JSONObject().put("type", "action").put("id", id).put("action", wire)))
-                acknowledgements.ack(id, computer, "Computer action queue is full")
+                acknowledgements.ack(id, computer, "A fila de ações do computador está cheia")
             future
         }
         return CompletableFuture.allOf(*futures.toTypedArray()).thenApply { futures.firstNotNullOfOrNull { it.getNow(null) } }
@@ -159,7 +159,7 @@ class DesktopLink private constructor(private val ctx: Context) {
         r.path == "/api/desktop/pair" && r.method == "POST" -> Response.json(issueCode())
         r.path == "/api/desktop/computers" && r.method == "GET" -> Response.json(list())
         r.path.startsWith("/api/desktop/computers/") && r.method == "DELETE" ->
-            if (remove(r.path.removePrefix("/api/desktop/computers/"))) Response.ok() else Response.error(404, "Unknown computer")
-        else -> Response.error(404, "No such desktop endpoint")
+            if (remove(r.path.removePrefix("/api/desktop/computers/"))) Response.ok() else Response.error(404, "Computador desconhecido")
+        else -> Response.error(404, "Endpoint de computador não encontrado")
     }
 }

@@ -60,23 +60,23 @@ object DomainsCore {
      */
     fun target(o: JSONObject?): Result<JSONObject> {
         fun fail(m: String) = Result.failure<JSONObject>(IllegalArgumentException(m))
-        if (o == null) return fail("Choose where the domain points")
+        if (o == null) return fail("Escolha para onde o domínio aponta")
         return when (val type = o.optString("type")) {
             "deploy", "app" -> {
                 val id = o.optString("id").trim()
-                if (!Regex("[a-z0-9][a-z0-9-]{0,63}").matches(id)) fail("Choose a ${if (type == "app") "app" else "deployment"}")
+                if (!Regex("[a-z0-9][a-z0-9-]{0,63}").matches(id)) fail("Escolha ${if (type == "app") "um app" else "uma publicação"}")
                 else Result.success(JSONObject().put("type", type).put("id", id))
             }
             "static" -> {
                 val path = o.optString("path").trim().trim('/')
-                if (path.isNotEmpty() && !path.split('/').all { SEGMENT.matches(it) && it != "." && it != ".." }) fail("The folder must be inside ~/www, like \"blog\"")
+                if (path.isNotEmpty() && !path.split('/').all { SEGMENT.matches(it) && it != "." && it != ".." }) fail("A pasta deve ficar dentro de ~/www, como \"blog\"")
                 else Result.success(JSONObject().put("type", "static").put("path", path))
             }
             "port" -> {
                 val port = o.optInt("port", 0)
                 // Not Caddy's own port, and not the dashboard's: Caddy is a loopback client, so the
                 // dashboard would see every visitor as 127.0.0.1.
-                if (port !in 1..65535 || port in setOf(8080, 8800, 8801)) fail("Enter the local port the service listens on (not 8080, 8800 or 8801, Homedroid's own)")
+                if (port !in 1..65535 || port in setOf(8080, 8800, 8801)) fail("Digite a porta local em que o serviço escuta (não 8080, 8800 ou 8801, que são do próprio Nuvora)")
                 else Result.success(JSONObject().put("type", "port").put("port", port))
             }
             else -> fail("Unknown target type \"${type.take(20)}\"")
@@ -86,11 +86,11 @@ object DomainsCore {
     /** A domain from the dashboard form, keeping [id], [token] and the verification state of [old]. */
     fun domain(o: JSONObject, id: String, token: String, old: JSONObject?): Result<JSONObject> {
         fun fail(m: String) = Result.failure<JSONObject>(IllegalArgumentException(m))
-        val host = host(o.optString("host")) ?: return fail("Enter a domain name like blog.example.com")
+        val host = host(o.optString("host")) ?: return fail("Digite um nome de domínio, como blog.example.com")
         val target = target(o.optJSONObject("target")).getOrElse { return Result.failure(it) }
         val headers = JSONObject()
         val h = o.optJSONObject("headers") ?: JSONObject()
-        if (h.length() > MAX_HEADERS) return fail("That's more than $MAX_HEADERS headers")
+        if (h.length() > MAX_HEADERS) return fail("Isso é mais do que $MAX_HEADERS cabeçalhos")
         for (name in h.keys()) {
             val value = h.optString(name)
             if (!HEADER_NAME.matches(name)) return fail("\"${name.take(40)}\" isn't a valid header name")
@@ -99,13 +99,13 @@ object DomainsCore {
         }
         val routes = JSONArray()
         val rs = o.optJSONArray("routes") ?: JSONArray()
-        if (rs.length() > MAX_ROUTES) return fail("That's more than $MAX_ROUTES path routes")
+        if (rs.length() > MAX_ROUTES) return fail("Isso é mais do que $MAX_ROUTES rotas de caminho")
         val seen = HashSet<String>()
         for (i in 0 until rs.length()) {
-            val r = rs.optJSONObject(i) ?: return fail("Route ${i + 1} is not an object")
-            val path = routePath(r.optString("path")) ?: return fail("Route ${i + 1}: the path must look like /api")
-            if (!seen.add(path)) return fail("The path $path is listed twice")
-            val t = target(r.optJSONObject("target")).getOrElse { return fail("Route $path: ${it.message}") }
+            val r = rs.optJSONObject(i) ?: return fail("A rota ${i + 1} não é um objeto")
+            val path = routePath(r.optString("path")) ?: return fail("Rota ${i + 1}: o caminho deve ser como /api")
+            if (!seen.add(path)) return fail("O caminho $path está listado duas vezes")
+            val t = target(r.optJSONObject("target")).getOrElse { return fail("Rota $path: ${it.message}") }
             routes.put(JSONObject().put("path", path).put("target", t).put("strip", r.optBoolean("strip")))
         }
         val same = old != null && old.optString("host") == host
@@ -133,7 +133,7 @@ object DomainsCore {
             }
             else -> null
         } ?: return null
-        return Upstream.Missing("${blocked.name} login is not set up yet")
+        return Upstream.Missing("O login do ${blocked.name} ainda não está configurado")
     }
 
     /** A Caddyfile string token. Values are validated to contain no quotes or backslashes. */
@@ -155,7 +155,7 @@ object DomainsCore {
      * in the order written: verification first, then the firewall, headers, longest path first.
      */
     fun caddyConfig(sites: List<Site>, firewall: String?, logFile: String, port: Int = 8080): String = buildString {
-        append("# Managed by Homedroid; changes here are overwritten. Edit domains in the dashboard.\n\n")
+        append("# Gerenciado pelo Nuvora; alterações aqui são sobrescritas. Edite os domínios no painel.\n\n")
         append("(homedroid-log) {\n\tlog {\n\t\toutput file ").append(quote(logFile)).append(" {\n")
         append("\t\t\troll_size 5MiB\n\t\t\troll_keep 3\n\t\t}\n\t\tformat json\n\t}\n}\n\n")
         if (firewall != null) append("(homedroid-firewall) {\n").append(firewall).append("}\n\n")
@@ -191,7 +191,7 @@ object DomainsCore {
     }
 
     private val TRUSTED = listOf(
-        "\t# Added by Homedroid: the tunnel connects from this phone and names the visitor in a header.",
+        "\t# Adicionado pelo Nuvora: o túnel conecta a partir deste celular e nomeia o visitante em um cabeçalho.",
         "\tservers {",
         "\t\ttrusted_proxies static 127.0.0.1/8 ::1",
         "\t\tclient_ip_headers Cf-Connecting-Ip X-Forwarded-For",
@@ -251,7 +251,7 @@ object DomainsCore {
             globalEnd = i + TRUSTED.size + 1
         }
         if (lines.none { IMPORT_LINE.matches(code(it).trim()) }) {
-            lines.addAll(globalEnd + 1, listOf("", "# Sites managed by Homedroid (Domains in the dashboard).", IMPORT))
+            lines.addAll(globalEnd + 1, listOf("", "# Sites gerenciados pelo Nuvora (Domínios no painel).", IMPORT))
         }
         val open = lines.indexOfFirst { DEFAULT_SITE.matches(code(it).trim()) }
         if (open >= 0) {
@@ -340,7 +340,7 @@ class Domains(
         r.method == "POST" && seg.isEmpty() -> upsert(r.json())
         r.method == "DELETE" && seg.size == 1 || r.method == "POST" && seg.size == 2 && seg[1] == "delete" -> delete(seg[0])
         r.method == "POST" && seg.size == 2 && seg[1] == "verify" -> verify(seg[0])
-        else -> Response.error(404, "No such domains endpoint")
+        else -> Response.error(404, "Endpoint de domínios não encontrado")
     }
 
     private fun upsert(body: JSONObject): Response = synchronized(this) {
@@ -349,38 +349,38 @@ class Domains(
         val old = list.firstOrNull { it.optString("id") == body.optString("id") }
         val id = old?.optString("id") ?: hex(6)
         val d = DomainsCore.domain(body, id, old?.optString("token") ?: hex(16), old)
-            .getOrElse { return Response.error(400, it.message ?: "Invalid domain") }
+            .getOrElse { return Response.error(400, it.message ?: "Domínio inválido") }
         if (list.any { it.optString("host") == d.getString("host") && it.optString("id") != id }) {
-            return Response.error(409, "${d.getString("host")} is already set up")
+            return Response.error(409, "${d.getString("host")} já está configurado")
         }
         val i = list.indexOf(old)
         if (i >= 0) list[i] = d else {
-            if (list.size >= DomainsCore.MAX_DOMAINS) return Response.error(409, "That's the most domains this phone holds")
+            if (list.size >= DomainsCore.MAX_DOMAINS) return Response.error(409, "Esse é o máximo de domínios que este celular comporta")
             list.add(d)
         }
         save(list)
         apply()?.let { error ->
             save(previous)
             apply()
-            return Response.error(409, "Caddy rejected the config: $error")
+            return Response.error(409, "O Caddy rejeitou a configuração: $error")
         }
         Response.json(d)
     }
 
     private fun delete(id: String): Response = synchronized(this) {
         val list = load()
-        if (!list.removeAll { it.optString("id") == id }) return Response.error(404, "No such domain")
+        if (!list.removeAll { it.optString("id") == id }) return Response.error(404, "Domínio não encontrado")
         save(list)
-        apply()?.let { return Response.error(409, "Caddy rejected the config: $it") }
+        apply()?.let { return Response.error(409, "O Caddy rejeitou a configuração: $it") }
         Response.ok()
     }
 
     /** Fetches the verification token through the domain itself, over HTTPS and then HTTP. */
     private fun verify(id: String): Response {
-        val d = load().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such domain")
+        val d = load().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "Domínio não encontrado")
         val host = d.getString("host")
         val token = d.getString("token")
-        var error = "No answer"
+        var error = "Sem resposta"
         for (scheme in listOf("https", "http")) {
             try {
                 val conn = (URL("$scheme://$host${DomainsCore.VERIFY_PATH}$token").openConnection() as HttpURLConnection).apply {
@@ -391,7 +391,7 @@ class Domains(
                     val code = conn.responseCode
                     val body = if (code == 200) conn.inputStream.use { String(it.readBytes().take(256).toByteArray()) }.trim() else ""
                     if (body == token) { error = ""; break }
-                    error = if (code == 200) "$scheme://$host answered, but not with this phone's token" else "$scheme://$host answered $code"
+                    error = if (code == 200) "$scheme://$host respondeu, mas não com o token deste celular" else "$scheme://$host answered $code"
                 } finally { conn.disconnect() }
             } catch (e: Exception) {
                 error = "$scheme://$host: ${e.message ?: e.javaClass.simpleName}"
@@ -399,7 +399,7 @@ class Domains(
         }
         synchronized(this) {
             val list = load()
-            val cur = list.firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such domain")
+            val cur = list.firstOrNull { it.optString("id") == id } ?: return Response.error(404, "Domínio não encontrado")
             if (error.isEmpty()) cur.put("verified", true).put("verifiedAt", System.currentTimeMillis()).put("verifyError", JSONObject.NULL)
             else cur.put("verified", false).put("verifyError", error)
             save(list)
@@ -430,11 +430,11 @@ class Domains(
     private fun resolve(t: JSONObject, blockedApps: List<AppDef>): Upstream {
         DomainsCore.pendingLoginBlock(t, blockedApps)?.let { return it }
         return when (t.optString("type")) {
-            "deploy" -> deploys.get(t.optString("id"))?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("The deployment ${t.optString("id")} no longer exists")
-            "app" -> apps.catalog.firstOrNull { it.id == t.optString("id") }?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("Unknown app")
+            "deploy" -> deploys.get(t.optString("id"))?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("A publicação ${t.optString("id")} não existe mais")
+            "app" -> apps.catalog.firstOrNull { it.id == t.optString("id") }?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("App desconhecido")
             "static" -> Upstream.Static(File(paths.www, t.optString("path")).path)
             "port" -> Upstream.Proxy(t.optInt("port"))
-            else -> Upstream.Missing("No target")
+            else -> Upstream.Missing("Sem destino")
         }
     }
 
@@ -481,14 +481,14 @@ class Domains(
         }
         val config = DomainsCore.caddyConfig(sites, FirewallCore.caddyRules(firewall()), accessLog.path)
         val oldConfig = managed.takeIf { it.exists() }?.readText()
-        val oldCaddyfile = paths.caddyfile.takeIf { it.exists() }?.readText() ?: return "There's no Caddyfile yet"
+        val oldCaddyfile = paths.caddyfile.takeIf { it.exists() }?.readText() ?: return "Ainda não há Caddyfile"
         val caddyfile = DomainsCore.ensureCaddyfile(oldCaddyfile)
         if (config == oldConfig && caddyfile == oldCaddyfile) {
             synchronized(authGateLock) { lastAuthGateKey = authGateKey }
             return null
         }
         managed.parentFile?.mkdirs()
-        if (!writeDurably(managed, config.toByteArray()) || !writeDurably(paths.caddyfile, caddyfile.toByteArray())) return "Couldn't write the Caddy config"
+        if (!writeDurably(managed, config.toByteArray()) || !writeDurably(paths.caddyfile, caddyfile.toByteArray())) return "Não foi possível escrever a configuração do Caddy"
         val error = loadIntoCaddy(caddyfile != oldCaddyfile)
         if (error != null) {
             if (oldConfig != null) writeDurably(managed, oldConfig.toByteArray()) else managed.delete()
@@ -511,7 +511,7 @@ class Domains(
         if (running && caddy(listOf("reload", "--config", paths.caddyfile.path, "--adapter", "caddyfile", "--address", CaddyConfigCore.cliAddress(paths.caddyAdminSocket.path))) == null) return null
         val error = caddy(listOf("adapt", "--config", paths.caddyfile.path, "--adapter", "caddyfile"))
         if (error == null && running) caddy!!.restart()
-        Jobs.line(if (error == null) "Domains: Caddy config updated${if (caddyfileChanged) " (Caddyfile now imports Caddyfile.d)" else ""}" else "Domains: Caddy rejected the config: $error")
+        Jobs.line(if (error == null) "Domínios: configuração do Caddy atualizada${if (caddyfileChanged) " (o Caddyfile agora importa Caddyfile.d)" else ""}" else "Domínios: o Caddy rejeitou a configuração: $error")
         return error
     }
 
@@ -523,14 +523,14 @@ class Domains(
         val p = pb.start()
         val out = StringBuilder()
         val reader = Thread { p.inputStream.bufferedReader().forEachLine { if (out.length < 8192) out.append(it).append('\n') } }.apply { isDaemon = true; start() }
-        if (!p.waitFor(30, TimeUnit.SECONDS)) { p.destroyForcibly(); "Caddy took too long" }
+        if (!p.waitFor(30, TimeUnit.SECONDS)) { p.destroyForcibly(); "O Caddy demorou demais" }
         else {
             reader.join(1000)
             // adapt prints the JSON config on success, so only read the output on failure.
             if (p.exitValue() == 0) null
-            else out.lines().lastOrNull { it.isNotBlank() }?.let { Regex("\"msg\":\"([^\"]*)\".*\"error\":\"([^\"]*)\"").find(it)?.let { m -> "${m.groupValues[1]}: ${m.groupValues[2]}" } ?: it.take(500) } ?: "caddy failed"
+            else out.lines().lastOrNull { it.isNotBlank() }?.let { Regex("\"msg\":\"([^\"]*)\".*\"error\":\"([^\"]*)\"").find(it)?.let { m -> "${m.groupValues[1]}: ${m.groupValues[2]}" } ?: it.take(500) } ?: "o caddy falhou"
         }
-    } catch (e: Exception) { e.message ?: "Couldn't run caddy" }
+    } catch (e: Exception) { e.message ?: "Não foi possível executar o caddy" }
 
     /** Synchronously applies domain auth gates when managed domains are in use; null on success or unused. */
     fun syncGatesNow(): String? {

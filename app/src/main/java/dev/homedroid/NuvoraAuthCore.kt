@@ -96,9 +96,9 @@ object NuvoraAuthCore {
      */
     fun validatePassword(password: String, minLength: Int = GUEST_MIN_PASSWORD_LENGTH): List<String> {
         val errors = mutableListOf<String>()
-        if (password.length < minLength) errors += "Use a password of at least $minLength characters"
-        if (password.length > MAX_PASSWORD_LENGTH) errors += "Password must be $MAX_PASSWORD_LENGTH characters or fewer"
-        if (password.any { it.code < 0x20 || it.code == 0x7f }) errors += "Password contains invalid control characters"
+        if (password.length < minLength) errors += "Use uma senha de pelo menos $minLength caracteres"
+        if (password.length > MAX_PASSWORD_LENGTH) errors += "A senha deve ter no máximo $MAX_PASSWORD_LENGTH caracteres"
+        if (password.any { it.code < 0x20 || it.code == 0x7f }) errors += "A senha contém caracteres de controle inválidos"
         return errors
     }
 

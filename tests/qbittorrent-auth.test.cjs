@@ -200,12 +200,12 @@ test('the torrent helper logs in with the stored password before it lists or add
   seen.length = 0;
   const bad = await sh(['magnet:?xt=urn:btih:def']);
   assert.notEqual(bad.code, 0);
-  assert.match(bad.out, /did not accept/);
+  assert.match(bad.out, /não aceitou a senha da interface web/);
   assert.deepEqual(seen.map(s => s.url), ['/api/v2/auth/login']);
   fs.rmSync(cred);
   const none = await sh(['list']);
   assert.notEqual(none.code, 0);
-  assert.match(none.out, /No Web UI password/);
+  assert.match(none.out, /Sem senha da interface web/);
   server.close();
   fs.rmSync(root, {recursive: true});
 });

@@ -120,11 +120,11 @@ internal class MacroLook(private val ctx: Context, private val assets: MacroAsse
         fun readImage(ctx: Context, uri: Uri, square: Boolean): ByteArray {
             val limit = if (square) 384 else 1600
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: throw IllegalArgumentException("Could not open that image")
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "That file is not an image" }
+            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: throw IllegalArgumentException("Não foi possível abrir essa imagem")
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Esse arquivo não é uma imagem" }
             var sample = 1; while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= limit) sample *= 2
             var bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
-                ?: throw IllegalArgumentException("Could not decode that image")
+                ?: throw IllegalArgumentException("Não foi possível decodificar essa imagem")
             if (square) {
                 val side = min(bmp.width, bmp.height)
                 bmp = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
@@ -145,8 +145,8 @@ internal class MacroLook(private val ctx: Context, private val assets: MacroAsse
                 val out = ByteArrayOutputStream(); val buf = ByteArray(16384)
                 while (out.size() <= MacroAssetsCore.MAX_BYTES) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
                 out.toByteArray()
-            } ?: throw IllegalArgumentException("Could not open that file")
-            require(bytes.size <= MacroAssetsCore.MAX_BYTES) { "Fonts can be at most 1 MB" }
+            } ?: throw IllegalArgumentException("Não foi possível abrir esse arquivo")
+            require(bytes.size <= MacroAssetsCore.MAX_BYTES) { "As fontes podem ter no máximo 1 MB" }
             return bytes
         }
     }

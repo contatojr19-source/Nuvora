@@ -132,7 +132,7 @@ object AppUpdates {
                 for (app in apkApps) {
                     onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
                         status = AppUpdatesCore.STATUS_ERROR,
-                        error = "Alpine is not installed",
+                        error = "O Alpine não está instalado",
                         checkedAt = nowSec,
                     )
                 }
@@ -150,7 +150,7 @@ object AppUpdates {
                     } else if (Jobs.running) {
                         restore(apkApps)
                     } else {
-                        val reason = lines.lastOrNull { it.isNotBlank() }?.trim() ?: "apk update exited with $rc"
+                        val reason = lines.lastOrNull { it.isNotBlank() }?.trim() ?: "apk update terminou com código $rc"
                         for (app in apkApps) {
                             val instVer = app.update.packages.firstOrNull()?.let { apkInstalled[it] }
                             onlineCache[app.id] = AppUpdatesCore.UpdateInfo(

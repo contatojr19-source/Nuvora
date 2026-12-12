@@ -65,13 +65,13 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             val dir = apps.libraryDir(app, cfg, alpine)!!
             add(FileRoot(key.lowercase(), "${app.storageLabel} (${group.joinToString { it.name }})", dir))
         }
-        add(FileRoot("home", "Home (SSH, web hosting in www)", paths.home))
+        add(FileRoot("home", "Início (SSH, hospedagem web em www)", paths.home))
         // Upload a .gguf model from the computer here, then pick it in AI.
-        if (AiConfig(ctx).enabled) add(FileRoot("aimodels", "AI models", Ai.dir(ctx).apply { mkdirs() }))
+        if (AiConfig(ctx).enabled) add(FileRoot("aimodels", "Modelos de IA", Ai.dir(ctx).apply { mkdirs() }))
         if (Storage.hasAccess(ctx)) {
             @Suppress("DEPRECATION")
             val primary = Environment.getExternalStorageDirectory()
-            if (primary.canRead()) add(FileRoot("phone", "Phone storage", primary))
+            if (primary.canRead()) add(FileRoot("phone", "Armazenamento do celular", primary))
         }
         Storage.volumes(ctx).filter { it.removable }.forEachIndexed { i, v ->
             val dir = if (v.appDirOnly || !Storage.hasAccess(ctx)) v.appDir else v.root
@@ -85,7 +85,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
                 .put("free", root.dir.usableSpace).put("total", root.dir.totalSpace)
         }))
         if (seg == listOf("transfers") && r.method == "GET") return Response.json(Transfers.json())
-        val root = roots().firstOrNull { it.id == seg[0] } ?: return Response.error(404, "no such location")
+        val root = roots().firstOrNull { it.id == seg[0] } ?: return Response.error(404, "local não encontrado")
         if (seg.getOrNull(1) == "pack" && r.method == "GET") return pack(r, root)
         if (seg.getOrNull(1) == "fetch" && r.method == "POST") return fetch(r, root)
         val rel = r.query["path"].orEmpty()
@@ -97,26 +97,26 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             "GET" to "download" -> download(r, f)
             "PUT" to null -> upload(r, root, f)
             "POST" to "mkdir" -> {
-                if (f.exists()) return Response.error(409, "${f.name} already exists")
-                if (!f.mkdirs()) return Response.error(500, "could not create ${f.name}")
+                if (f.exists()) return Response.error(409, "${f.name} já existe")
+                if (!f.mkdirs()) return Response.error(500, "não foi possível criar ${f.name}")
                 Response.ok()
             }
             "POST" to "move" -> {
                 val to = resolve(root, r.json().optString("to"), follow = false) ?: return Response.error(403, "outside ${root.label}")
                 if (f == root.dir.canonicalFile || !Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-                    return Response.error(404, "nothing to move")
+                    return Response.error(404, "nada para mover")
                 }
-                if (to.exists()) return Response.error(409, "${to.name} already exists")
+                if (to.exists()) return Response.error(409, "${to.name} já existe")
                 to.parentFile?.mkdirs()
-                if (!f.renameTo(to)) return Response.error(500, "could not move ${f.name}")
+                if (!f.renameTo(to)) return Response.error(500, "não foi possível mover ${f.name}")
                 Response.ok()
             }
             "DELETE" to null -> {
-                if (f == root.dir.canonicalFile) return Response.error(403, "can't delete ${root.label}")
+                if (f == root.dir.canonicalFile) return Response.error(403, "não é possível apagar ${root.label}")
                 deleteTree(f.toPath())
                 Response.ok()
             }
-            else -> Response.error(404, "no such endpoint")
+            else -> Response.error(404, "endpoint não encontrado")
         }
     }
 
@@ -239,10 +239,10 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
 
     /** Streams the body into [f] through a temporary file, so a broken upload leaves nothing. */
     private fun upload(r: Request, root: FileRoot, f: File): Response {
-        if (f == root.dir.canonicalFile || f.isDirectory) return Response.error(409, "${f.name} is a folder")
-        if (f.exists() && r.query["overwrite"] != "1") return Response.error(409, "${f.name} already exists")
+        if (f == root.dir.canonicalFile || f.isDirectory) return Response.error(409, "${f.name} é uma pasta")
+        if (f.exists() && r.query["overwrite"] != "1") return Response.error(409, "${f.name} já existe")
         val parent = f.parentFile!!.also { it.mkdirs() }
-        if (r.length > parent.usableSpace) return Response.error(507, "not enough space for ${f.name}")
+        if (r.length > parent.usableSpace) return Response.error(507, "espaço insuficiente para ${f.name}")
         val part = File(parent, ".${f.name}.upload")
         val complete = try {
             part.outputStream().use(r::bodyTo)
@@ -252,11 +252,11 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         }
         if (!complete) {
             part.delete()
-            return Response.error(400, "upload of ${f.name} was cut off")
+            return Response.error(400, "o upload de ${f.name} foi cortado")
         }
         if (!part.renameTo(f)) {
             part.delete()
-            return Response.error(500, "could not save ${f.name}")
+            return Response.error(500, "não foi possível salvar ${f.name}")
         }
         return Response.json(JSONObject().put("ok", true), 201)
     }
@@ -265,9 +265,9 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
 
     /** A file or folder as an [AppArchive] stream, for the phone copying it (?size=1 measures it). */
     private fun pack(r: Request, root: FileRoot): Response {
-        if (r.peer == null) return Response.error(403, "Only other phones in the cluster can do this")
+        if (r.peer == null) return Response.error(403, "Só outros celulares do cluster podem fazer isto")
         val f = resolve(root, r.query["path"].orEmpty(), follow = false) ?: return Response.error(403, "outside ${root.label}")
-        if (f == root.dir.canonicalFile || !Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) return Response.error(404, "nothing to copy")
+        if (f == root.dir.canonicalFile || !Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) return Response.error(404, "nada para copiar")
         val parts = listOf(AppArchive.Root("f", f))
         if (r.query["size"] == "1") return Response.json(JSONObject().put("bytes", AppArchive.size(parts)).put("dir", f.isDirectory))
         return Response(200, ByteArray(0), "application/octet-stream", stream = { AppArchive.write(parts, it) })
@@ -279,13 +279,13 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
      */
     private fun fetch(r: Request, root: FileRoot): Response {
         val body = r.json()
-        val cluster = Cluster.instance ?: return Response.error(409, "The cluster isn't running")
-        val src = cluster.state.peer(body.optString("from")) ?: return Response.error(404, "That phone isn't in the cluster")
-        val srcRoot = body.optString("root").takeIf { Regex("[a-z0-9]{1,40}").matches(it) } ?: return Response.error(400, "invalid location")
-        val srcPath = body.optString("path").trim('/').takeIf { it.isNotEmpty() } ?: return Response.error(400, "pick something to copy")
+        val cluster = Cluster.instance ?: return Response.error(409, "O cluster não está em execução")
+        val src = cluster.state.peer(body.optString("from")) ?: return Response.error(404, "Esse celular não está no cluster")
+        val srcRoot = body.optString("root").takeIf { Regex("[a-z0-9]{1,40}").matches(it) } ?: return Response.error(400, "local inválido")
+        val srcPath = body.optString("path").trim('/').takeIf { it.isNotEmpty() } ?: return Response.error(400, "escolha algo para copiar")
         val dest = resolve(root, r.query["path"].orEmpty(), follow = false) ?: return Response.error(403, "outside ${root.label}")
-        if (dest == root.dir.canonicalFile) return Response.error(400, "pick a name for the copy")
-        if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS)) return Response.error(409, "${dest.name} already exists here")
+        if (dest == root.dir.canonicalFile) return Response.error(400, "escolha um nome para a cópia")
+        if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS)) return Response.error(409, "${dest.name} já existe aqui")
         val move = body.optBoolean("move")
         val t = Transfers.start(dest.name, src.name, move)
         Thread({
@@ -296,15 +296,15 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
                 if (status != 200) throw IOException(size.optString("error", "${src.name} answered $status"))
                 t.total = size.optLong("bytes")
                 dest.parentFile!!.mkdirs()
-                if (t.total > dest.parentFile!!.usableSpace) throw IOException("not enough space here for ${dest.name}")
+                if (t.total > dest.parentFile!!.usableSpace) throw IOException("espaço insuficiente aqui para ${dest.name}")
                 cluster.peerStream(src, "/api/files/$srcRoot/pack$q").use { res ->
-                    if (res.status != 200) throw IOException("${src.name} answered ${res.status}")
+                    if (res.status != 200) throw IOException("${src.name} respondeu ${res.status}")
                     AppArchive.read(listOf(AppArchive.Root("f", tmp)), res.body) { t.done = it }
                 }
-                if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS) || !tmp.renameTo(dest)) throw IOException("could not save ${dest.name}")
+                if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS) || !tmp.renameTo(dest)) throw IOException("não foi possível salvar ${dest.name}")
                 if (move) {
                     val (st, o) = cluster.peerJson(src, "DELETE", "/api/files/$srcRoot$q")
-                    if (st != 200) throw IOException("copied, but couldn't delete it on ${src.name}: ${o.optString("error")}")
+                    if (st != 200) throw IOException("copiado, mas não foi possível apagá-lo em ${src.name}: ${o.optString("error")}")
                 }
                 t.state = "done"
             } catch (e: Exception) {

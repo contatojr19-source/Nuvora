@@ -80,7 +80,7 @@ class MacroPadActivity : MobileActivity() {
     private fun page(): JSONObject = objects(profile().getJSONArray("pages")).firstOrNull { it.getString("id") == pageId }
         ?: profile().getJSONArray("pages").getJSONObject(0).also { pageId = it.getString("id") }
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    private fun save(): Boolean = try { pads.save(model); render(); true } catch (e: Exception) { model = pads.read(); toast(e.message ?: "Could not save deck"); false }
+    private fun save(): Boolean = try { pads.save(model); render(); true } catch (e: Exception) { model = pads.read(); toast(e.message ?: "Não foi possível salvar o deck"); false }
     @Suppress("DEPRECATION")
     private fun immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -102,17 +102,17 @@ class MacroPadActivity : MobileActivity() {
             setPadding(ui.dp(10), 0, ui.dp(10), ui.dp(6)); clipChildren = false; clipToPadding = false
         }
         val header = ui.row()
-        header.addView(ui.iconButton(Icon.ChevronRight, "Exit MacroPads", color = if (backdrop == null) null else strong) { finish() }.apply { rotation = 180f })
+        header.addView(ui.iconButton(Icon.ChevronRight, "Sair do MacroPads", color = if (backdrop == null) null else strong) { finish() }.apply { rotation = 180f })
         header.addView(ui.text(p.getString("name"), TypeStyle.TitleLarge, strong).apply {
             setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, IconDrawable(Icon.ChevronDown, if (backdrop == null) ui.p.primary else strong, ui.dp(20)), null)
             compoundDrawablePadding = ui.dp(8); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             contentDescription = "Switch profile: ${p.getString("name")}"; setOnClickListener { profiles() }
         }, ui.lp(0, -2, 1f, start = 4))
         val tint = if (backdrop == null) null else strong
-        header.addView(ui.iconButton(if (editing) Icon.Check else Icon.Tune, if (editing) "Finish editing" else "Edit deck", color = tint) { editing = !editing; render() })
-        header.addView(ui.iconButton(Icon.Swatch, "Deck appearance", color = tint) { appearance() })
-        header.addView(ui.iconButton(Icon.Dock, "Computers and pairing", color = tint) { computers() })
-        header.addView(ui.iconButton(Icon.Settings, "Deck settings", color = tint) { settings() })
+        header.addView(ui.iconButton(if (editing) Icon.Check else Icon.Tune, if (editing) "Concluir a edição" else "Editar o deck", color = tint) { editing = !editing; render() })
+        header.addView(ui.iconButton(Icon.Swatch, "Aparência do deck", color = tint) { appearance() })
+        header.addView(ui.iconButton(Icon.Dock, "Computadores e pareamento", color = tint) { computers() })
+        header.addView(ui.iconButton(Icon.Settings, "Configurações do deck", color = tint) { settings() })
         root.addView(header, ui.lp(-1, ui.dp(54)))
         connection = ui.text("", TypeStyle.LabelSmall, if (backdrop == null) ui.p.onSurfaceVariant else onBackground).apply {
             setPadding(ui.dp(10), 0, ui.dp(10), ui.dp(4)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -158,9 +158,9 @@ class MacroPadActivity : MobileActivity() {
         setContentView(root); immersive(); updateConnections()
     }
     private fun updateConnections() {
-        connection?.text = if (editing) "EDIT MODE  ·  Tap to edit · Hold and drag to move" else {
+        connection?.text = if (editing) "MODO DE EDIÇÃO  ·  Toque para editar · Segure e arraste para mover" else {
             val computers = objects(desktop.list())
-            if (computers.isEmpty()) "●  Pair a computer to get started" else computers.joinToString("    ") {
+            if (computers.isEmpty()) "●  Pareie um computador para começar" else computers.joinToString("    ") {
                 "${if (it.getBoolean("online")) "●" else "○"} ${it.getString("name")} · ${if (it.getBoolean("online")) "Online" else "Offline"}"
             }
         }
@@ -175,7 +175,7 @@ class MacroPadActivity : MobileActivity() {
             ?: Color.parseColor(value("color", if (ui.dark) "#263142" else "#E4E9F2"))
         val fg = if (button == null) (if (look.themedBackground) onBackground else ui.p.onSurfaceVariant)
             else look.fontColor ?: Color.parseColor(value("textColor", "#FFFFFF"))
-        val label = value("label", if (editing) "Add key" else "")
+        val label = value("label", if (editing) "Adicionar tecla" else "")
         val inside = look.position == "inside"; val align = button?.optString("align")?.takeIf { it in MacroLookCore.aligns } ?: "center"
         val gravity = when (align) { "start" -> Gravity.START or Gravity.CENTER_VERTICAL; "end" -> Gravity.END or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
         val face = looks.typeface(look)
@@ -311,7 +311,7 @@ class MacroPadActivity : MobileActivity() {
         pendingPick = PendingPick(kind, square, then)
         try {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (kind == "image") "image/*" else "*/*"), 71)
-        } catch (_: Exception) { pendingPick = null; toast("No file picker is available") }
+        } catch (_: Exception) { pendingPick = null; toast("Nenhum seletor de arquivos está disponível") }
     }
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -323,14 +323,14 @@ class MacroPadActivity : MobileActivity() {
                 val bytes = if (pick.kind == "font") MacroLook.readFont(this, uri) else MacroLook.readImage(this, uri, pick.square)
                 val id = pads.assets.put(pick.kind, bytes, uri.lastPathSegment.orEmpty().substringAfterLast('/'))
                 runOnUiThread { if (!isDestroyed) pick.then(id) }
-            } catch (e: Exception) { runOnUiThread { toast(e.message ?: "Could not import that file") } }
+            } catch (e: Exception) { runOnUiThread { toast(e.message ?: "Não foi possível importar esse arquivo") } }
         }.start()
     }
     private fun appearance() {
         val snapshot = model.toString(); var saved = false
         lookDraft = true
         MacroLookEditor(design, model, profile(), page(), ::pickAsset, { render() }).show(
-            onSave = { m -> try { pads.save(m); model = pads.read(); saved = true; true } catch (e: Exception) { toast(e.message ?: "Could not save the look"); false } },
+            onSave = { m -> try { pads.save(m); model = pads.read(); saved = true; true } catch (e: Exception) { toast(e.message ?: "Não foi possível salvar o visual"); false } },
             onCancel = { lookDraft = false; if (!saved) model = JSONObject(snapshot); render() })
     }
     private fun edit(button: JSONObject?, row: Int, col: Int) {
@@ -343,53 +343,53 @@ class MacroPadActivity : MobileActivity() {
         }
     }
     private fun profiles() {
-        val sheet = design.sheet("Your profiles", "A different deck for every part of your day")
+        val sheet = design.sheet("Seus perfis", "Um deck diferente para cada parte do seu dia")
         objects(model.getJSONArray("profiles")).forEach { p -> sheet.body.addView(design.button(p.getString("name"), ButtonKind.Tonal, Icon.Keypad) {
             profileId = p.getString("id"); pageId = ""; render(); sheet.close()
         }, design.lp(top = 8)) }
-        sheet.body.addView(design.button("New profile", ButtonKind.Text, Icon.Plus) {
-            val profile = JSONObject().put("id", "p-${UUID.randomUUID()}").put("name", "New profile").put("rows", 3).put("cols", 4)
-                .put("pages", JSONArray().put(JSONObject().put("id", "pg-${UUID.randomUUID()}").put("name", "Main").put("buttons", JSONArray())))
+        sheet.body.addView(design.button("Novo perfil", ButtonKind.Text, Icon.Plus) {
+            val profile = JSONObject().put("id", "p-${UUID.randomUUID()}").put("name", "Novo perfil").put("rows", 3).put("cols", 4)
+                .put("pages", JSONArray().put(JSONObject().put("id", "pg-${UUID.randomUUID()}").put("name", "Principal").put("buttons", JSONArray())))
             model.getJSONArray("profiles").put(profile); profileId = profile.getString("id"); pageId = ""
             if (save()) { sheet.close(); settings() }
         }); sheet.done(); sheet.show()
     }
     private fun settings() {
-        val sheet = design.sheet("Deck settings", "Long-press any key to start editing")
+        val sheet = design.sheet("Configurações do deck", "Pressione e segure qualquer tecla para começar a editar")
         val p = JSONObject(profile().toString())
         val pg = objects(p.getJSONArray("pages")).first { it.getString("id") == pageId }
         fun saveProfile(): Boolean {
             val profiles = model.getJSONArray("profiles")
             val index = objects(profiles).indexOfFirst { it.getString("id") == p.getString("id") }
-            if (index < 0) { toast("This profile was removed; reopen settings"); return false }
+            if (index < 0) { toast("Este perfil foi removido; reabra as configurações"); return false }
             profiles.put(index, JSONObject(p.toString()))
             return save()
         }
-        val name = design.field(sheet.body, "Profile name", p.getString("name"))
-        val pageName = design.field(sheet.body, "Page name", pg.getString("name"))
-        val rows = design.field(sheet.body, "Rows · 2–6", p.getInt("rows").toString(), numeric = true)
-        val cols = design.field(sheet.body, "Columns · 2–8", p.getInt("cols").toString(), numeric = true)
-        sheet.body.addView(design.button("Add page", ButtonKind.Tonal, Icon.Plus) {
+        val name = design.field(sheet.body, "Nome do perfil", p.getString("name"))
+        val pageName = design.field(sheet.body, "Nome da página", pg.getString("name"))
+        val rows = design.field(sheet.body, "Linhas · 2–6", p.getInt("rows").toString(), numeric = true)
+        val cols = design.field(sheet.body, "Colunas · 2–8", p.getInt("cols").toString(), numeric = true)
+        sheet.body.addView(design.button("Adicionar página", ButtonKind.Tonal, Icon.Plus) {
             val page = JSONObject().put("id", "pg-${UUID.randomUUID()}").put("name", "Page ${p.getJSONArray("pages").length() + 1}").put("buttons", JSONArray())
             p.getJSONArray("pages").put(page)
             if (saveProfile()) { pageId = page.getString("id"); render(); sheet.close() }
             else p.getJSONArray("pages").remove(p.getJSONArray("pages").length() - 1)
         }, design.lp(top = 16))
-        sheet.body.addView(design.button("Remove this page", ButtonKind.DangerText, Icon.Trash) {
-            val confirm = design.sheet("Remove ${pg.getString("name")} ?", "All keys on this page will be removed. Links to it must be removed first.")
-            confirm.actions("Remove page", ButtonKind.Danger) {
+        sheet.body.addView(design.button("Remover esta página", ButtonKind.DangerText, Icon.Trash) {
+            val confirm = design.sheet("Remover ${pg.getString("name")}?", "Todas as teclas desta página serão removidas. Os links para ela precisam ser removidos primeiro.")
+            confirm.actions("Remover a página", ButtonKind.Danger) {
                 val pages = p.getJSONArray("pages"); val index = objects(pages).indexOfFirst { it.getString("id") == pg.getString("id") }
                 val remaining = JSONArray(objects(pages).filterIndexed { i, _ -> i != index })
                 p.put("pages", remaining)
                 if (saveProfile()) { sheet.close(); true } else { p.put("pages", pages); false }
             }; confirm.show()
         })
-        sheet.body.addView(design.button("Copy JSON", ButtonKind.Tonal, Icon.Copy) { design.copy("MacroPads JSON", exported().toString(2)) }, design.lp(top = 8))
-        sheet.body.addView(design.button("Share JSON", ButtonKind.Text, Icon.Share) {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, exported().toString(2)), "Export MacroPads"))
+        sheet.body.addView(design.button("Copiar JSON", ButtonKind.Tonal, Icon.Copy) { design.copy("JSON do MacroPads", exported().toString(2)) }, design.lp(top = 8))
+        sheet.body.addView(design.button("Compartilhar JSON", ButtonKind.Text, Icon.Share) {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, exported().toString(2)), "Exportar o MacroPads"))
         })
-        sheet.body.addView(design.button("Import JSON", ButtonKind.Text, Icon.Download) { sheet.close(); importDeck() })
-        sheet.actions("Save layout") {
+        sheet.body.addView(design.button("Importar JSON", ButtonKind.Text, Icon.Download) { sheet.close(); importDeck() })
+        sheet.actions("Salvar o layout") {
             p.put("name", name.value.trim()).put("rows", rows.value.toIntOrNull() ?: 0).put("cols", cols.value.toIntOrNull() ?: 0)
             pg.put("name", pageName.value.trim()); saveProfile()
         }; sheet.show()
@@ -397,44 +397,44 @@ class MacroPadActivity : MobileActivity() {
     /** The deck for sharing, with the look's images and fonts embedded when they are small enough. */
     private fun exported(): JSONObject {
         val (doc, complete) = pads.export()
-        if (!complete) toast("Images and fonts are over 1.5 MB and are not included; they only work on this phone")
+        if (!complete) toast("Imagens e fontes passam de 1,5 MB e não são incluídas; elas só funcionam neste celular")
         return doc
     }
     private fun importDeck() {
-        val sheet = design.sheet("Import deck", "Replaces all profiles after validation, including their look. Copy your current JSON first to keep a backup.")
+        val sheet = design.sheet("Importar deck", "Substitui todos os perfis depois da validação, incluindo o visual deles. Copie seu JSON atual primeiro para manter um backup.")
         val clip = getSystemService(ClipboardManager::class.java).primaryClip
         val value = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-        val field = design.field(sheet.body, "Deck JSON", value.take(3_000_000), multiline = true, mono = true)
-        sheet.actions("Import") { pads.import(JSONObject(field.value)); model = pads.read(); profileId = ""; pageId = ""; toggled.clear(); render(); true }; sheet.show()
+        val field = design.field(sheet.body, "JSON do deck", value.take(3_000_000), multiline = true, mono = true)
+        sheet.actions("Importar") { pads.import(JSONObject(field.value)); model = pads.read(); profileId = ""; pageId = ""; toggled.clear(); render(); true }; sheet.show()
     }
     private fun computers() {
-        val sheet = design.sheet("Your computers", "Open Homedroid Desktop on each computer to connect")
+        val sheet = design.sheet("Seus computadores", "Abra o Nuvora Desktop em cada computador para conectar")
         objects(desktop.list()).forEach { c ->
             sheet.body.addView(design.text("${if (c.getBoolean("online")) "● Online" else "○ Offline"}  ·  ${c.getString("name")}  ·  ${c.getString("os")}", TypeStyle.TitleSmall), design.lp(top = 16))
-            sheet.body.addView(design.button("Unpair ${c.getString("name")}", ButtonKind.DangerText, Icon.Close) {
-                val confirm = design.sheet("Unpair computer?", "${c.getString("name")} will need a new pairing code to reconnect.")
-                confirm.actions("Unpair", ButtonKind.Danger) { desktop.remove(c.getString("id")); updateConnections(); sheet.close(); true }; confirm.show()
+            sheet.body.addView(design.button("Desparear ${c.getString("name")}", ButtonKind.DangerText, Icon.Close) {
+                val confirm = design.sheet("Desparear o computador?", "${c.getString("name")} vai precisar de um código de pareamento novo para reconectar.")
+                confirm.actions("Desparear", ButtonKind.Danger) { desktop.remove(c.getString("id")); updateConnections(); sheet.close(); true }; confirm.show()
             })
         }
-        sheet.body.addView(design.button("Pair a computer", ButtonKind.Filled, Icon.Plus) { sheet.close(); pairing() }, design.lp(top = 16))
-        sheet.body.addView(design.button(if (DesktopWebcamService.instance == null) "Enable Desktop webcam" else "Disable Desktop webcam", ButtonKind.Tonal, Icon.Camera) {
+        sheet.body.addView(design.button("Parear um computador", ButtonKind.Filled, Icon.Plus) { sheet.close(); pairing() }, design.lp(top = 16))
+        sheet.body.addView(design.button(if (DesktopWebcamService.instance == null) "Ativar a webcam do computador" else "Desativar a webcam do computador", ButtonKind.Tonal, Icon.Camera) {
             if (DesktopWebcamService.instance != null) DesktopWebcamService.stop(this)
             else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 42)
-            else { DesktopWebcamService.arm(this); toast("Webcam enabled; connect from Homedroid Desktop") }
+            else { DesktopWebcamService.arm(this); toast("Webcam ativada; conecte pelo Nuvora Desktop") }
             sheet.close()
         }, design.lp(top = 12))
-        sheet.body.addView(design.text("Webcam access stays enabled with a notification. Stop IPCam capture before starting a desktop stream.", TypeStyle.BodySmall, design.p.onSurfaceVariant), design.lp(top = 12))
+        sheet.body.addView(design.text("O acesso à webcam continua ativado, com uma notificação. Pare a captura da IPCam antes de iniciar uma transmissão para o computador.", TypeStyle.BodySmall, design.p.onSurfaceVariant), design.lp(top = 12))
         sheet.done(); sheet.show()
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 42) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) { DesktopWebcamService.arm(this); toast("Desktop webcam enabled") }
-            else toast("Camera permission is required for the webcam")
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) { DesktopWebcamService.arm(this); toast("Webcam do computador ativada") }
+            else toast("A permissão de câmera é necessária para a webcam")
         }
     }
     private fun pairing() {
-        val code = desktop.issueCode(); val sheet = design.sheet("Pair a computer", "Keep Homedroid's server running on this phone")
+        val code = desktop.issueCode(); val sheet = design.sheet("Parear um computador", "Mantenha o servidor do Nuvora rodando neste celular")
         val label = design.text(code.getString("code"), TypeStyle.HeadlineSmall, design.p.primary).apply {
             textSize = 52f; letterSpacing = 0.15f; gravity = Gravity.CENTER; setTextIsSelectable(true)
         }
@@ -443,13 +443,13 @@ class MacroPadActivity : MobileActivity() {
         sheet.body.addView(expiry)
         val address = Device.localIps().firstOrNull()?.let { "http://${if (':' in it) "[$it]" else it}:${Config(this).dashboardPort}" } ?: "http://<phone-address>:${Config(this).dashboardPort}"
         val command = "homedroid-desktop pair $address ${code.getString("code")}"
-        sheet.body.addView(design.text("1. Install Homedroid Desktop from github.com/sudiptacmd/homedroid/releases.\n\n2. On your computer, run the command below or pair using its local page.\n\n3. Keep Homedroid Desktop running. Your buttons light up when actions are acknowledged.", TypeStyle.BodyMedium), design.lp(top = 20))
+        sheet.body.addView(design.text("1. Instale o Nuvora Desktop de github.com/sudiptacmd/homedroid/releases.\n\n2. No seu computador, execute o comando abaixo ou pareie pela página local dele.\n\n3. Mantenha o Nuvora Desktop rodando. Seus botões acendem quando as ações são confirmadas.", TypeStyle.BodyMedium), design.lp(top = 20))
         sheet.body.addView(design.text(command, TypeStyle.BodyMedium).apply { setTextIsSelectable(true) }, design.lp(top = 16))
-        sheet.body.addView(design.button("Copy pairing command", ButtonKind.Tonal, Icon.Copy) { design.copy("Pairing command", command, sensitive = true) }, design.lp(top = 12))
+        sheet.body.addView(design.button("Copiar o comando de pareamento", ButtonKind.Tonal, Icon.Copy) { design.copy("Comando de pareamento", command, sensitive = true) }, design.lp(top = 12))
         val tick = object : Runnable {
             override fun run() {
                 val remaining = ((code.getLong("expires") - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-                expiry.text = if (remaining == 0L) "Code expired · close and pair again" else "Single use · expires in ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
+                expiry.text = if (remaining == 0L) "Código expirado · feche e pareie de novo" else "Uso único · expira em ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
                 if (remaining > 0) handler.postDelayed(this, 1000)
             }
         }

@@ -13,7 +13,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 /**
- * "Open when charging". Android 10+ doesn't let a background service start an activity, so
+ * "Abrir ao carregar". Android 10+ doesn't let a background service start an activity, so
  * plugging in posts a high-priority notification whose full-screen intent opens Dock mode (the
  * system launches it straight away when the screen is off or locked, and shows a heads-up
  * otherwise). Android 14+ may withhold full-screen intents; then it's a plain tap-to-open
@@ -50,21 +50,21 @@ object DockLauncher {
         runCatching { ctx.applicationContext.unregisterReceiver(r) }
     }
 
-    /** Offers Dock mode if the user turned on "Open when charging" and it isn't already showing. */
+    /** Offers Dock mode if the user turned on "Abrir ao carregar" and it isn't already showing. */
     fun onPowerConnected(ctx: Context) {
         if (!DockPrefs(ctx).openOnCharge || DockActivity.visible) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dock mode", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Opens the bedside clock when the phone is plugged in"
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Modo Dock", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Abre o relógio de cabeceira quando o celular está na tomada"
             setSound(null, null)
             enableVibration(false)
         })
         val open = PendingIntent.getActivity(ctx, 0, DockActivity.intent(ctx, true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Charging")
-            .setContentText("Tap to open Dock mode")
+            .setContentTitle("Carregando")
+            .setContentText("Toque para abrir o modo Dock")
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(open)
             .setAutoCancel(true)

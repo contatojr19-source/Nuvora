@@ -50,8 +50,8 @@ class NuvoraAuth(private val store: NuvoraStore) {
      */
     fun createAdmin(name: String, email: String, password: String): String {
         val normalizedEmail = NuvoraAuthCore.normalizeEmail(email)
-        require(NuvoraAuthCore.validateName(name)) { "Invalid name" }
-        require(NuvoraAuthCore.validateEmail(email)) { "Invalid email" }
+        require(NuvoraAuthCore.validateName(name)) { "Nome inválido" }
+        require(NuvoraAuthCore.validateEmail(email)) { "E-mail inválido" }
         val passwordErrors =
             NuvoraAuthCore.validatePassword(password, NuvoraAuthCore.ADMIN_MIN_PASSWORD_LENGTH)
         require(passwordErrors.isEmpty()) { passwordErrors.joinToString("; ") }
@@ -62,11 +62,11 @@ class NuvoraAuth(private val store: NuvoraStore) {
             val admins = store.scalarLong(
                 "SELECT COUNT(*) FROM users WHERE role = ?", NuvoraAuthCore.ROLE_ADMIN,
             ) ?: 0
-            check(admins == 0L) { "An admin user already exists" }
+            check(admins == 0L) { "Já existe um usuário administrador" }
             val existing = store.scalarLong(
                 "SELECT COUNT(*) FROM users WHERE email = ?", normalizedEmail,
             ) ?: 0
-            check(existing == 0L) { "Email already registered" }
+            check(existing == 0L) { "E-mail já cadastrado" }
             val id = newId()
             store.exec(
                 "INSERT INTO users(id, email, name, role, password_hash, quota_bytes, " +
@@ -117,8 +117,8 @@ class NuvoraAuth(private val store: NuvoraStore) {
         val token = NuvoraAuthCore.newToken()
         val now = now()
         store.tx {
-            val user = userById(userId) ?: throw IllegalArgumentException("User not found")
-            require((user["disabled"] as? Long ?: 0L) == 0L) { "User is disabled" }
+            val user = userById(userId) ?: throw IllegalArgumentException("Usuário não encontrado")
+            require((user["disabled"] as? Long ?: 0L) == 0L) { "O usuário está desativado" }
             store.exec(
                 "INSERT INTO sessions(id, user_id, token_hash, created_at, expires_at, " +
                     "last_seen_at, ip, user_agent, revoked) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -182,12 +182,12 @@ class NuvoraAuth(private val store: NuvoraStore) {
         store.tx {
             val session = store.query(
                 "SELECT user_id FROM sessions WHERE id = ?", id,
-            ).firstOrNull() ?: throw IllegalArgumentException("Session not found")
+            ).firstOrNull() ?: throw IllegalArgumentException("Sessão não encontrada")
             val requester = userById(requesterId)
-                ?: throw IllegalArgumentException("User not found")
+                ?: throw IllegalArgumentException("Usuário não encontrado")
             val isAdmin = requester["role"] == NuvoraAuthCore.ROLE_ADMIN
             val isOwner = session["user_id"] == requesterId
-            check(isAdmin || isOwner) { "Only the session owner or an admin can revoke this session" }
+            check(isAdmin || isOwner) { "Só o dono da sessão ou um administrador pode revogar esta sessão" }
             store.exec("UPDATE sessions SET revoked = 1 WHERE id = ?", id)
         }
     }
@@ -205,21 +205,21 @@ class NuvoraAuth(private val store: NuvoraStore) {
      */
     fun createInvite(adminId: String, email: String, role: String, quotaBytes: Long): Pair<String, String> {
         val normalizedEmail = NuvoraAuthCore.normalizeEmail(email)
-        require(NuvoraAuthCore.validateEmail(email)) { "Invalid email" }
+        require(NuvoraAuthCore.validateEmail(email)) { "E-mail inválido" }
         require(role == NuvoraAuthCore.ROLE_ADMIN || role == NuvoraAuthCore.ROLE_MEMBER) {
-            "Invalid role"
+            "Função inválida"
         }
-        require(quotaBytes >= 0) { "quotaBytes must be zero or greater" }
+        require(quotaBytes >= 0) { "quotaBytes deve ser zero ou maior" }
         val token = NuvoraAuthCore.newToken()
         val inviteId = newId()
         val now = now()
         store.tx {
-            val admin = userById(adminId) ?: throw IllegalArgumentException("User not found")
-            check(admin["role"] == NuvoraAuthCore.ROLE_ADMIN) { "Only an admin can create invites" }
+            val admin = userById(adminId) ?: throw IllegalArgumentException("Usuário não encontrado")
+            check(admin["role"] == NuvoraAuthCore.ROLE_ADMIN) { "Só um administrador pode criar convites" }
             val existing = store.scalarLong(
                 "SELECT COUNT(*) FROM users WHERE email = ?", normalizedEmail,
             ) ?: 0
-            check(existing == 0L) { "Email already registered" }
+            check(existing == 0L) { "E-mail já cadastrado" }
             store.exec(
                 "INSERT INTO invites(id, email, role, token_hash, expires_at, used_at, created_by) " +
                     "VALUES(?, ?, ?, ?, ?, ?, ?)",
@@ -243,7 +243,7 @@ class NuvoraAuth(private val store: NuvoraStore) {
      * ([NuvoraAuthCore.GUEST_MIN_PASSWORD_LENGTH]).
      */
     fun acceptInvite(token: String, name: String, password: String): String {
-        require(NuvoraAuthCore.validateName(name)) { "Invalid name" }
+        require(NuvoraAuthCore.validateName(name)) { "Nome inválido" }
         val passwordErrors =
             NuvoraAuthCore.validatePassword(password, NuvoraAuthCore.GUEST_MIN_PASSWORD_LENGTH)
         require(passwordErrors.isEmpty()) { passwordErrors.joinToString("; ") }
@@ -255,16 +255,16 @@ class NuvoraAuth(private val store: NuvoraStore) {
                 "SELECT id, email, role FROM invites " +
                     "WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
                 NuvoraAuthCore.sha256Hex(token), now,
-            ).firstOrNull() ?: throw IllegalArgumentException("Invalid or expired invite")
+            ).firstOrNull() ?: throw IllegalArgumentException("Convite inválido ou expirado")
             val inviteId = invite["id"] as? String
-                ?: throw IllegalArgumentException("Invalid or expired invite")
+                ?: throw IllegalArgumentException("Convite inválido ou expirado")
             val email = invite["email"] as? String
-                ?: throw IllegalArgumentException("Invalid or expired invite")
+                ?: throw IllegalArgumentException("Convite inválido ou expirado")
             val role = invite["role"] as? String ?: NuvoraAuthCore.ROLE_MEMBER
             val existing = store.scalarLong(
                 "SELECT COUNT(*) FROM users WHERE email = ?", email,
             ) ?: 0
-            check(existing == 0L) { "Email already registered" }
+            check(existing == 0L) { "E-mail já cadastrado" }
             // Quota guardada em meta por createInvite (o esquema v1 não tem
             // invites.quota_bytes); sem a chave, a quota é 0.
             val quota = store.scalarLong(
@@ -293,10 +293,10 @@ class NuvoraAuth(private val store: NuvoraStore) {
     fun changePassword(userId: String, currentPassword: String, newPassword: String) {
         val row = store.query(
             "SELECT role, password_hash FROM users WHERE id = ?", userId,
-        ).firstOrNull() ?: throw IllegalArgumentException("User not found")
+        ).firstOrNull() ?: throw IllegalArgumentException("Usuário não encontrado")
         val hash = row["password_hash"] as? String
         require(hash != null && NuvoraAuthCore.verifyPassword(currentPassword, hash)) {
-            "Current password is incorrect"
+            "A senha atual está incorreta"
         }
         val minLength = if (row["role"] == NuvoraAuthCore.ROLE_ADMIN) {
             NuvoraAuthCore.ADMIN_MIN_PASSWORD_LENGTH
@@ -342,23 +342,23 @@ class NuvoraAuth(private val store: NuvoraStore) {
         role: String? = null,
         disabled: Boolean? = null,
     ) {
-        if (name != null) require(NuvoraAuthCore.validateName(name)) { "Invalid name" }
-        if (quotaBytes != null) require(quotaBytes >= 0) { "quotaBytes must be zero or greater" }
+        if (name != null) require(NuvoraAuthCore.validateName(name)) { "Nome inválido" }
+        if (quotaBytes != null) require(quotaBytes >= 0) { "quotaBytes deve ser zero ou maior" }
         if (role != null) {
             require(role == NuvoraAuthCore.ROLE_ADMIN || role == NuvoraAuthCore.ROLE_MEMBER) {
-                "Invalid role"
+                "Função inválida"
             }
         }
         val now = now()
         store.tx {
-            val current = userById(id) ?: throw IllegalArgumentException("User not found")
+            val current = userById(id) ?: throw IllegalArgumentException("Usuário não encontrado")
             val isLastAdmin = current["role"] == NuvoraAuthCore.ROLE_ADMIN &&
                 (store.scalarLong(
                     "SELECT COUNT(*) FROM users WHERE role = ?", NuvoraAuthCore.ROLE_ADMIN,
                 ) ?: 0) <= 1
             if (isLastAdmin) {
-                check(role != NuvoraAuthCore.ROLE_MEMBER) { "Cannot demote the last admin" }
-                check(disabled != true) { "Cannot disable the last admin" }
+                check(role != NuvoraAuthCore.ROLE_MEMBER) { "Não é possível rebaixar o último administrador" }
+                check(disabled != true) { "Não é possível desativar o último administrador" }
             }
             val sets = mutableListOf<String>()
             val args = mutableListOf<Any?>()
@@ -400,17 +400,17 @@ class NuvoraAuth(private val store: NuvoraStore) {
     fun deleteUser(id: String, requesterId: String) {
         val now = now()
         store.tx {
-            val target = userById(id) ?: throw IllegalArgumentException("User not found")
+            val target = userById(id) ?: throw IllegalArgumentException("Usuário não encontrado")
             val requester = userById(requesterId)
-                ?: throw IllegalArgumentException("User not found")
+                ?: throw IllegalArgumentException("Usuário não encontrado")
             check(requester["role"] == NuvoraAuthCore.ROLE_ADMIN) {
-                "Only an admin can delete users"
+                "Só um administrador pode apagar usuários"
             }
             if (target["role"] == NuvoraAuthCore.ROLE_ADMIN) {
                 val admins = store.scalarLong(
                     "SELECT COUNT(*) FROM users WHERE role = ?", NuvoraAuthCore.ROLE_ADMIN,
                 ) ?: 0
-                check(admins > 1) { "Cannot delete the last admin" }
+                check(admins > 1) { "Não é possível apagar o último administrador" }
             }
             reassignFilesToTrash(id, requesterId, now)
             store.exec("UPDATE albums SET owner_id = ? WHERE owner_id = ?", requesterId, id)

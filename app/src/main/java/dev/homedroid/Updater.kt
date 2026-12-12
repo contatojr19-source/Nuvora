@@ -72,7 +72,7 @@ object Updater {
             // Not /releases/latest: GitHub leaves pre-releases out of it, and every beta is one.
             val conn = open("https://api.github.com/repos/$REPO/releases?per_page=20", ctx)
             val rel = newest(JSONArray(conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }))
-                ?: throw IOException("no release with an APK yet")
+                ?: throw IOException("ainda não há versão com APK")
             val assets = rel.getJSONArray("assets")
             val apks = (0 until assets.length()).map { assets.getJSONObject(it) }.filter { it.getString("name").endsWith(".apk") }
             val abi = when (Oci.archFor(Paths(ctx).libDir)) { "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; else -> "x86_64" }
@@ -89,7 +89,7 @@ object Updater {
                 .put("size", apk?.optLong("size") ?: 0)
             checkError = null
         } catch (e: Exception) {
-            checkError = "Couldn't check GitHub for updates: ${e.message ?: e.javaClass.simpleName}"
+            checkError = "Não foi possível verificar atualizações no GitHub: ${e.message ?: e.javaClass.simpleName}"
         }
     }
 
@@ -97,7 +97,7 @@ object Updater {
 
     /** Downloads the latest release's APK and installs it; runs in the background. */
     fun installLatest(ctx: Context): String? {
-        val url = latest?.optString("apk")?.takeIf { it.startsWith("https://") } ?: return "No APK in the latest release"
+        val url = latest?.optString("apk")?.takeIf { it.startsWith("https://") } ?: return "Nenhum APK na versão mais recente"
         return startJob(ctx) { apk ->
             val conn = open(url, ctx)
             total = conn.contentLengthLong.coerceAtLeast(0)
@@ -117,7 +117,7 @@ object Updater {
 
     /** Installs an APK uploaded from the browser. */
     fun installUpload(ctx: Context, r: Request): String? {
-        if (r.length <= 0 || r.length > 512L shl 20) return "Upload an APK of up to 512 MB"
+        if (r.length <= 0 || r.length > 512L shl 20) return "Envie um APK de até 512 MB"
         total = r.length
         return startJob(ctx, async = false) { apk ->
             apk.outputStream().use { if (!r.bodyTo(it)) throw IOException("upload interrupted") }
@@ -127,7 +127,7 @@ object Updater {
 
     private fun startJob(ctx: Context, async: Boolean = true, fetch: (File) -> Unit): String? {
         synchronized(this) {
-            if (busy) return "An update is already in progress"
+            if (busy) return "Uma atualização já está em andamento"
             state = "downloading"; error = null; done = 0
         }
         val work = {
@@ -154,11 +154,11 @@ object Updater {
         @Suppress("DEPRECATION")
         // Android 10 leaves signingInfo empty for archives unless GET_SIGNATURES is asked for too.
         val info = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES)
-            ?: throw IOException("That file isn't an Android app")
-        if (info.packageName != ctx.packageName) throw IOException("That APK is ${info.packageName}, not Homedroid")
+            ?: throw IOException("Esse arquivo não é um app Android")
+        if (info.packageName != ctx.packageName) throw IOException("Esse APK é ${info.packageName}, não o Nuvora")
         val mine = installed(ctx)
         if (versionCode(info) < versionCode(mine)) {
-            throw IOException("That APK is an older version (${info.versionName}); Android won't downgrade")
+            throw IOException("Esse APK é uma versão mais antiga (${info.versionName}); o Android não faz downgrade")
         }
         // Android 8 has no signingInfo; GET_SIGNATURES (see installed()) gives the signers there.
         @Suppress("DEPRECATION")
@@ -167,7 +167,7 @@ object Updater {
         @Suppress("DEPRECATION")
         val ours = (if (Build.VERSION.SDK_INT >= 28) mine.signingInfo?.apkContentsSigners else mine.signatures)
             .orEmpty().map { it.toCharsString() }.toSet()
-        if (theirs != ours) throw IOException("That APK is signed with a different key (a debug build?), so it can't update this install")
+        if (theirs != ours) throw IOException("Esse APK é assinado com outra chave (uma versão de depuração?), então ele não pode atualizar esta instalação")
 
         val installer = pm.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -207,7 +207,7 @@ object Updater {
         conn.readTimeout = 30_000
         conn.setRequestProperty("User-Agent", "Homedroid/${installed(ctx).versionName}")
         conn.setRequestProperty("Accept", if ("api.github.com" in url) "application/vnd.github+json" else "application/octet-stream")
-        if (conn.responseCode != 200) throw IOException("${conn.responseCode} from ${URL(url).host}")
+        if (conn.responseCode != 200) throw IOException("${conn.responseCode} de ${URL(url).host}")
         return conn
     }
 
@@ -248,7 +248,7 @@ object Updater {
                 else -> {
                     Config(ctx).resumeAfterUpdate = false
                     ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
-                    fail(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android didn't install the update")
+                    fail(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "O Android não instalou a atualização")
                 }
             }
         }
@@ -264,14 +264,14 @@ object Updater {
             } catch (_: Exception) {
             }
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Atualizações", NotificationManager.IMPORTANCE_HIGH))
             val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             nm.notify(
                 NOTIFICATION_ID,
                 Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("Homedroid update ready")
-                    .setContentText("Tap to install it")
+                    .setContentTitle("Atualização do Nuvora pronta")
+                    .setContentText("Toque para instalar")
                     .setContentIntent(tap)
                     .setAutoCancel(true)
                     .build(),

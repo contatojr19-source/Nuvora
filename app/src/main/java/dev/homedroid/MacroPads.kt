@@ -52,27 +52,27 @@ class MacroPads private constructor(ctx: Context) {
     fun press(profile: String, page: String, button: String): CompletableFuture<Result> {
         val doc = read(); val profiles = doc.getJSONArray("profiles")
         val p = (0 until profiles.length()).map { profiles.getJSONObject(it) }.firstOrNull { it.getString("id") == profile }
-            ?: return CompletableFuture.completedFuture(Result("Unknown profile"))
+            ?: return CompletableFuture.completedFuture(Result("Perfil desconhecido"))
         val pages = p.getJSONArray("pages")
         val pg = (0 until pages.length()).map { pages.getJSONObject(it) }.firstOrNull { it.getString("id") == page }
-            ?: return CompletableFuture.completedFuture(Result("Unknown page"))
+            ?: return CompletableFuture.completedFuture(Result("Página desconhecida"))
         val buttons = pg.getJSONArray("buttons")
         val b = (0 until buttons.length()).map { buttons.getJSONObject(it) }.firstOrNull { it.getString("id") == button }
-            ?: return CompletableFuture.completedFuture(Result("Unknown button"))
-        if (b.optBoolean("disabled")) return CompletableFuture.completedFuture(Result("Configure this button and enable it in the editor first"))
+            ?: return CompletableFuture.completedFuture(Result("Botão desconhecido"))
+        if (b.optBoolean("disabled")) return CompletableFuture.completedFuture(Result("Configure este botão e ative-o no editor primeiro"))
         val a = b.getJSONObject("action")
         return when (a.getString("kind")) {
             "page", "profile", "back" -> CompletableFuture.completedFuture(Result(navigation = a))
             "http" -> {
                 val future = CompletableFuture<Result>()
-                try { workers.execute { future.complete(runCatching { request(a); Result() }.getOrElse { Result(it.message ?: "HTTP request failed") }) } }
-                catch (_: java.util.concurrent.RejectedExecutionException) { future.complete(Result("Too many phone requests; try again shortly")) }
+                try { workers.execute { future.complete(runCatching { request(a); Result() }.getOrElse { Result(it.message ?: "A solicitação HTTP falhou") }) } }
+                catch (_: java.util.concurrent.RejectedExecutionException) { future.complete(Result("Solicitações do celular demais; tente de novo em instantes")) }
                 future
             }
             else -> {
                 val target = b.optString("computer").takeIf { !b.isNull("computer") && it.isNotEmpty() }
                     ?: a.optString("computer").takeIf { !a.isNull("computer") && it.isNotEmpty() }
-                runCatching { desktop.send(a, target).thenApply { Result(it) } }.getOrElse { CompletableFuture.completedFuture(Result(it.message ?: "Action failed")) }
+                runCatching { desktop.send(a, target).thenApply { Result(it) } }.getOrElse { CompletableFuture.completedFuture(Result(it.message ?: "A ação falhou")) }
             }
         }
     }
@@ -108,14 +108,14 @@ class MacroPads private constructor(ctx: Context) {
             val id = assets.put(kind, r.body, r.query["name"].orEmpty())
             Response.json(assets.describe(assets.file(id)!!))
         }
-        else -> if (r.path.startsWith("/api/macropads/assets/")) asset(r) else Response.error(404, "No such MacroPads endpoint")
+        else -> if (r.path.startsWith("/api/macropads/assets/")) asset(r) else Response.error(404, "Endpoint do MacroPads não encontrado")
     }
     private fun asset(r: Request): Response {
-        val id = r.path.substringAfterLast('/'); val f = assets.file(id) ?: return Response.error(404, "No such image or font")
+        val id = r.path.substringAfterLast('/'); val f = assets.file(id) ?: return Response.error(404, "Imagem ou fonte não encontrada")
         return when (r.method) {
             "GET" -> Response(200, f.readBytes(), assets.mime(id)!!, mapOf("Cache-Control" to "private, max-age=3600", "X-Content-Type-Options" to "nosniff"))
-            "DELETE" -> if (assets.referenced(read(), id)) Response.error(409, "This file is used by the deck; remove it from the look first") else { assets.delete(id); Response.ok() }
-            else -> Response.error(405, "Use GET or DELETE")
+            "DELETE" -> if (assets.referenced(read(), id)) Response.error(409, "Este arquivo é usado pelo deck; remova-o do visual primeiro") else { assets.delete(id); Response.ok() }
+            else -> Response.error(405, "Use GET ou DELETE")
         }
     }
 }

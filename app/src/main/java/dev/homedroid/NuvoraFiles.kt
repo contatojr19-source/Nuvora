@@ -102,7 +102,7 @@ class NuvoraFiles(
             r.method == "POST" && seg.size == 2 && seg[1] == "trash" -> trashItem(user, seg[0])
             r.method == "POST" && seg.size == 2 && seg[1] == "restore" -> restore(user, seg[0])
             r.method == "DELETE" && seg.size == 1 -> delete(user, seg[0])
-            else -> throw NuvoraApiError(404, "no such endpoint", NuvoraApi.CODE_NOT_FOUND)
+            else -> throw NuvoraApiError(404, "endpoint não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
     }
 
@@ -133,15 +133,15 @@ class NuvoraFiles(
             )
             parentId != null -> {
                 parent = fileRow(parentId)
-                    ?: throw NuvoraApiError(404, "Folder not found", NuvoraApi.CODE_NOT_FOUND)
+                    ?: throw NuvoraApiError(404, "Pasta não encontrada", NuvoraApi.CODE_NOT_FOUND)
                 if ((parent["trashed_at"] as? Long) != null) {
-                    throw NuvoraApiError(404, "Folder not found", NuvoraApi.CODE_NOT_FOUND)
+                    throw NuvoraApiError(404, "Pasta não encontrada", NuvoraApi.CODE_NOT_FOUND)
                 }
                 if (parent["kind"] != "folder") {
-                    throw NuvoraApiError(400, "Not a folder", NuvoraApi.CODE_INVALID_REQUEST)
+                    throw NuvoraApiError(400, "Não é uma pasta", NuvoraApi.CODE_INVALID_REQUEST)
                 }
                 if (effectivePermission(parent, user) == null) {
-                    throw NuvoraApiError(404, "Folder not found", NuvoraApi.CODE_NOT_FOUND)
+                    throw NuvoraApiError(404, "Pasta não encontrada", NuvoraApi.CODE_NOT_FOUND)
                 }
                 rows = store.query(
                     "SELECT $FILE_COLUMNS FROM files WHERE parent_id = ? AND trashed_at IS NULL " +
@@ -175,16 +175,16 @@ class NuvoraFiles(
         val uid = userId(user)
         val parent = parentId?.let { resolveParentFolder(it, uid) }
         if (duplicateFileNameExists(store, uid, parentId, name)) {
-            throw NuvoraApiError(409, "An item with this name already exists", NuvoraApi.CODE_ALREADY_EXISTS)
+            throw NuvoraApiError(409, "Já existe um item com este nome", NuvoraApi.CODE_ALREADY_EXISTS)
         }
         val root = hdRoot()
         val parentPath = (parent?.get("storage_path") as? String) ?: userRootPrefix(uid)
         val storagePath = NuvoraFilesCore.resolveStoragePath(parentPath, name)
-            ?: throw NuvoraApiError(400, "Invalid name", NuvoraApi.CODE_INVALID_REQUEST)
+            ?: throw NuvoraApiError(400, "Nome inválido", NuvoraApi.CODE_INVALID_REQUEST)
         val dir = resolveInsideRoot(root, storagePath)
-            ?: throw NuvoraApiError(400, "Invalid name", NuvoraApi.CODE_INVALID_REQUEST)
+            ?: throw NuvoraApiError(400, "Nome inválido", NuvoraApi.CODE_INVALID_REQUEST)
         if (!dir.mkdirs() && !dir.isDirectory) {
-            throw NuvoraApiError(500, "Could not create folder", NuvoraApi.CODE_INTERNAL)
+            throw NuvoraApiError(500, "Não foi possível criar a pasta", NuvoraApi.CODE_INTERNAL)
         }
         val id = auth.newId()
         val now = System.currentTimeMillis()
@@ -219,12 +219,12 @@ class NuvoraFiles(
     private fun download(r: Request, user: NuvoraRow, id: String): Response {
         val file = requireReadable(user, id, download = true)
         if (file["kind"] != "file") {
-            throw NuvoraApiError(400, "Folders cannot be downloaded", NuvoraApi.CODE_INVALID_REQUEST)
+            throw NuvoraApiError(400, "Pastas não podem ser baixadas", NuvoraApi.CODE_INVALID_REQUEST)
         }
         val root = hdRoot()
         val disk = resolveInsideRoot(root, file["storage_path"] as String)
-            ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
-        if (!disk.isFile) throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
+        if (!disk.isFile) throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         return rangeResponse(r, disk, file["name"] as String, file["mime"] as? String)
     }
 
@@ -238,11 +238,11 @@ class NuvoraFiles(
             resolveParentFolder(newParentId, uid)
             val ancestors = ancestorsOf(newParentId)
             if (!NuvoraFilesCore.canMove(id, newParentId, ancestors)) {
-                throw NuvoraApiError(400, "Cannot move a folder inside itself", NuvoraApi.CODE_INVALID_REQUEST)
+                throw NuvoraApiError(400, "Não é possível mover uma pasta para dentro dela mesma", NuvoraApi.CODE_INVALID_REQUEST)
             }
         }
         if (duplicateFileNameExists(store, uid, newParentId, file["name"] as String)) {
-            throw NuvoraApiError(409, "An item with this name already exists", NuvoraApi.CODE_ALREADY_EXISTS)
+            throw NuvoraApiError(409, "Já existe um item com este nome", NuvoraApi.CODE_ALREADY_EXISTS)
         }
         relocate(file, newParentId, file["name"] as String, hdRoot())
         return Response.json(JSONObject().put("ok", true))
@@ -257,7 +257,7 @@ class NuvoraFiles(
         }
         if (name == file["name"] as String) return Response.json(JSONObject().put("ok", true))
         if (duplicateFileNameExists(store, file["owner_id"] as String, file["parent_id"] as? String, name)) {
-            throw NuvoraApiError(409, "An item with this name already exists", NuvoraApi.CODE_ALREADY_EXISTS)
+            throw NuvoraApiError(409, "Já existe um item com este nome", NuvoraApi.CODE_ALREADY_EXISTS)
         }
         relocate(file, file["parent_id"] as? String, name, hdRoot())
         return Response.json(JSONObject().put("ok", true))
@@ -265,12 +265,12 @@ class NuvoraFiles(
 
     /** `POST /api/nuvora/files/{id}/favorite` `{favorite: bool}` (por usuário). */
     private fun favorite(r: Request, user: NuvoraRow, id: String): Response {
-        val file = fileRow(id) ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+        val file = fileRow(id) ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if ((file["trashed_at"] as? Long) != null) {
-            throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
         if (effectivePermission(file, user) == null) {
-            throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
         val favorite = r.json().optBoolean("favorite", true)
         val key = "favorite:${userId(user)}:$id"
@@ -291,7 +291,7 @@ class NuvoraFiles(
     private fun trashItem(user: NuvoraRow, id: String): Response {
         val file = requireOwner(user, id)
         if (!NuvoraFilesCore.canTrash(file["trashed_at"] as? Long)) {
-            throw NuvoraApiError(409, "Already in the trash", NuvoraApi.CODE_ALREADY_TRASHED)
+            throw NuvoraApiError(409, "Já está na lixeira", NuvoraApi.CODE_ALREADY_TRASHED)
         }
         val now = System.currentTimeMillis()
         store.exec("UPDATE files SET trashed_at = ?, updated_at = ? WHERE id = ?", now, now, id)
@@ -306,7 +306,7 @@ class NuvoraFiles(
     private fun restore(user: NuvoraRow, id: String): Response {
         val file = requireOwner(user, id)
         if ((file["trashed_at"] as? Long) == null) {
-            throw NuvoraApiError(409, "Not in the trash", NuvoraApi.CODE_NOT_IN_TRASH)
+            throw NuvoraApiError(409, "Não está na lixeira", NuvoraApi.CODE_NOT_IN_TRASH)
         }
         val uid = userId(user)
         val parentId = file["parent_id"] as? String
@@ -339,7 +339,7 @@ class NuvoraFiles(
     private fun delete(user: NuvoraRow, id: String): Response {
         val file = requireOwner(user, id)
         if ((file["trashed_at"] as? Long) == null) {
-            throw NuvoraApiError(409, "Move to the trash first", NuvoraApi.CODE_NOT_IN_TRASH)
+            throw NuvoraApiError(409, "Mova para a lixeira primeiro", NuvoraApi.CODE_NOT_IN_TRASH)
         }
         val root = hdRoot()
         val ownerId = file["owner_id"] as String
@@ -415,7 +415,7 @@ class NuvoraFiles(
             r.method == "DELETE" && seg.size == 3 && seg[1] == "files" -> removeAlbumFile(user, seg[0], seg[2])
             r.method == "POST" && seg.size == 2 && seg[1] == "share" -> shareAlbum(r, user, seg[0])
             r.method == "DELETE" && seg.size == 2 && seg[1] == "share" -> unshareAlbum(r, user, seg[0])
-            else -> throw NuvoraApiError(404, "no such endpoint", NuvoraApi.CODE_NOT_FOUND)
+            else -> throw NuvoraApiError(404, "endpoint não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
     }
 
@@ -475,18 +475,18 @@ class NuvoraFiles(
     private fun addAlbumFile(r: Request, user: NuvoraRow, id: String): Response {
         val album = requireAlbumOwner(user, id)
         val fileId = r.json().optString("fileId")
-        val file = fileRow(fileId) ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+        val file = fileRow(fileId) ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if ((file["trashed_at"] as? Long) != null) {
-            throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
         if (effectivePermission(file, user) == null) {
-            throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
         val existing = store.scalarLong(
             "SELECT COUNT(*) FROM album_files WHERE album_id = ? AND file_id = ?", id, fileId,
         ) ?: 0
         if (existing > 0) {
-            throw NuvoraApiError(409, "File is already in the album", NuvoraApi.CODE_ALREADY_EXISTS)
+            throw NuvoraApiError(409, "O arquivo já está no álbum", NuvoraApi.CODE_ALREADY_EXISTS)
         }
         val position = store.scalarLong(
             "SELECT COALESCE(MAX(position), -1) + 1 FROM album_files WHERE album_id = ?", id,
@@ -509,7 +509,7 @@ class NuvoraFiles(
         val removed = store.exec(
             "DELETE FROM album_files WHERE album_id = ? AND file_id = ?", id, fileId,
         )
-        if (removed == 0) throw NuvoraApiError(404, "File is not in the album", NuvoraApi.CODE_NOT_FOUND)
+        if (removed == 0) throw NuvoraApiError(404, "O arquivo não está no álbum", NuvoraApi.CODE_NOT_FOUND)
         return Response.json(JSONObject().put("ok", true))
     }
 
@@ -527,10 +527,10 @@ class NuvoraFiles(
         if (permission != NuvoraAuthCore.PERMISSION_VIEW &&
             permission != NuvoraAuthCore.PERMISSION_DOWNLOAD
         ) {
-            throw NuvoraApiError(400, "Permission must be view or download", NuvoraApi.CODE_INVALID_REQUEST)
+            throw NuvoraApiError(400, "A permissão deve ser view ou download", NuvoraApi.CODE_INVALID_REQUEST)
         }
         store.query("SELECT id FROM users WHERE id = ?", targetId).firstOrNull()
-            ?: throw NuvoraApiError(404, "User not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Usuário não encontrado", NuvoraApi.CODE_NOT_FOUND)
         store.exec(
             "INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)",
             "album_share:$id:$targetId", permission,
@@ -550,7 +550,7 @@ class NuvoraFiles(
 
     /** A raiz Nuvora no HD, ou 507 quando o HD não está presente. */
     private fun hdRoot(): File = setup.hdRoot()
-        ?: throw NuvoraApiError(507, "Storage drive is not connected", NuvoraApi.CODE_HD_MISSING)
+        ?: throw NuvoraApiError(507, "A unidade de armazenamento não está conectada", NuvoraApi.CODE_HD_MISSING)
 
     private fun userId(user: NuvoraRow) = user["id"] as String
 
@@ -591,16 +591,16 @@ class NuvoraFiles(
      * acesso de leitura sabe que o arquivo existe).
      */
     private fun requireReadable(user: NuvoraRow, id: String, download: Boolean): NuvoraRow {
-        val file = fileRow(id) ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+        val file = fileRow(id) ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if ((file["trashed_at"] as? Long) != null) {
-            throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
         val permission = effectivePermission(file, user)
-            ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if (download && permission != PERMISSION_OWNER &&
             permission != NuvoraAuthCore.PERMISSION_DOWNLOAD
         ) {
-            throw NuvoraApiError(403, "This file is shared view-only", NuvoraApi.CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "Este arquivo é compartilhado só para visualização", NuvoraApi.CODE_FORBIDDEN)
         }
         return file
     }
@@ -610,31 +610,31 @@ class NuvoraFiles(
      * acesso de leitura mas a ação é de escrita (só o dono altera).
      */
     private fun requireOwner(user: NuvoraRow, id: String): NuvoraRow {
-        val file = fileRow(id) ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+        val file = fileRow(id) ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         val permission = effectivePermission(file, user)
-            ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if (permission != PERMISSION_OWNER) {
-            throw NuvoraApiError(403, "Only the owner can do this", NuvoraApi.CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "Só o dono pode fazer isto", NuvoraApi.CODE_FORBIDDEN)
         }
         return file
     }
 
     /** O álbum com acesso de leitura (dono ou compartilhado), ou 404. */
     private fun requireAlbum(user: NuvoraRow, id: String): NuvoraRow {
-        val album = albumRow(id) ?: throw NuvoraApiError(404, "Album not found", NuvoraApi.CODE_NOT_FOUND)
+        val album = albumRow(id) ?: throw NuvoraApiError(404, "Álbum não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if (album["owner_id"] == userId(user)) return album
         val shared = store.query(
             "SELECT value FROM meta WHERE key = ?", "album_share:$id:${userId(user)}",
         ).firstOrNull()?.get("value") as? String
-        if (shared == null) throw NuvoraApiError(404, "Album not found", NuvoraApi.CODE_NOT_FOUND)
+        if (shared == null) throw NuvoraApiError(404, "Álbum não encontrado", NuvoraApi.CODE_NOT_FOUND)
         return album
     }
 
     /** O álbum quando [user] é o dono (403 quando é compartilhado com ele). */
     private fun requireAlbumOwner(user: NuvoraRow, id: String): NuvoraRow {
-        val album = albumRow(id) ?: throw NuvoraApiError(404, "Album not found", NuvoraApi.CODE_NOT_FOUND)
+        val album = albumRow(id) ?: throw NuvoraApiError(404, "Álbum não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if (album["owner_id"] != userId(user)) {
-            throw NuvoraApiError(403, "Only the album owner can do this", NuvoraApi.CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "Só o dono do álbum pode fazer isto", NuvoraApi.CODE_FORBIDDEN)
         }
         return album
     }
@@ -642,15 +642,15 @@ class NuvoraFiles(
     /** A pasta-pai de destino de mkdir/move: existe, é pasta, é do usuário e não está na lixeira. */
     private fun resolveParentFolder(parentId: String, uid: String): NuvoraRow {
         val parent = fileRow(parentId)
-            ?: throw NuvoraApiError(404, "Parent folder not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Pasta pai não encontrada", NuvoraApi.CODE_NOT_FOUND)
         if (parent["kind"] != "folder") {
-            throw NuvoraApiError(400, "Parent is not a folder", NuvoraApi.CODE_INVALID_REQUEST)
+            throw NuvoraApiError(400, "O pai não é uma pasta", NuvoraApi.CODE_INVALID_REQUEST)
         }
         if (parent["owner_id"] != uid) {
-            throw NuvoraApiError(403, "Parent folder is not yours", NuvoraApi.CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "A pasta pai não é sua", NuvoraApi.CODE_FORBIDDEN)
         }
         if ((parent["trashed_at"] as? Long) != null) {
-            throw NuvoraApiError(409, "Parent folder is in the trash", NuvoraApi.CODE_CONFLICT)
+            throw NuvoraApiError(409, "A pasta pai está na lixeira", NuvoraApi.CODE_CONFLICT)
         }
         return parent
     }
@@ -678,17 +678,17 @@ class NuvoraFiles(
         val uid = file["owner_id"] as String
         val newParentPath = if (newParentId == null) userRootPrefix(uid)
             else (fileRow(newParentId)?.get("storage_path") as? String
-                ?: throw NuvoraApiError(404, "Parent folder not found", NuvoraApi.CODE_NOT_FOUND))
+                ?: throw NuvoraApiError(404, "Pasta pai não encontrada", NuvoraApi.CODE_NOT_FOUND))
         val newPath = NuvoraFilesCore.resolveStoragePath(newParentPath, newName)
-            ?: throw NuvoraApiError(400, "Invalid name", NuvoraApi.CODE_INVALID_REQUEST)
+            ?: throw NuvoraApiError(400, "Nome inválido", NuvoraApi.CODE_INVALID_REQUEST)
         if (newPath == oldPath) return
         val oldDisk = resolveInsideRoot(root, oldPath)
-            ?: throw NuvoraApiError(404, "File not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Arquivo não encontrado", NuvoraApi.CODE_NOT_FOUND)
         val newDisk = resolveInsideRoot(root, newPath)
-            ?: throw NuvoraApiError(400, "Invalid name", NuvoraApi.CODE_INVALID_REQUEST)
+            ?: throw NuvoraApiError(400, "Nome inválido", NuvoraApi.CODE_INVALID_REQUEST)
         newDisk.parentFile?.mkdirs()
         if (!oldDisk.renameTo(newDisk)) {
-            throw NuvoraApiError(500, "Could not move file", NuvoraApi.CODE_INTERNAL)
+            throw NuvoraApiError(500, "Não foi possível mover o arquivo", NuvoraApi.CODE_INTERNAL)
         }
         try {
             store.tx { s ->

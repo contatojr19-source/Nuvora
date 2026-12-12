@@ -19,21 +19,21 @@ object StorageCore {
 
     /**
      * Whether a volume is a USB drive. Android has no public flag for it, so this goes by
-     * the description the system gives it ("USB drive", "SanDisk USB", "OTG").
+     * the description the system gives it ("Unidade USB", "SanDisk USB", "OTG").
      */
     fun looksLikeUsb(description: String?): Boolean {
         val d = description?.lowercase() ?: return false
         return "usb" in d || "otg" in d
     }
 
-    /** "SD card" stays as the system names it; USB drives are always recognisable as such. */
+    /** "Cartão SD" stays as the system names it; USB drives are always recognisable as such. */
     fun label(description: String?, usb: Boolean): String {
         val d = description?.trim().orEmpty()
         return when {
-            !usb -> d.ifEmpty { "Storage" }
-            d.isEmpty() -> "USB drive"
+            !usb -> d.ifEmpty { "Armazenamento" }
+            d.isEmpty() -> "Unidade USB"
             looksLikeUsb(d) -> d
-            else -> "USB drive ($d)"
+            else -> "Unidade USB ($d)"
         }
     }
 

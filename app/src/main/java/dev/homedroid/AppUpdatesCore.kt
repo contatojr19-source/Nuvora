@@ -404,6 +404,6 @@ object AppUpdatesCore {
     fun formatBatchSummary(total: Int, succeeded: List<String>, failed: List<Pair<String, String>>): String? {
         if (failed.isEmpty()) return null
         val details = failed.joinToString("; ") { (name, err) -> "$name ($err)" }
-        return "Updated ${succeeded.size} of $total apps; failed: $details"
+        return "Atualizou ${succeeded.size} de $total apps; falhou: $details"
     }
 }

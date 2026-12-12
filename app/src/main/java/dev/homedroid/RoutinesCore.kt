@@ -29,11 +29,11 @@ class Schedule(val type: String, val time: LocalTime, val hours: Int) {
     companion object {
         fun from(o: JSONObject): Schedule {
             val type = o.optString("type", "daily")
-            require(type in setOf("daily", "weekdays", "interval")) { "Pick when it runs" }
+            require(type in setOf("daily", "weekdays", "interval")) { "Escolha quando ela roda" }
             val m = Regex("([01]?\\d|2[0-3]):([0-5]\\d)").matchEntire(o.optString("time", "07:00"))
-            require(m != null) { "Enter a time like 07:00" }
+            require(m != null) { "Digite um horário, como 07:00" }
             val hours = o.optInt("hours", 3)
-            require(type != "interval" || hours in 1..24) { "Run every 1 to 24 hours" }
+            require(type != "interval" || hours in 1..24) { "Rodar a cada 1 a 24 horas" }
             return Schedule(type, LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()), hours)
         }
     }
@@ -98,11 +98,11 @@ object RoutineText {
     /** The page's title, if it has one. */
     fun title(html: String) = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)?.let { clean(html(it)) }.orEmpty()
 
-    private val WEATHER = mapOf(0 to "clear sky", 1 to "mainly clear", 2 to "partly cloudy", 3 to "overcast", 45 to "fog", 48 to "freezing fog",
-        51 to "light drizzle", 53 to "drizzle", 55 to "heavy drizzle", 56 to "freezing drizzle", 57 to "freezing drizzle",
-        61 to "light rain", 63 to "rain", 65 to "heavy rain", 66 to "freezing rain", 67 to "freezing rain", 71 to "light snow", 73 to "snow",
-        75 to "heavy snow", 77 to "snow grains", 80 to "rain showers", 81 to "rain showers", 82 to "violent rain showers", 85 to "snow showers",
-        86 to "heavy snow showers", 95 to "thunderstorm", 96 to "thunderstorm with hail", 99 to "thunderstorm with heavy hail")
+    private val WEATHER = mapOf(0 to "céu limpo", 1 to "predominantemente limpo", 2 to "parcialmente nublado", 3 to "nublado", 45 to "neblina", 48 to "neblina congelante",
+        51 to "garoa leve", 53 to "garoa", 55 to "garoa forte", 56 to "garoa congelante", 57 to "garoa congelante",
+        61 to "chuva leve", 63 to "chuva", 65 to "chuva forte", 66 to "chuva congelante", 67 to "chuva congelante", 71 to "neve leve", 73 to "neve",
+        75 to "neve forte", 77 to "grãos de neve", 80 to "pancadas de chuva", 81 to "pancadas de chuva", 82 to "pancadas de chuva violentas", 85 to "pancadas de neve",
+        86 to "pancadas de neve fortes", 95 to "tempestade", 96 to "tempestade com granizo", 99 to "tempestade com granizo forte")
 
     /** An Open-Meteo forecast as one paragraph. */
     fun weather(place: String, o: JSONObject): String {
@@ -111,10 +111,10 @@ object RoutineText {
         fun first(k: String) = day.optJSONArray(k)?.opt(0)
         val code = now.optInt("weather_code", -1)
         return buildString {
-            append("Weather in $place now: ${WEATHER[code] ?: "unknown conditions"}, ${now.optDouble("temperature_2m")} °C, wind ${now.optDouble("wind_speed_10m")} km/h. ")
-            append("Today: ${WEATHER[(first("weather_code") as? Number)?.toInt() ?: -1] ?: "mixed"}, ")
-            append("${first("temperature_2m_min")} to ${first("temperature_2m_max")} °C, ")
-            append("chance of rain ${first("precipitation_probability_max")}%.")
+            append(Clima em $place agora: ${WEATHER[code] ?: "condições desconhecidas"}, ${now.optDouble("temperature_2m")} °C, vento ${now.optDouble("wind_speed_10m")} km/h. ")
+            append(Hoje: ${WEATHER[(first("weather_code") as? Number)?.toInt() ?: -1] ?: "variável"}, ")
+            append(${first("temperature_2m_min")} a ${first("temperature_2m_max")} °C, ")
+            append("chance de chuva ${first("precipitation_probability_max")}%.")
         }
     }
 
@@ -214,24 +214,24 @@ object RoutineText {
                 if (c < 0) return if (text.isEmpty() && line.size() == 0) null else ImapResponse(text.append(line.toString("ISO-8859-1")).toString(), literals)
                 if (c == '\n'.code) break
                 line.write(c)
-                if (++size > max) throw IOException("IMAP response too large")
+                if (++size > max) throw IOException("Resposta IMAP grande demais")
             }
             val l = line.toString("ISO-8859-1").removeSuffix("\r")
             text.append(l)
             val m = Regex("\\{(\\d{1,9})}$").find(l) ?: return ImapResponse(text.toString(), literals)
             val n = m.groupValues[1].toInt()
             size += n
-            if (size > max) throw IOException("IMAP response too large")
+            if (size > max) throw IOException("Resposta IMAP grande demais")
             val buf = ByteArray(n)
             var read = 0
-            while (read < n) { val k = input.read(buf, read, n - read); if (k < 0) throw IOException("IMAP literal cut off"); read += k }
+            while (read < n) { val k = input.read(buf, read, n - read); if (k < 0) throw IOException("Literal IMAP cortado"); read += k }
             literals += buf
         }
     }
 
     /** Quotes a string for an IMAP command. */
     fun imapQuote(s: String): String {
-        require(s.none { it == '\r' || it == '\n' || it == '\u0000' }) { "invalid characters" }
+        require(s.none { it == '\r' || it == '\n' || it == '\u0000' }) { "caracteres inválidos" }
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
     }
 }

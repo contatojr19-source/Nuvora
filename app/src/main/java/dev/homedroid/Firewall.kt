@@ -118,16 +118,16 @@ object FirewallCore {
     /** The rule set from {"rules": [{action, cidr, scope, note}]}, or an error message. */
     fun rules(o: JSONObject): Result<List<Rule>> {
         val arr = o.optJSONArray("rules") ?: JSONArray()
-        if (arr.length() > MAX_RULES) return Result.failure(IllegalArgumentException("That's more than $MAX_RULES rules"))
+        if (arr.length() > MAX_RULES) return Result.failure(IllegalArgumentException("Isso é mais do que $MAX_RULES regras"))
         val out = mutableListOf<Rule>()
         for (i in 0 until arr.length()) {
-            val r = arr.optJSONObject(i) ?: return Result.failure(IllegalArgumentException("Rule ${i + 1} is not an object"))
+            val r = arr.optJSONObject(i) ?: return Result.failure(IllegalArgumentException("A regra ${i + 1} não é um objeto"))
             val action = r.optString("action")
-            if (action !in setOf("allow", "deny")) return Result.failure(IllegalArgumentException("Rule ${i + 1}: action must be allow or deny"))
+            if (action !in setOf("allow", "deny")) return Result.failure(IllegalArgumentException("Regra ${i + 1}: action deve ser allow ou deny"))
             val cidr = parseCidr(r.optString("cidr"))
-                ?: return Result.failure(IllegalArgumentException("Rule ${i + 1}: \"${r.optString("cidr").take(60)}\" isn't an IP address or range like 192.168.1.0/24"))
+                ?: return Result.failure(IllegalArgumentException("Regra ${i + 1}: \"${r.optString("cidr").take(60)}\" não é um endereço IP nem intervalo como 192.168.1.0/24"))
             val scope = r.optString("scope", "all").ifEmpty { "all" }
-            if (scope !in SCOPES) return Result.failure(IllegalArgumentException("Rule ${i + 1}: scope must be dashboard, web or all"))
+            if (scope !in SCOPES) return Result.failure(IllegalArgumentException("Regra ${i + 1}: scope deve ser dashboard, web ou all"))
             out += Rule(action, cidr, scope, r.optString("note").filter { !it.isISOControl() }.trim().take(80))
         }
         return Result.success(out)
@@ -198,25 +198,25 @@ class Firewall(ctx: Context, private val onWebChange: () -> String?) {
     fun handle(r: Request, seg: List<String>): Response = when {
         r.method == "GET" && (seg.isEmpty() || seg == listOf("rules")) -> Response.json(json(r))
         r.method == "POST" && (seg.isEmpty() || seg == listOf("rules")) -> save(r)
-        else -> Response.error(404, "No such firewall endpoint")
+        else -> Response.error(404, "Endpoint de firewall não encontrado")
     }
 
     @Synchronized private fun save(r: Request): Response {
-        val next = FirewallCore.rules(r.json()).getOrElse { return Response.error(400, it.message ?: "Invalid rules") }
+        val next = FirewallCore.rules(r.json()).getOrElse { return Response.error(400, it.message ?: "Regras inválidas") }
         val you = FirewallCore.clientIp(r.remote)
         if (!FirewallCore.allows(next, "dashboard", you, r.panel)) {
-            return Response.error(409, "These rules would block your own address (${you?.let(FirewallCore::format) ?: r.remote}) from the dashboard")
+            return Response.error(409, "Estas regras bloqueariam seu próprio endereço (${you?.let(FirewallCore::format) ?: r.remote}) do painel")
         }
         val webChanged = FirewallCore.caddyRules(next) != FirewallCore.caddyRules(rules)
         val previous = rules
         if (!writeDurably(file, JSONObject().put("rules", JSONArray(next.map { it.toJson() })).toString(2).toByteArray())) {
-            return Response.error(500, "Couldn't save the rules")
+            return Response.error(500, "Não foi possível salvar as regras")
         }
         rules = next
         if (webChanged) onWebChange()?.let { error ->
             rules = previous
             writeDurably(file, JSONObject().put("rules", JSONArray(previous.map { it.toJson() })).toString(2).toByteArray())
-            return Response.error(409, "Caddy rejected the web rules: $error")
+            return Response.error(409, "O Caddy rejeitou as regras web: $error")
         }
         return Response.json(json(r))
     }

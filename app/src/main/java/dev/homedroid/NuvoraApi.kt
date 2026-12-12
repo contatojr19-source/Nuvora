@@ -75,24 +75,24 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
      * e depois pelo roteamento com auth própria.
      */
     fun handle(r: Request): Response {
-        if (r.peer != null) return error(403, "Nuvora is single-node", CODE_FORBIDDEN)
+        if (r.peer != null) return error(403, "O Nuvora é de nó único", CODE_FORBIDDEN)
         if (r.path == "/nuvora" || r.path.startsWith("/nuvora/")) return webPage(r)
-        if (!r.path.startsWith("/api/nuvora/")) return error(404, "no such endpoint", CODE_NOT_FOUND)
+        if (!r.path.startsWith("/api/nuvora/")) return error(404, "endpoint não encontrado", CODE_NOT_FOUND)
         if (!AuthSecurity.browserAllowed(r.method, r.headers)) {
-            return error(403, "Use Nuvora from its own address", CODE_FORBIDDEN)
+            return error(403, "Use o Nuvora pelo endereço dele mesmo", CODE_FORBIDDEN)
         }
         return try {
             route(r)
         } catch (e: NuvoraApiError) {
             error(e)
         } catch (_: JSONException) {
-            error(400, "invalid JSON", CODE_INVALID_REQUEST)
+            error(400, "JSON inválido", CODE_INVALID_REQUEST)
         } catch (_: IllegalArgumentException) {
-            error(400, "invalid request", CODE_INVALID_REQUEST)
+            error(400, "solicitação inválida", CODE_INVALID_REQUEST)
         } catch (_: IllegalStateException) {
             error(409, "conflict", CODE_CONFLICT)
         } catch (_: Exception) {
-            error(500, "request failed", CODE_INTERNAL)
+            error(500, "a solicitação falhou", CODE_INTERNAL)
         }
     }
 
@@ -114,7 +114,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             val root = setup.hdRoot() ?: storedHdRoot() ?: return@runCatching
             maintenance.runOnce(root)
             upload.dropDigestsForFinished()
-        }.onFailure { Jobs.line("nuvora maintenance failed: ${it.message}") }
+        }.onFailure { Jobs.line("a manutenção do Nuvora falhou: ${it.message}") }
     }
 
     // --- roteamento -----------------------------------------------------------------------
@@ -149,7 +149,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             seg.firstOrNull() == "files" -> files.handle(r, requireSession(r), seg.drop(1))
             seg.firstOrNull() == "upload" -> upload.handle(r, requireSession(r), seg.drop(1))
             seg.firstOrNull() == "albums" -> files.handleAlbum(r, requireSession(r), seg.drop(1))
-            else -> throw NuvoraApiError(404, "no such endpoint", CODE_NOT_FOUND)
+            else -> throw NuvoraApiError(404, "endpoint não encontrado", CODE_NOT_FOUND)
         }
     }
 
@@ -173,13 +173,13 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
      * página.
      */
     private fun webPage(r: Request): Response {
-        if (r.method != "GET") return error(404, "not found", CODE_NOT_FOUND)
+        if (r.method != "GET") return error(404, "não encontrado", CODE_NOT_FOUND)
         val page = when (r.path) {
             "/nuvora", "/nuvora/", "/nuvora/setup", "/nuvora/setup.html" ->
                 if (setup.isSetupDone()) "login" else "setup"
             "/nuvora/login", "/nuvora/login.html" -> "login"
             "/nuvora/pair", "/nuvora/pair.html" -> "pair"
-            else -> return error(404, "not found", CODE_NOT_FOUND)
+            else -> return error(404, "não encontrado", CODE_NOT_FOUND)
         }
         val bytes = when (page) {
             "setup" -> setupPage
@@ -218,7 +218,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
                 .put("issues", jsonArray(diagnosis.issues))
         } else {
             json.put("volumes", JSONArray()).put("issues", JSONArray())
-            if (!done) json.put("issues", jsonArray(listOf("Could not read the storage drives")))
+            if (!done) json.put("issues", jsonArray(listOf("Não foi possível ler as unidades de armazenamento")))
         }
         return Response.json(json)
     }
@@ -234,16 +234,16 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
      * (o serviço volta no boot).
      */
     private fun setup(r: Request): Response {
-        if (setup.isSetupDone()) throw NuvoraApiError(409, "Setup already done", CODE_SETUP_DONE)
+        if (setup.isSetupDone()) throw NuvoraApiError(409, "A configuração já foi feita", CODE_SETUP_DONE)
         if (!NuvoraSetupCore.isPrivateLanAddress(r.remote)) {
-            throw NuvoraApiError(403, "Setup is only allowed from the local network", CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "A configuração só é permitida a partir da rede local", CODE_FORBIDDEN)
         }
         val body = r.json()
         val name = body.optString("name")
         val email = body.optString("email")
         val password = body.optString("password")
         if (password != body.optString("confirmPassword")) {
-            throw NuvoraApiError(400, "Passwords do not match", CODE_PASSWORD_MISMATCH)
+            throw NuvoraApiError(400, "As senhas não conferem", CODE_PASSWORD_MISMATCH)
         }
         val hdRoot = body.optString("hdRoot")
         var userId: String? = null
@@ -264,8 +264,8 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     }
 
     private fun mapSetupError(e: Exception): NuvoraApiError = when (e) {
-        is IllegalStateException -> NuvoraApiError(409, "Setup already done", CODE_SETUP_DONE)
-        else -> NuvoraApiError(400, e.message ?: "invalid request", CODE_INVALID_REQUEST)
+        is IllegalStateException -> NuvoraApiError(409, "A configuração já foi feita", CODE_SETUP_DONE)
+        else -> NuvoraApiError(400, e.message ?: "solicitação inválida", CODE_INVALID_REQUEST)
     }
 
     // --- sessão ---------------------------------------------------------------------------
@@ -289,7 +289,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         val found = user
         if (found == null) {
             runCatching { NuvoraAuthCore.hashPassword(password) }
-            throw NuvoraApiError(401, "Invalid email or password", CODE_INVALID_CREDENTIALS)
+            throw NuvoraApiError(401, "E-mail ou senha inválidos", CODE_INVALID_CREDENTIALS)
         }
         val userId = found["id"] as String
         val token = auth.newSession(userId, r.remote, r.headers["user-agent"])
@@ -335,13 +335,13 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         val current = body.optString("currentPassword")
         val password = body.optString("password")
         if (password != body.optString("confirmPassword")) {
-            throw NuvoraApiError(400, "Passwords do not match", CODE_PASSWORD_MISMATCH)
+            throw NuvoraApiError(400, "As senhas não conferem", CODE_PASSWORD_MISMATCH)
         }
         val userId = user["id"] as String
         try {
             auth.changePassword(userId, current, password)
         } catch (_: IllegalArgumentException) {
-            throw NuvoraApiError(400, "Current password is incorrect", CODE_INVALID_CURRENT_PASSWORD)
+            throw NuvoraApiError(400, "A senha atual está incorreta", CODE_INVALID_CURRENT_PASSWORD)
         }
         val token = auth.newSession(userId, r.remote, r.headers["user-agent"])
         return Response.json(
@@ -367,19 +367,19 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     private fun updateUser(r: Request, id: String): Response {
         val requester = requireAdmin(requireSession(r))
         val requesterId = requester["id"] as String
-        userRow(id) ?: throw NuvoraApiError(404, "User not found", CODE_NOT_FOUND)
+        userRow(id) ?: throw NuvoraApiError(404, "Usuário não encontrado", CODE_NOT_FOUND)
         val body = r.json()
         val name = if (body.has("name")) body.optString("name") else null
         val quotaBytes = if (body.has("quotaBytes")) body.optLong("quotaBytes") else null
         val role = if (body.has("role")) body.optString("role") else null
         val disabled = if (body.has("disabled")) body.optBoolean("disabled") else null
         if (id == requesterId && (role == NuvoraAuthCore.ROLE_MEMBER || disabled == true)) {
-            throw NuvoraApiError(409, "You cannot demote or disable your own account", CODE_SELF_OPERATION)
+            throw NuvoraApiError(409, "Você não pode rebaixar nem desativar a própria conta", CODE_SELF_OPERATION)
         }
         try {
             auth.updateUser(id, name = name, quotaBytes = quotaBytes, role = role, disabled = disabled)
         } catch (e: IllegalArgumentException) {
-            throw NuvoraApiError(400, e.message ?: "invalid request", CODE_INVALID_REQUEST)
+            throw NuvoraApiError(400, e.message ?: "solicitação inválida", CODE_INVALID_REQUEST)
         } catch (e: IllegalStateException) {
             throw NuvoraApiError(409, e.message ?: "conflict", CODE_LAST_ADMIN)
         }
@@ -393,7 +393,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
      */
     private fun deleteUser(r: Request, id: String): Response {
         val requester = requireAdmin(requireSession(r))
-        userRow(id) ?: throw NuvoraApiError(404, "User not found", CODE_NOT_FOUND)
+        userRow(id) ?: throw NuvoraApiError(404, "Usuário não encontrado", CODE_NOT_FOUND)
         try {
             auth.deleteUser(id, requester["id"] as String)
         } catch (e: IllegalStateException) {
@@ -418,7 +418,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         val (inviteId, token) = try {
             auth.createInvite(admin["id"] as String, email, role, quotaBytes)
         } catch (e: IllegalArgumentException) {
-            throw NuvoraApiError(400, e.message ?: "invalid request", CODE_INVALID_REQUEST)
+            throw NuvoraApiError(400, e.message ?: "solicitação inválida", CODE_INVALID_REQUEST)
         } catch (e: IllegalStateException) {
             throw NuvoraApiError(409, e.message ?: "conflict", CODE_EMAIL_EXISTS)
         }
@@ -453,7 +453,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     private fun deleteInvite(r: Request, id: String): Response {
         requireAdmin(requireSession(r))
         store.query("SELECT id FROM invites WHERE id = ?", id).firstOrNull()
-            ?: throw NuvoraApiError(404, "Invite not found", CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Convite não encontrado", CODE_NOT_FOUND)
         store.tx { s ->
             s.exec("DELETE FROM invites WHERE id = ?", id)
             s.exec("DELETE FROM meta WHERE key = ?", INVITE_QUOTA_META_PREFIX + id)
@@ -474,9 +474,9 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         val name = body.optString("name")
         val password = body.optString("password")
         val invite = store.query("SELECT token_hash FROM invites WHERE id = ?", id).firstOrNull()
-            ?: throw NuvoraApiError(400, "Invalid or expired invite", CODE_INVALID_INVITE)
+            ?: throw NuvoraApiError(400, "Convite inválido ou expirado", CODE_INVALID_INVITE)
         if (invite["token_hash"] != NuvoraAuthCore.sha256Hex(token)) {
-            throw NuvoraApiError(400, "Invalid or expired invite", CODE_INVALID_INVITE)
+            throw NuvoraApiError(400, "Convite inválido ou expirado", CODE_INVALID_INVITE)
         }
         var userId: String? = null
         var failure: Exception? = null
@@ -494,7 +494,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             is IllegalStateException ->
                 throw NuvoraApiError(409, e.message ?: "conflict", CODE_EMAIL_EXISTS)
             is IllegalArgumentException ->
-                throw NuvoraApiError(400, "Invalid or expired invite", CODE_INVALID_INVITE)
+                throw NuvoraApiError(400, "Convite inválido ou expirado", CODE_INVALID_INVITE)
             null -> Unit
             else -> throw e
         }
@@ -531,9 +531,9 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         try {
             auth.revokeSessionById(id, requester["id"] as String)
         } catch (_: IllegalArgumentException) {
-            throw NuvoraApiError(404, "Session not found", CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Sessão não encontrada", CODE_NOT_FOUND)
         } catch (_: IllegalStateException) {
-            throw NuvoraApiError(403, "Only the session owner or an admin can revoke this session", CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "Só o dono da sessão ou um administrador pode revogar esta sessão", CODE_FORBIDDEN)
         }
         return Response.json(JSONObject().put("ok", true))
     }
@@ -630,7 +630,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             valid
         }
         if (!result.accepted && result.retrySeconds > 0) return rateLimited(result)
-        if (!valid) throw NuvoraApiError(400, "Invalid or expired pairing token", CODE_INVALID_PAIRING)
+        if (!valid) throw NuvoraApiError(400, "Token de pareamento inválido ou expirado", CODE_INVALID_PAIRING)
         return Response.json(
             JSONObject().put("ok", true)
                 .put("serverName", Device(appCtx).model)
@@ -697,10 +697,10 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
         if (!result.accepted) return rateLimited(result)
         val serve = r.json().optString("serve")
         if (!NuvoraRemoteAccessCore.isValidServe(serve)) {
-            throw NuvoraApiError(400, "Invalid serve mode", CODE_INVALID_SERVE)
+            throw NuvoraApiError(400, "Modo de publicação inválido", CODE_INVALID_SERVE)
         }
         if (!config.tailscaleEnabled) {
-            throw NuvoraApiError(409, "Turn on the Tailscale module first", CODE_TAILSCALE_DISABLED)
+            throw NuvoraApiError(409, "Ligue o módulo Tailscale primeiro", CODE_TAILSCALE_DISABLED)
         }
         config.tailscaleServe = serve
         Thread({ tailscale.apply() }, "tailscale-up").apply { isDaemon = true; start() }
@@ -732,12 +732,12 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
 
     /** Exige sessão válida; sem ela, 401 com código estável. */
     private fun requireSession(r: Request): NuvoraRow =
-        sessionUser(r) ?: throw NuvoraApiError(401, "log in first", CODE_UNAUTHORIZED)
+        sessionUser(r) ?: throw NuvoraApiError(401, "faça login primeiro", CODE_UNAUTHORIZED)
 
     /** Exige papel admin; sem ele, 403. */
     private fun requireAdmin(user: NuvoraRow): NuvoraRow {
         if (user["role"] != NuvoraAuthCore.ROLE_ADMIN) {
-            throw NuvoraApiError(403, "admin only", CODE_FORBIDDEN)
+            throw NuvoraApiError(403, "só para administradores", CODE_FORBIDDEN)
         }
         return user
     }
@@ -753,7 +753,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     /** Resposta 429 do rate limiting, com `Retry-After` (mesmo formato do dashboard). */
     private fun rateLimited(result: AuthSecurity.Result): Response =
         Response.json(
-            JSONObject().put("error", "Too many attempts. Try again in ${result.retrySeconds} seconds.")
+            JSONObject().put("error", "Tentativas demais. Tente de novo em ${result.retrySeconds} segundos.")
                 .put("code", CODE_RATE_LIMITED).put("retryAfter", result.retrySeconds),
             429, mapOf("Retry-After" to result.retrySeconds.toString()),
         )

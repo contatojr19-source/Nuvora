@@ -873,9 +873,9 @@ test('the upload refuses non-jars, HTTP errors and expired sessions', async () =
   assert.equal(notJar.toasts.at(-1).msg, 'Choose a .jar file');
   assert.equal(notJar.toasts.at(-1).bad, true);
 
-  const tooBig = setup({fetchStatus: 400, uploadPayload: {error: 'Plugins must be 64 MB or smaller'}});
+  const tooBig = setup({fetchStatus: 400, uploadPayload: {error: 'Os plugins devem ter no máximo 64 MB'}});
   assert.equal(await tooBig.M.minecraftUploadPlugin({plugins: []}, {name: 'Huge.jar'}, tooBig.M.minecraftServerCopy.en, null), null);
-  assert.equal(tooBig.toasts.at(-1).msg, 'Plugins must be 64 MB or smaller');
+  assert.equal(tooBig.toasts.at(-1).msg, 'Os plugins devem ter no máximo 64 MB');
   assert.equal(tooBig.toasts.at(-1).bad, true);
 
   const offline = setup({fetchError: 'Failed to fetch'});

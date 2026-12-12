@@ -70,9 +70,9 @@ function cellFor(t, c, i) {
 function dbFiles() {
   const now = Date.now();
   return [
-    {root: 'alpine', rootLabel: 'Alpine (app settings and databases)', path: 'home/homeassistant/.config/home-assistant_v2.db', name: 'home-assistant_v2.db', size: 184 * 1048576, walSize: 4 * 1048576, modified: now - 40000, wal: true, app: 'Home Assistant', inUse: true, key: 'ha'},
-    {root: 'alpine', rootLabel: 'Alpine (app settings and databases)', path: 'var/lib/jellyfin/data/library.db', name: 'library.db', size: 96 * 1048576, walSize: 0, modified: now - 3600000, wal: false, app: 'Jellyfin', inUse: true, key: 'jf'},
-    {root: 'alpine', rootLabel: 'Alpine (app settings and databases)', path: 'srv/my-blog/data/app.sqlite', name: 'app.sqlite', size: 2.4 * 1048576, walSize: 32768, modified: now - 86400000, wal: true, app: 'my-blog', inUse: false, key: 'blog'},
+    {root: 'alpine', rootLabel: 'Alpine (configurações e bancos de dados dos apps)', path: 'home/homeassistant/.config/home-assistant_v2.db', name: 'home-assistant_v2.db', size: 184 * 1048576, walSize: 4 * 1048576, modified: now - 40000, wal: true, app: 'Home Assistant', inUse: true, key: 'ha'},
+    {root: 'alpine', rootLabel: 'Alpine (configurações e bancos de dados dos apps)', path: 'var/lib/jellyfin/data/library.db', name: 'library.db', size: 96 * 1048576, walSize: 0, modified: now - 3600000, wal: false, app: 'Jellyfin', inUse: true, key: 'jf'},
+    {root: 'alpine', rootLabel: 'Alpine (configurações e bancos de dados dos apps)', path: 'srv/my-blog/data/app.sqlite', name: 'app.sqlite', size: 2.4 * 1048576, walSize: 32768, modified: now - 86400000, wal: true, app: 'my-blog', inUse: false, key: 'blog'},
     {root: 'homedroid', rootLabel: 'Homedroid documents', path: 'docs.sqlite', name: 'docs.sqlite', size: 28672, walSize: 0, modified: now - 7200000, wal: false, app: null, inUse: false, key: 'docs'},
   ];
 }
@@ -108,11 +108,11 @@ function dbRoute(x, s, method, b, url, res, send) {
     const file = files.find(f => f.root === b.root && f.path === b.path) || fail(404, 'No such database');
     const sql = String(b.sql || '').trim().replace(/;$/, ''), read = /^\s*(select|with|pragma|explain)\b/i.test(sql);
     if (!sql) fail(400, 'Enter a statement');
-    if (/;\s*\S/.test(sql)) fail(400, 'Run one statement at a time');
-    if (!b.write && !read) fail(400, 'Only SELECT, WITH, PRAGMA and EXPLAIN run read-only; turn on writing to change the database');
-    if (b.write && !b.confirm) fail(400, 'Writing changes the database: confirm it first');
-    if (b.write && file.inUse) fail(409, `${file.app} is running and uses this database; stop it before writing to it`);
-    if (/sleep|recursive.*select.*select/i.test(sql)) fail(408, 'Stopped after 10 seconds; narrow the query down');
+    if (/;\s*\S/.test(sql)) fail(400, 'Execute um comando por vez');
+    if (!b.write && !read) fail(400, 'Só SELECT, WITH, PRAGMA e EXPLAIN rodam em modo de leitura; ative a escrita para alterar o banco de dados');
+    if (b.write && !b.confirm) fail(400, 'Escrever altera o banco de dados: confirme primeiro');
+    if (b.write && file.inUse) fail(409, `${file.app} está em execução e usa este banco de dados; pare-o antes de escrever nele`);
+    if (/sleep|recursive.*select.*select/i.test(sql)) fail(408, 'Parou depois de 10 segundos; restrinja a consulta');
     const started = Date.now(), done = r => send(res, {rowsAffected: null, truncated: false, ...r, ms: 1.5 + (Date.now() - started) + (sql.length % 7)});
     if (!read) return done({columns: [], rows: [], rowsAffected: 3, ms: 4});
     const spec = DB_SPECS[file.key], tm = /from\s+"?(\w+)"?/i.exec(sql), t = tm && spec.find(x => x.name === tm[1]);
@@ -148,17 +148,17 @@ function docsRoute(x, s, method, b, url, res, send) {
   const idOk = v => /^[A-Za-z0-9_.:-]{1,128}$/.test(v), nameOk = v => /^[A-Za-z0-9_-]{1,64}$/.test(v);
   const clean = o => { const c = {...o}; for (const k of ['_id', '_created', '_updated']) delete c[k]; return c; };
   if (!col) return method === 'GET' ? send(res, Object.entries(docs).map(([name, list]) => ({name, count: list.length}))) : false;
-  if (!nameOk(col)) fail(400, 'Collection names use letters, digits, - and _ (up to 64)');
+  if (!nameOk(col)) fail(400, 'Nomes de coleção usam letras, dígitos, - e _ (até 64)');
   if (method === 'POST' && !id) {
     const doc = docs[col] ||= [], _id = b._id || hex(24);
-    if (!idOk(_id)) fail(400, 'Ids use letters, digits and . _ : - (up to 128)');
-    if (doc.some(d => d._id === _id)) fail(409, `A document ${_id} already exists in ${col}`);
+    if (!idOk(_id)) fail(400, 'Os IDs usam letras, dígitos e . _ : - (até 128)');
+    if (doc.some(d => d._id === _id)) fail(409, `Já existe um documento ${_id} em ${col}`);
     const d = {...clean(b), _id, _created: Date.now(), _updated: Date.now()}; doc.push(d); return send(res, d, 201);
   }
   if (!docs[col]) fail(404, `No collection ${col}`);
   if (method === 'GET' && !id) {
     let filter = {}; try { filter = url.searchParams.get('q') ? JSON.parse(url.searchParams.get('q')) : {}; } catch { fail(400, 'Unexpected token in JSON'); }
-    for (const v of Object.values(filter)) if (v && typeof v === 'object') fail(400, 'Filter values must be strings, numbers, booleans or null');
+    for (const v of Object.values(filter)) if (v && typeof v === 'object') fail(400, 'Os valores de filtro devem ser textos, números, booleanos ou nulos');
     const all = docs[col].filter(d => Object.entries(filter).every(([k, v]) => d[k] === v)), limit = Math.min(1000, +url.searchParams.get('limit') || 50), offset = +url.searchParams.get('offset') || 0;
     return send(res, {collection: col, total: all.length, offset, limit, items: all.slice(offset, offset + limit)});
   }
@@ -174,10 +174,10 @@ function docsRoute(x, s, method, b, url, res, send) {
 // ---- Domains, logs, DDNS, firewall -----------------------------------------------------------
 const hostOk = h => { const s = String(h || '').trim().toLowerCase(); return s.includes('.') && s.split('.').every(l => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)) && !/^\d+$/.test(s.split('.').at(-1)) ? s : null; };
 function targetOk(t) {
-  if (!t) return 'Choose where the domain points';
+  if (!t) return 'Escolha para onde o domínio aponta';
   if (t.type === 'deploy' || t.type === 'app') return /^[a-z0-9][a-z0-9-]{0,63}$/.test(t.id || '') ? null : `Choose a ${t.type === 'app' ? 'app' : 'deployment'}`;
-  if (t.type === 'static') return !t.path || t.path.split('/').every(p => /^[A-Za-z0-9._~@+-]+$/.test(p) && p !== '.' && p !== '..') ? null : 'The folder must be inside ~/www, like "blog"';
-  if (t.type === 'port') return Number.isInteger(t.port) && t.port >= 1 && t.port <= 65535 && ![8080, 8800, 8801].includes(t.port) ? null : "Enter the local port the service listens on (not 8080, 8800 or 8801, Homedroid's own)";
+  if (t.type === 'static') return !t.path || t.path.split('/').every(p => /^[A-Za-z0-9._~@+-]+$/.test(p) && p !== '.' && p !== '..') ? null : 'A pasta deve ficar dentro de ~/www, como "blog"';
+  if (t.type === 'port') return Number.isInteger(t.port) && t.port >= 1 && t.port <= 65535 && ![8080, 8800, 8801].includes(t.port) ? null : "Digite a porta local em que o serviço escuta (não 8080, 8800 ou 8801, que são do próprio Nuvora)";
   return `Unknown target type "${String(t.type).slice(0, 20)}"`;
 }
 function domainsState() {
@@ -208,20 +208,20 @@ function ddnsState() {
 function ddnsUpsert(x, b) {
   const old = x.ddns.find(e => e.id === b.id), provider = b.provider || old?.provider;
   const token = !b.token || b.token === '***' ? (old?.provider === provider ? old.token : '') : String(b.token).trim();
-  if (!token) fail(400, 'Enter the token');
-  if (/\s/.test(token)) fail(400, "That token doesn't look right");
+  if (!token) fail(400, 'Digite o token');
+  if (/\s/.test(token)) fail(400, "Esse token não parece correto");
   const e = {id: old?.id || hex(12), provider, token: '***', ipv6: !!b.ipv6, enabled: b.enabled !== false, ip: old?.ip, ipv6Address: old?.ipv6Address, lastUpdate: old?.lastUpdate, lastCheck: old?.lastCheck, result: old?.result, error: old?.error};
   if (provider === 'duckdns') {
     const names = String(b.domain || '').split(',').map(v => v.trim().toLowerCase().replace(/\.duckdns\.org$/, '')).filter(Boolean);
-    if (!names.length || names.length > 5 || !names.every(n => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(n))) fail(400, 'Enter your DuckDNS name, like myhome (for myhome.duckdns.org)');
+    if (!names.length || names.length > 5 || !names.every(n => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(n))) fail(400, 'Digite seu nome no DuckDNS, como myhome (para myhome.duckdns.org)');
     e.domain = names.join(',');
   } else if (provider === 'cloudflare') {
     const zone = String(b.zone || '').trim().toLowerCase();
-    if (!/^[0-9a-f]{32}$/.test(zone) && !hostOk(zone)) fail(400, "Enter the zone ID or the zone's domain, like example.com");
-    const record = hostOk(b.record); if (!record) fail(400, "Enter the record's full name, like home.example.com");
+    if (!/^[0-9a-f]{32}$/.test(zone) && !hostOk(zone)) fail(400, "Digite o ID da zona ou o domínio da zona, como example.com");
+    const record = hostOk(b.record); if (!record) fail(400, "Digite o nome completo do registro, como home.example.com");
     Object.assign(e, {zone, record, proxied: !!b.proxied});
-  } else fail(400, 'Choose DuckDNS or Cloudflare');
-  if (!old && x.ddns.length >= 32) fail(409, "That's the most entries this list holds");
+  } else fail(400, 'Escolha DuckDNS ou Cloudflare');
+  if (!old && x.ddns.length >= 32) fail(409, "Esse é o máximo de entradas que esta lista comporta");
   const i = x.ddns.findIndex(v => v.id === e.id);
   if (i >= 0) x.ddns[i] = {...e, token}; else x.ddns.push({...e, token});
   const stored = x.ddns.find(v => v.id === e.id); Object.assign(stored, {ip: '203.0.113.42', lastUpdate: Date.now(), lastCheck: Date.now(), result: 'ok', error: null});
@@ -242,16 +242,16 @@ function firewallRoute(x, s, method, b, res, send) {
   if (method === 'GET') return send(res, {rules: x.firewall, you, panel: false});
   if (method !== 'POST') return false;
   const rules = b.rules || [];
-  if (rules.length > 200) fail(400, "That's more than 200 rules");
+  if (rules.length > 200) fail(400, "Isso é mais do que 200 regras");
   const out = rules.map((r, i) => {
-    if (!['allow', 'deny'].includes(r.action)) fail(400, `Rule ${i + 1}: action must be allow or deny`);
+    if (!['allow', 'deny'].includes(r.action)) fail(400, `Regra ${i + 1}: action deve ser allow ou deny`);
     const c = String(r.cidr || '').trim(), [a, p] = c.split('/');
     if (!net.isIP(a) || (p !== undefined && !(/^\d{1,3}$/.test(p) && +p <= (net.isIPv6(a) ? 128 : 32)))) fail(400, `Rule ${i + 1}: "${c.slice(0, 60)}" isn't an IP address or range like 192.168.1.0/24`);
-    const scope = r.scope || 'all'; if (!['dashboard', 'web', 'all'].includes(scope)) fail(400, `Rule ${i + 1}: scope must be dashboard, web or all`);
+    const scope = r.scope || 'all'; if (!['dashboard', 'web', 'all'].includes(scope)) fail(400, `Regra ${i + 1}: scope deve ser dashboard, web ou all`);
     return {action: r.action, cidr: c, scope, note: String(r.note || '').trim().slice(0, 80)};
   });
-  if (!fwAllowsServer(out, 'dashboard', you)) fail(409, `These rules would block your own address (${you}) from the dashboard`);
-  if (out.some(r => r.cidr === '10.66.66.0/24' && r.action === 'deny' && r.scope !== 'dashboard')) fail(409, 'Caddy rejected the web rules: simulated Caddy error');
+  if (!fwAllowsServer(out, 'dashboard', you)) fail(409, `Estas regras bloqueariam seu próprio endereço (${you}) do painel`);
+  if (out.some(r => r.cidr === '10.66.66.0/24' && r.action === 'deny' && r.scope !== 'dashboard')) fail(409, 'O Caddy rejeitou as regras web: erro simulado do Caddy');
   x.firewall = out; return send(res, {rules: out, you, panel: false});
 }
 
@@ -265,34 +265,34 @@ function domainsRoute(x, s, method, b, url, res, send, F2) {
   }
   if (method === 'POST' && !s.length) {
     const old = x.domains.find(d => d.id === b.id), host = hostOk(b.host);
-    if (!host) fail(400, 'Enter a domain name like blog.example.com');
+    if (!host) fail(400, 'Digite um nome de domínio, como blog.example.com');
     const te = targetOk(b.target); if (te) fail(400, te);
     for (const [k, v] of Object.entries(b.headers || {})) { if (!/^-?[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/.test(k)) fail(400, `"${k.slice(0, 40)}" isn't a valid header name`); if (/["\\\n]/.test(String(v))) fail(400, `The value of ${k} can't contain quotes, backslashes or line breaks`); }
     const seen = new Set();
-    (b.routes || []).forEach((r, i) => { if (!/^\/[A-Za-z0-9._~@+\/-]*$/.test(r.path) || r.path === '/') fail(400, `Route ${i + 1}: the path must look like /api`); if (seen.has(r.path)) fail(400, `The path ${r.path} is listed twice`); seen.add(r.path); const e = targetOk(r.target); if (e) fail(400, `Route ${r.path}: ${e}`); });
-    if (x.domains.some(d => d.host === host && d.id !== old?.id)) fail(409, `${host} is already set up`);
-    if (host.startsWith('rejected.')) fail(409, 'Caddy rejected the config: adapting config using caddyfile: parsing caddyfile tokens for \'reverse_proxy\': simulated error at Caddyfile.d/homedroid-domains.caddy:12');
+    (b.routes || []).forEach((r, i) => { if (!/^\/[A-Za-z0-9._~@+\/-]*$/.test(r.path) || r.path === '/') fail(400, `Rota ${i + 1}: o caminho deve ser como /api`); if (seen.has(r.path)) fail(400, `O caminho ${r.path} está listado duas vezes`); seen.add(r.path); const e = targetOk(r.target); if (e) fail(400, `Route ${r.path}: ${e}`); });
+    if (x.domains.some(d => d.host === host && d.id !== old?.id)) fail(409, `${host} já está configurado`);
+    if (host.startsWith('rejected.')) fail(409, 'O Caddy rejeitou a configuração: adapting config using caddyfile: parsing caddyfile tokens for \'reverse_proxy\': erro simulado em Caddyfile.d/homedroid-domains.caddy:12');
     const same = old && old.host === host;
     const d = {id: old?.id || hex(12), host, target: b.target, headers: b.headers || {}, routes: (b.routes || []).map(r => ({path: r.path, target: r.target, strip: !!r.strip})), token: old?.token || hex(32),
       verified: !!(same && old.verified), verifiedAt: same ? old.verifiedAt : 0, verifyError: same ? old.verifyError : null};
     const i = x.domains.indexOf(old); if (i >= 0) x.domains[i] = d; else x.domains.push(d);
     return send(res, d);
   }
-  if (method === 'DELETE' && s.length === 1) { need(x.domains.find(d => d.id === s[0]), 'No such domain'); x.domains = x.domains.filter(d => d.id !== s[0]); return send(res, ok); }
+  if (method === 'DELETE' && s.length === 1) { need(x.domains.find(d => d.id === s[0]), 'Domínio não encontrado'); x.domains = x.domains.filter(d => d.id !== s[0]); return send(res, ok); }
   if (method === 'POST' && s[1] === 'verify') {
-    const d = need(x.domains.find(v => v.id === s[0]), 'No such domain');
+    const d = need(x.domains.find(v => v.id === s[0]), 'Domínio não encontrado');
     x.verifyTries[d.id] = (x.verifyTries[d.id] || 0) + 1;
     if (d.host.includes('blog') || x.verifyTries[d.id] > 1) Object.assign(d, {verified: true, verifiedAt: Date.now(), verifyError: null});
-    else Object.assign(d, {verified: false, verifyError: `http://${d.host}: connection timed out. Check the tunnel's public hostname or your port forwarding.`});
+    else Object.assign(d, {verified: false, verifyError: `http://${d.host}: a conexão esgotou o tempo. Confira o nome público do túnel ou seu redirecionamento de portas.`});
     return send(res, d);
   }
   return false;
 }
-const need = (v, m = 'Not found') => v || fail(404, m);
+const need = (v, m = 'Não encontrado') => v || fail(404, m);
 
 // ---- MCP -------------------------------------------------------------------------------------
-const MCP_TOOLS = [['get_status', 'Phone status', 0], ['list_services', 'List services', 0], ['get_service_logs', 'Service logs', 0], ['restart_service', 'Restart service', 1], ['list_modules', 'List modules', 0],
-  ['list_deployments', 'List deployments', 0], ['redeploy', 'Redeploy', 1], ['list_files', 'List files', 0], ['read_text_file', 'Read text file', 0], ['wake_on_lan', 'Wake on LAN', 1], ['network_info', 'Network info', 0]];
+const MCP_TOOLS = [['get_status', 'Estado do celular', 0], ['list_services', 'Listar serviços', 0], ['get_service_logs', 'Registros do serviço', 0], ['restart_service', 'Reiniciar o serviço', 1], ['list_modules', 'Listar módulos', 0],
+  ['list_deployments', 'Listar publicações', 0], ['redeploy', 'Redeploy', 1], ['list_files', 'Listar arquivos', 0], ['read_text_file', 'Ler arquivo de texto', 0], ['wake_on_lan', 'Wake on LAN', 1], ['network_info', 'Informações de rede', 0]];
 function mcpState() {
   const t = Date.now();
   return {enabled: true, allowWrite: false, token: 'hdm_' + hex(40), pending: [], audit: [
@@ -305,7 +305,7 @@ function mcpRoute(x, p, s, method, b, res, send) {
   const settings = () => ({enabled: m.enabled, allowWrite: m.allowWrite, versions: ['2025-06-18', '2025-03-26', '2024-11-05'], urls: ['http://192.168.1.20:8800/mcp', 'http://100.101.102.103:8800/mcp'],
     sseUrls: ['http://192.168.1.20:8800/mcp/sse', 'http://100.101.102.103:8800/mcp/sse'], tailscaleUrl: 'https://homedroid.<your-tailnet>.ts.net/mcp', tools: MCP_TOOLS.map(([name, title, write]) => ({name, title, write: !!write}))});
   if (a === 'settings') {
-    if (method === 'POST') { for (const k of ['enabled', 'allowWrite']) if (k in b) { if (typeof b[k] !== 'boolean') fail(400, `${k} must be true or false`); m[k] = b[k]; } }
+    if (method === 'POST') { for (const k of ['enabled', 'allowWrite']) if (k in b) { if (typeof b[k] !== 'boolean') fail(400, `${k} deve ser true ou false`); m[k] = b[k]; } }
     return send(res, settings());
   }
   if (a === 'token') { if (method === 'POST') m.token = 'hdm_' + hex(40); return send(res, {token: m.token}); }
@@ -313,8 +313,8 @@ function mcpRoute(x, p, s, method, b, res, send) {
   if (a === 'agent/pending') return send(res, {pending: m.pending});
   if (a === 'agent' && method === 'POST') {
     const text = String(b.message || '').trim();
-    if (!text || text.length > 8000) fail(400, 'Write a message (up to 8000 characters)');
-    const models = F.aiModels(p); if (!models.length) fail(409, 'Set up a model in AI first: one on this phone or a cloud service');
+    if (!text || text.length > 8000) fail(400, 'Escreva uma mensagem (até 8000 caracteres)');
+    const models = F.aiModels(p); if (!models.length) fail(409, 'Configure um modelo em IA primeiro: um neste celular ou um serviço na nuvem');
     const model = models.find(v => v.id === b.model) || models[0], calls = [], now = Date.now();
     const run = (name, args, result) => { m.audit.push({time: now, client: '192.168.1.20', via: 'agent', tool: name, args: JSON.stringify(args), ok: true}); calls.push({name, args, result}); };
     let reply;
@@ -322,21 +322,21 @@ function mcpRoute(x, p, s, method, b, res, send) {
     if (restart) {
       const id = hex(16), tool = MCP_TOOLS.find(t => t[0] === 'restart_service');
       calls.push({name: 'restart_service', args: {name: restart[1]}, pending: true, id}); m.pending.push({id, name: tool[0], title: tool[1], args: {name: restart[1]}, created: now});
-      reply = `I queued a restart of ${restart[1]}. It will only run after you approve it.`;
+      reply = `Enfileirei uma reinicialização de ${restart[1]}. Ela só roda depois que você aprovar.`;
     } else if (/storage|disk|battery|status|temperature|memory/i.test(text)) {
       const st = F.status(p), used = Math.round((1 - st.storageFreeMb / st.storageTotalMb) * 100);
       run('get_status', {}, JSON.stringify({battery: st.battery, charging: st.charging, ramFreeMb: st.ramFreeMb, storageFreeMb: st.storageFreeMb, storageTotalMb: st.storageTotalMb, uptime: st.uptime}));
-      reply = `Your phone is doing fine: **${used}% of storage** is used (${(st.storageFreeMb / 1024).toFixed(0)} GB free) and the battery is at ${st.battery}%.`;
+      reply = `Seu celular está bem: **${used}% do armazenamento** está em uso (${(st.storageFreeMb / 1024).toFixed(0)} GB livres) e a bateria está em ${st.battery}%.`;
     } else if (/service|running/i.test(text)) {
       run('list_services', {}, F.serviceList(p).slice(0, 4).map(v => `${v.name}: ${v.state}`).join('\n'));
-      reply = 'Everything important is running: caddy, sshd and your apps. Open **Modules** to see the full list.';
-    } else reply = `I can look up your phone’s status, services, logs and files, or queue changes for your approval. You asked: “${text.slice(0, 80)}”. Try “How much storage is left?” or “Restart sshd”.`;
+      reply = 'Tudo o que importa está rodando: caddy, sshd e seus apps. Abra **Módulos** para ver a lista completa.';
+    } else reply = `Posso consultar o estado, os serviços, os registros e os arquivos do seu celular, ou enfileirar mudanças para sua aprovação. Você perguntou: “${text.slice(0, 80)}”. Tente “Quanto armazenamento resta?” ou “Reinicie o sshd”.`;
     return send(res, {reply, toolCalls: calls, model: model.id, where: model.local ? 'local' : 'cloud', pending: m.pending});
   }
   if (a === 'agent/approve' || a === 'agent/reject') {
-    const i = m.pending.findIndex(v => v.id === b.id); if (i < 0) fail(404, 'That action is gone; ask the agent again');
+    const i = m.pending.findIndex(v => v.id === b.id); if (i < 0) fail(404, 'Essa ação não existe mais; ask the agent again');
     const [q] = m.pending.splice(i, 1);
-    if (a === 'agent/reject') { m.audit.push({time: Date.now(), client: '192.168.1.20', via: 'agent', tool: q.name, args: JSON.stringify(q.args), ok: false, error: 'rejected by the user'}); return send(res, ok); }
+    if (a === 'agent/reject') { m.audit.push({time: Date.now(), client: '192.168.1.20', via: 'agent', tool: q.name, args: JSON.stringify(q.args), ok: false, error: 'rejeitado pelo usuário'}); return send(res, ok); }
     m.audit.push({time: Date.now(), client: '192.168.1.20', via: 'agent (approved)', tool: q.name, args: JSON.stringify(q.args), ok: true});
     return send(res, {ok: true, id: q.id, name: q.name, result: `Restarted ${q.args.name}`});
   }
@@ -357,17 +357,17 @@ function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
   const d = (p.deploys.find(v => v.id === s[1])) || fail(404, `no deployment ${s[1]}`), act = s[2], runs = (x.runs[d.id] ||= d.id === 'my-blog' ? runsState() : []);
   const json = () => F.deployJson(p, d);
   if (act === 'settings' && method === 'POST') {
-    if (d.replica) fail(400, 'this is a copy of another phone\'s deployment: change it there');
-    if ('env' in b) { const env = b.env || {}; if (Object.keys(env).some(k => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k))) fail(400, 'environment variable names must be letters, digits and _'); if (Object.values(env).some(v => v === '***')) fail(400, 'masked values can\'t be saved'); d.env = env; }
+    if (d.replica) fail(400, 'esta é uma cópia da publicação de outro celular: altere lá');
+    if ('env' in b) { const env = b.env || {}; if (Object.keys(env).some(k => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k))) fail(400, 'os nomes das variáveis de ambiente devem ser letras, dígitos e _'); if (Object.values(env).some(v => v === '***')) fail(400, 'masked values can\'t be saved'); d.env = env; }
     for (const k of ['branch', 'build', 'start', 'runtime', 'autoDeploy', 'replicated']) if (k in b) d[k] = b[k];
     if (!['auto', 'node', 'python', 'go', 'php', 'bun', 'deno', 'static'].includes(d.runtime)) fail(400, `unknown runtime ${d.runtime}`);
     if ('balanced' in b) {
       if (b.balanced) {
-        const bal = b.balanced; if (!(bal.port >= 1024 && bal.port <= 65535)) fail(400, 'the balancer port must be between 1024 and 65535');
-        if (p.deploys.some(o => o !== d && (o.port === bal.port || o.balanced?.port === bal.port)) || bal.port === d.port) fail(400, `balancer port ${bal.port} is already used`);
+        const bal = b.balanced; if (!(bal.port >= 1024 && bal.port <= 65535)) fail(400, 'a porta do balanceador deve ficar entre 1024 e 65535');
+        if (p.deploys.some(o => o !== d && (o.port === bal.port || o.balanced?.port === bal.port)) || bal.port === d.port) fail(400, `a porta do balanceador ${bal.port} já está em uso`);
         if (!['round_robin', 'first', 'least_conn', 'ip_hash', 'random'].includes(bal.policy)) fail(400, `unknown balancing policy ${bal.policy}`);
-        if (!/^\/[A-Za-z0-9._~\/?&=%+-]*$/.test(bal.healthUri || '/')) fail(400, 'the health check path must start with / and have no spaces');
-        if (!(bal.interval >= 2 && bal.interval <= 3600)) fail(400, 'the health check interval must be 2–3600 seconds');
+        if (!/^\/[A-Za-z0-9._~\/?&=%+-]*$/.test(bal.healthUri || '/')) fail(400, 'o caminho da verificação de saúde deve começar com / e não ter espaços');
+        if (!(bal.interval >= 2 && bal.interval <= 3600)) fail(400, 'o intervalo da verificação de saúde deve ser de 2 a 3600 segundos');
         d.balanced = {port: bal.port, policy: bal.policy, healthUri: bal.healthUri || '/', interval: bal.interval};
       } else d.balanced = null;
     }
@@ -380,14 +380,14 @@ function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
   }
   if (act === 'upload' && method === 'POST') {
     if (d.source !== 'upload') fail(409, `${d.name} deploys from Git`);
-    if (!raw.length) fail(400, 'Send the .zip or .tar.gz as the request body');
+    if (!raw.length) fail(400, 'Envie o .zip ou .tar.gz como corpo da solicitação');
     const commit = 'upload-' + crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12);
     const apply = () => { d.commit = commit; d.error = null; };
     if (url.searchParams.get('wait') === '1') return new Promise(r => later(() => { apply(); r(send(res, {ok: true, commit})); }, 900));
     later(apply); return send(res, {ok: true, queued: true});
   }
   if (act === 'pipeline' && method === 'POST') {
-    if (!d.pipeline?.length) fail(409, 'No pipeline: add .homedroid/pipeline.json to the project or set steps');
+    if (!d.pipeline?.length) fail(409, 'Sem pipeline: adicione .homedroid/pipeline.json ao projeto ou defina as etapas');
     const run = {id: `${String(Date.now()).padStart(13, '0')}-${hex(4)}`, trigger: 'manual', status: 'queued', started: Date.now(), ms: 0, steps: d.pipeline.map(st => ({name: st.name, status: 'pending', ms: 0, log: ''}))};
     runs.unshift(run);
     run.steps.forEach((st, i) => {
@@ -397,7 +397,7 @@ function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
     return send(res, {ok: true, run: run.id});
   }
   if (act === 'runs' && method === 'GET') {
-    if (s[3]) return send(res, need(runs.find(r => r.id === s[3]), 'No such run'));
+    if (s[3]) return send(res, need(runs.find(r => r.id === s[3]), 'Execução não encontrada'));
     return send(res, {runs: runs.map(r => ({...r, steps: r.steps.map(({log, ...st}) => st)}))});
   }
   return false;
@@ -407,20 +407,20 @@ function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
 function starterDeck() {
   const a = (label, icon, action, color = '#285A78') => ({label, icon, action, color, textColor: '#FFFFFF', disabled: false});
   const media = k => ({kind: 'media', key: k}), hot = (...keys) => ({kind: 'hotkey', keys});
-  const list = [a('Play / pause', 'play', media('play_pause')), a('Previous', 'previous', media('previous')), a('Next', 'next', media('next')), {...a('Mute mic', 'mic-off', hot('ctrl', 'shift', 'm'), '#67509B'), toggle: {label: 'Unmute mic', icon: 'mic', color: '#A53E54'}},
-    a('Screenshot', 'screenshot', {kind: 'key', key: 'printscreen'}), a('Volume down', 'volume-down', media('volume_down')), a('Volume up', 'volume-up', media('volume_up')), a('Mute', 'volume-mute', media('mute')), a('Lock screen', 'lock', hot('meta', 'l'), '#67509B'),
-    a('Browser', 'browser', {kind: 'open', target: 'https://example.com'}), a('Copy', 'copy', hot('ctrl', 'c')), a('Paste', 'paste', hot('ctrl', 'v')), a('Undo', 'undo', hot('ctrl', 'z')), a('Redo', 'redo', hot('ctrl', 'shift', 'z')),
+  const list = [a('Reproduzir / pausar', 'play', media('play_pause')), a('Anterior', 'previous', media('previous')), a('Próxima', 'next', media('next')), {...a('Silenciar o microfone', 'mic-off', hot('ctrl', 'shift', 'm'), '#67509B'), toggle: {label: 'Ativar o microfone', icon: 'mic', color: '#A53E54'}},
+    a('Captura de tela', 'screenshot', {kind: 'key', key: 'printscreen'}), a('Diminuir o volume', 'volume-down', media('volume_down')), a('Aumentar o volume', 'volume-up', media('volume_up')), a('Silenciar', 'volume-mute', media('mute')), a('Bloquear a tela', 'lock', hot('meta', 'l'), '#67509B'),
+    a('Navegador', 'browser', {kind: 'open', target: 'https://example.com'}), a('Copiar', 'copy', hot('ctrl', 'c')), a('Colar', 'paste', hot('ctrl', 'v')), a('Desfazer', 'undo', hot('ctrl', 'z')), a('Refazer', 'redo', hot('ctrl', 'shift', 'z')),
     {...a('Home Assistant', 'light', {kind: 'http', method: 'POST', url: 'http://homeassistant.local:8123/api/webhook/REPLACE_ME', body: ''}, '#806331'), disabled: true}];
   const buttons = list.map((b, i) => ({id: 'b-' + (i + 1), row: Math.floor(i / 5), col: i % 5, ...b}));
-  const second = [a('Dev setup', 'terminal', {kind: 'sequence', steps: [{kind: 'launch', path: 'code', args: ['.']}, {kind: 'hotkey', keys: ['ctrl', '`'], delayMs: 800}]}, '#1F6F6B'), a('Docs', 'browser', {kind: 'open', target: 'https://developer.mozilla.org'}), a('Back', 'back', {kind: 'back'}, '#444B57')]
+  const second = [a('Ambiente dev', 'terminal', {kind: 'sequence', steps: [{kind: 'launch', path: 'code', args: ['.']}, {kind: 'hotkey', keys: ['ctrl', '`'], delayMs: 800}]}, '#1F6F6B'), a('Documentação', 'browser', {kind: 'open', target: 'https://developer.mozilla.org'}), a('Voltar', 'back', {kind: 'back'}, '#444B57')]
     .map((b, i) => ({id: 'b-' + (20 + i), row: 0, col: i, ...b}));
   const looks = F.macroLooks();
-  return {version: 2, look: looks.deck, profiles: [{id: 'p-default', name: 'Everyday', rows: 3, cols: 5, pages: [{id: 'pg-1', name: 'Main', buttons: [...buttons, {id: 'b-19', row: 2, col: 4, ...a('More', 'page', {kind: 'page', page: 'pg-2'}, '#444B57')}].slice(0, 15)}, {id: 'pg-2', name: 'Work', buttons: second}]},
-    {id: 'p-stream', name: 'Streaming', look: looks.streaming, rows: 2, cols: 4, pages: [{id: 'pg-s1', name: 'Scenes', buttons: [{id: 'b-40', row: 0, col: 0, ...a('Go live', 'camera', hot('ctrl', 'alt', 'l'), '#A53E54')}, {id: 'b-41', row: 0, col: 1, ...a('Mute', 'mic-off', hot('ctrl', 'alt', 'm'), '#67509B')}]}]}]};
+  return {version: 2, look: looks.deck, profiles: [{id: 'p-default', name: 'Dia a dia', rows: 3, cols: 5, pages: [{id: 'pg-1', name: 'Principal', buttons: [...buttons, {id: 'b-19', row: 2, col: 4, ...a('Mais', 'page', {kind: 'page', page: 'pg-2'}, '#444B57')}].slice(0, 15)}, {id: 'pg-2', name: 'Trabalho', buttons: second}]},
+    {id: 'p-stream', name: 'Streaming', look: looks.streaming, rows: 2, cols: 4, pages: [{id: 'pg-s1', name: 'Cenas', buttons: [{id: 'b-40', row: 0, col: 0, ...a('Entrar ao vivo', 'camera', hot('ctrl', 'alt', 'l'), '#A53E54')}, {id: 'b-41', row: 0, col: 1, ...a('Silenciar', 'mic-off', hot('ctrl', 'alt', 'm'), '#67509B')}]}]}]};
 }
 function desktopState() {
   const t = Date.now();
-  return {assets: F.macroAssets(), computers: [{id: 'c-3f2a9b10', name: 'Work laptop', os: 'windows', online: true, lastSeen: t - 4000}, {id: 'c-77aa01de', name: 'Studio desktop', os: 'linux', online: false, lastSeen: t - 3 * 86400000}], deck: starterDeck(), code: null};
+  return {assets: F.macroAssets(), computers: [{id: 'c-3f2a9b10', name: 'Notebook do trabalho', os: 'windows', online: true, lastSeen: t - 4000}, {id: 'c-77aa01de', name: 'Desktop do estúdio', os: 'linux', online: false, lastSeen: t - 3 * 86400000}], deck: starterDeck(), code: null};
 }
 /** The mock's copy of the phone's byte sniffing: the mime type for a valid [kind] file, else null. */
 function assetKind(kind, raw) {
@@ -433,7 +433,7 @@ function macroRoute(x, H, route, method, b, res, send, raw, url, ctx = {}) {
   const dk = x.desktop;
   if (route === 'macropads' && method === 'GET') return send(res, {...JSON.parse(JSON.stringify(dk.deck)), computers: dk.computers});
   if (route === 'macropads' && method === 'PUT') {
-    if (JSON.stringify(b).length > 524288) fail(400, 'Deck exceeds 512 KB');
+    if (JSON.stringify(b).length > 524288) fail(400, 'O deck passa de 512 KB');
     const {computers, ...model} = b, problems = H.macroProblems(model);
     if (problems.length) fail(400, problems[0]);
     // Like the phone, every referenced image or font must have been uploaded (and be of the right kind).
@@ -447,27 +447,27 @@ function macroRoute(x, H, route, method, b, res, send, raw, url, ctx = {}) {
   if (route === 'macropads/assets' && method === 'GET') return send(res, [...dk.assets.values()].map(({data, mime, ...a}) => ({...a, bytes: data.length})));
   if (route === 'macropads/assets' && method === 'POST') {
     const kind = url.searchParams.get('kind'), name = (url.searchParams.get('name') || '').slice(0, 40), ext = assetKind(kind, raw);
-    if (raw.length < 1 || raw.length > 1048576) fail(400, 'Files must be 1 byte–1 MB');
-    if (!ext) fail(400, kind === 'font' ? 'Use a .ttf or .otf font file' : kind === 'image' ? 'Use a JPEG, PNG or WebP image' : 'kind must be image or font');
-    if (dk.assets.size >= 40) fail(400, 'Too many images and fonts; remove unused ones first');
+    if (raw.length < 1 || raw.length > 1048576) fail(400, 'Os arquivos devem ter de 1 byte a 1 MB');
+    if (!ext) fail(400, kind === 'font' ? 'Use um arquivo de fonte .ttf ou .otf' : kind === 'image' ? 'Use uma imagem JPEG, PNG ou WebP' : 'kind deve ser image ou font');
+    if (dk.assets.size >= 40) fail(400, 'Imagens e fontes demais; remova as não usadas primeiro');
     const id = 'a-' + hex(16), a = {id, kind, name, mime: ext, data: Buffer.from(raw)}; dk.assets.set(id, a);
     return send(res, {id, kind, bytes: raw.length, name});
   }
   const asset = /^macropads\/assets\/([^/]+)$/.exec(route);
   if (asset && ['GET', 'DELETE'].includes(method)) {
-    const a = dk.assets.get(asset[1]) || fail(404, 'No such image or font');
+    const a = dk.assets.get(asset[1]) || fail(404, 'Imagem ou fonte não encontrada');
     if (method === 'GET') return send(res, a.data, 200, {'Content-Type': a.mime, 'Cache-Control': 'private, max-age=3600'});
-    if (JSON.stringify(dk.deck).includes(`"${a.id}"`)) fail(409, 'This file is used by the deck; remove it from the look first');
+    if (JSON.stringify(dk.deck).includes(`"${a.id}"`)) fail(409, 'Este arquivo é usado pelo deck; remova-o do visual primeiro');
     dk.assets.delete(a.id); return send(res, ok);
   }
   if (route === 'macropads/press' && method === 'POST') {
-    const p = dk.deck.profiles.find(v => v.id === b.profile) || fail(409, 'Unknown profile'), g = p.pages.find(v => v.id === b.page) || fail(409, 'Unknown page'), k = g.buttons.find(v => v.id === b.button) || fail(409, 'Unknown button');
-    if (k.disabled) fail(409, 'Configure this button and enable it in the editor first');
+    const p = dk.deck.profiles.find(v => v.id === b.profile) || fail(409, 'Perfil desconhecido'), g = p.pages.find(v => v.id === b.page) || fail(409, 'Página desconhecida'), k = g.buttons.find(v => v.id === b.button) || fail(409, 'Botão desconhecido');
+    if (k.disabled) fail(409, 'Configure este botão e ative-o no editor primeiro');
     if (['page', 'profile', 'back'].includes(k.action.kind)) return send(res, {ok: true, navigation: k.action});
     if (k.action.kind === 'http') { if (/REPLACE_ME/.test(k.action.url)) fail(409, 'HTTP 404'); return send(res, {ok: true}); }
     const target = k.computer || k.action.computer, list = target ? dk.computers.filter(c => c.id === target) : dk.computers.filter(c => c.online);
-    if (!list.length || list.some(c => !c.online)) fail(409, 'Computer is offline; open Homedroid Desktop');
-    if (k.action.kind === 'command') fail(409, 'Commands are turned off in Homedroid Desktop (Allow commands)');
+    if (!list.length || list.some(c => !c.online)) fail(409, 'O computador está offline; abra o Nuvora Desktop');
+    if (k.action.kind === 'command') fail(409, 'Os comandos estão desligados no Nuvora Desktop (Permitir comandos)');
     return send(res, {ok: true});
   }
   if (route === 'desktop/pair' && method === 'POST') {
@@ -481,13 +481,13 @@ function macroRoute(x, H, route, method, b, res, send, raw, url, ctx = {}) {
   }
   if (route === 'desktop/computers' && method === 'GET') return send(res, dk.computers);
   if (/^desktop\/computers\/[^/]+$/.test(route) && method === 'DELETE') {
-    const id = route.split('/')[2]; if (!dk.computers.some(c => c.id === id)) fail(404, 'Unknown computer');
+    const id = route.split('/')[2]; if (!dk.computers.some(c => c.id === id)) fail(404, 'Computador desconhecido');
     dk.computers = dk.computers.filter(c => c.id !== id); return send(res, ok);
   }
   return false;
 }
 
-// ---- Mail (Stalwart) and the Wi-Fi repeater --------------------------------------------------------------------
+// ---- Mail (Stalwart) and the Repetidor de Wi-Fi --------------------------------------------------------------------
 // The Mail page's phases follow the module: install Stalwart from Modules (the same job as any app), answer the setup, then it "starts" for
 // a few seconds and is ready. Nothing listens, resolves or sends: DNS records and checks are made up from the saved setup.
 // Mock-only: POST /api/mail/_mock {phase: not_installed|needs_setup|starting|ready|stopped} and POST /api/repeater/_mock {state, ...} set
@@ -499,22 +499,22 @@ function dashboardPageHelpers() {
   vm.runInContext(html.slice(a, b) + '\nthis.api = {mailAllErrors, mailFormFrom, mailPemProblem, mailChunks, repeaterName, repeaterPassOk};', ctx);
   return ctx.api;
 }
-const MAIL_PORT_LIST = [['SMTP: mail from other servers', 'smtp', 2525, 25], ['Submission (STARTTLS): sending from mail apps', 'smtp', 2587, 587], ['Submission over TLS: sending from mail apps', 'smtp', 4650, 465],
-  ['IMAP over TLS: reading mail in apps', 'imap', 9930, 993], ['Web admin, JMAP and auto-setup (plain HTTP)', 'http', 8825, 8825]];
+const MAIL_PORT_LIST = [['SMTP: e-mail de outros servidores', 'smtp', 2525, 25], ['Submission (STARTTLS): enviar dos apps de e-mail', 'smtp', 2587, 587], ['Submission sobre TLS: enviar dos apps de e-mail', 'smtp', 4650, 465],
+  ['IMAP sobre TLS: ler e-mail nos apps', 'imap', 9930, 993], ['Administração web, JMAP e configuração automática (HTTP simples)', 'http', 8825, 8825]];
 const MAIL_MODES = [
-  {id: 'direct', title: 'Directly from my home internet', summary: 'Other mail servers connect to your phone through your router. You forward ports to the phone and your internet provider must allow it.',
-    needs: ['Router port forwarding: 25 to 2525, 465 to 4650, 587 to 2587, 993 to 9930', 'A public IP address (not behind carrier-grade NAT), fixed or kept up to date with dynamic DNS', 'Port 25 open in both directions. Most home providers block it.']},
-  {id: 'relay', title: 'Send through a relay (smarthost)', summary: 'Incoming mail still needs your router, but all outgoing mail goes through a provider\'s SMTP server, which avoids blocked port 25 and most spam-filter trouble.',
-    needs: ['An account with an SMTP service: server, port, user name and password', 'The SPF include value the provider tells you (like spf.provider.com)', 'Port forwarding for incoming mail, as for direct delivery']},
-  {id: 'receive_only', title: 'Receive only, through a small server (VPS)', summary: 'A cheap server with a public address accepts mail on port 25 and forwards it to the phone over a private link such as Tailscale or an SSH tunnel. Nothing needs to be opened at home.',
-    needs: ['A VPS (or any machine with a public address) that forwards its port 25 to the phone\'s port 2525', 'The VPS\'s public address as the mail server\'s address, and its name as the hostname', 'A relay as well if you also want to send mail']}];
-const MAIL_LIMITS = ['Most home internet providers block port 25. If they do, direct delivery cannot work: use a relay for sending and a VPS for receiving.',
-  'Phones behind carrier-grade NAT (many mobile and some home connections) have no public address. Nothing can reach them from outside without a VPS or a tunnel.',
-  'Reverse DNS (the PTR record for your IP) is set by your internet provider, not by you. Without one that matches your mail hostname, big providers often send your mail to spam.',
-  'A home IP address is often on spam lists. Even with perfect setup, mail to Gmail, Outlook and others may land in spam. A relay is the reliable fix.',
-  'Mail is only received while the phone is on, charged and connected. Other servers retry for a few days, then give up and bounce the mail.',
-  'Nothing here is backed up by itself. Copy the mail data off the phone regularly (see the guide).',
-  'The certificate is self-signed until you install a real one. Mail apps ask you to accept it once.'];
+  {id: 'direct', title: 'Direto da internet da minha casa', summary: 'Os outros servidores de e-mail conectam ao seu celular pelo roteador. Você redireciona as portas para o celular e sua operadora precisa permitir.',
+    needs: ['Redirecionamento de portas do roteador: 25 para 2525, 465 para 4650, 587 para 2587, 993 para 9930', 'Um endereço IP público (sem NAT de operadora), fixo ou mantido atualizado com DNS dinâmico', 'Porta 25 aberta nos dois sentidos. A maioria das operadoras domésticas a bloqueia.']},
+  {id: 'relay', title: 'Enviar por um relay (smarthost)', summary: 'O e-mail recebido ainda precisa do seu roteador, mas todo o e-mail enviado passa pelo servidor SMTP de um provedor, o que evita a porta 25 bloqueada e a maioria dos problemas com filtro de spam.',
+    needs: ['Uma conta em um serviço SMTP: servidor, porta, nome de usuário e senha', 'O valor de include do SPF que o provedor informar (como spf.provider.com)', 'Redirecionamento de portas para o e-mail recebido, como na entrega direta']},
+  {id: 'receive_only', title: 'Só receber, por um servidor pequeno (VPS)', summary: 'Um servidor barato com endereço público recebe e-mail na porta 25 e encaminha para o celular por um link privado, como Tailscale ou um túnel SSH. Nada precisa ser aberto em casa.',
+    needs: ['Uma VPS (ou qualquer máquina com endereço público) que encaminha a porta 25 dela para a porta 2525 do celular', 'O endereço público da VPS como endereço do servidor de e-mail, e o nome dela como nome do host', 'Um relay também, se você quiser enviar e-mail']}];
+const MAIL_LIMITS = ['A maioria das operadoras de internet doméstica bloqueia a porta 25. Se bloquearem, a entrega direta não funciona: use um relay para enviar e uma VPS para receber.',
+  'Celulares atrás de NAT de operadora (muitas conexões móveis e algumas domésticas) não têm endereço público. Nada consegue alcançá-los de fora sem uma VPS ou um túnel.',
+  'O DNS reverso (o registro PTR do seu IP) é definido pela sua operadora, não por você. Sem um que combine com o nome do seu servidor de e-mail, os grandes provedores costumam mandar seu e-mail para o spam.',
+  'Um IP doméstico costuma estar em listas de spam. Mesmo com tudo perfeito, e-mails para Gmail, Outlook e outros podem cair no spam. Um relay é a solução confiável.',
+  'O e-mail só é recebido enquanto o celular está ligado, carregado e conectado. Os outros servidores tentam por alguns dias, depois desistem e devolvem o e-mail.',
+  'Nada aqui tem backup por conta própria. Copie os dados de e-mail para fora do celular com regularidade (veja o guia).',
+  'O certificado é autoassinado até você instalar um de verdade. Os apps de e-mail pedem para aceitar uma vez.'];
 const MAIL_LAN = '192.168.1.23';
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const fakeKey = () => { let s = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA'; for (let i = 0; s.length < 392; i++) s += B64[(i * 31 + i * i * 7 + 11) % 64]; return s + 'IDAQAB'; };
@@ -547,66 +547,66 @@ function mailRecords(s, dkim) {
   const rec = (id, type, name, host, value, o = {}) => out.push({id, type, name, host, value, priority: o.priority ?? null, group: o.group || 'essential', title: o.title, note: o.note, pending: !!o.pending, extra: o.extra ?? null});
   const v4 = /^\d+\.\d+\.\d+\.\d+$/.test(s.address);
   if (h === d || h.endsWith('.' + d)) {
-    if (!s.address) rec('address', 'A', h, rel(h), '<your public IP address>', {title: 'Address of the mail server', pending: true, note: 'Type your home\'s public IP address, or fill in the address in the setup. If it changes now and then, use a dynamic DNS name instead.'});
-    else if (v4) rec('address', 'A', h, rel(h), s.address, {title: 'Address of the mail server', note: 'Your public IPv4 address. Must stay the same, or be updated by dynamic DNS.'});
-    else if (s.address.includes(':')) rec('address', 'AAAA', h, rel(h), s.address, {title: 'Address of the mail server', note: 'Your public IPv6 address.'});
-    else if (s.address !== h) rec('address', 'CNAME', h, rel(h), s.address + '.', {title: 'Address of the mail server', note: 'Points the mail hostname at your dynamic DNS name, which keeps your changing IP up to date.'});
+    if (!s.address) rec('address', 'A', h, rel(h), '<seu endereço IP público>', {title: 'Endereço do servidor de e-mail', pending: true, note: 'Digite o endereço IP público da sua casa, ou preencha o endereço na configuração. Se ele muda de vez em quando, use um nome de DNS dinâmico.'});
+    else if (v4) rec('address', 'A', h, rel(h), s.address, {title: 'Endereço do servidor de e-mail', note: 'Seu endereço IPv4 público. Precisa continuar o mesmo, ou ser atualizado por DNS dinâmico.'});
+    else if (s.address.includes(':')) rec('address', 'AAAA', h, rel(h), s.address, {title: 'Endereço do servidor de e-mail', note: 'Seu endereço IPv6 público.'});
+    else if (s.address !== h) rec('address', 'CNAME', h, rel(h), s.address + '.', {title: 'Endereço do servidor de e-mail', note: 'Aponta o nome do servidor de e-mail para seu nome de DNS dinâmico, que mantém seu IP variável atualizado.'});
   }
-  rec('mx', 'MX', d, '@', h + '.', {priority: 10, title: `Where mail for ${d} is delivered`, note: `Tells other mail servers to deliver mail for @${d} to ${h}.`});
+  rec('mx', 'MX', d, '@', h + '.', {priority: 10, title: `Onde o e-mail de ${d} é entregue`, note: `Diz aos outros servidores de e-mail para entregar o e-mail de @${d} em ${h}.`});
   const sends = s.mode !== 'receive_only' || s.relay, spf = !sends ? 'v=spf1 -all' : ['v=spf1', ...(s.mode === 'direct' ? ['mx', ...(v4 ? ['ip4:' + s.address] : [])] : []), ...s.spfInclude.map(i => 'include:' + i), '~all'].join(' ');
-  rec('spf', 'TXT', d, '@', spf, {group: 'authentication', title: `SPF: who may send as ${d}`, note: s.mode === 'relay' && !s.spfInclude.length ? 'Your relay provider will tell you the include: value to put here. Without it, mail may be rejected.' : 'Starts as soft fail (~all). Change to -all once mail flows and you\'ve checked the results.'});
-  if (s.mode === 'direct') rec('spf-helo', 'TXT', h, rel(h), 'v=spf1 a -all', {group: 'authentication', title: 'SPF for the server\'s own name', note: 'Some servers check the name this phone introduces itself with.'});
-  if (!dkim) rec('dkim', 'TXT', `<selector>._domainkey.${d}`, '<selector>._domainkey', 'v=DKIM1; k=rsa; h=sha256; p=<key made by the server>', {group: 'authentication', title: 'DKIM: signature key', pending: true, note: 'Created when the mail server first starts. Start it, then reload this list.'});
-  else rec('dkim-rsa', 'TXT', `rsa._domainkey.${d}`, 'rsa._domainkey', 'v=DKIM1; k=rsa; h=sha256; p=' + fakeKey(), {group: 'authentication', title: 'DKIM: signature key', note: 'Long keys are split into 255-character strings in a zone file; most DNS panels want the whole value in one box.'});
-  rec('dmarc', 'TXT', '_dmarc.' + d, '_dmarc', `v=DMARC1; p=${s.dmarcPolicy}${s.reportEmail ? '; rua=mailto:' + s.reportEmail : ''}`, {group: 'authentication', title: 'DMARC: what to do with mail that fails',
-    note: s.dmarcPolicy === 'none' ? 'Starts by only watching (p=none). Move to quarantine, then reject, once your mail passes.' : `Receivers will ${s.dmarcPolicy === 'reject' ? 'reject' : 'put in spam'} mail from your domain that fails SPF and DKIM.`});
-  rec('autoconfig', 'CNAME', 'autoconfig.' + d, 'autoconfig', h + '.', {group: 'optional', title: 'Mail app auto-setup (Thunderbird)', note: 'Only works if port 80 reaches the phone (forward 80 to 8825). Skip it otherwise; set up mail apps by hand.'});
-  rec('autodiscover', 'CNAME', 'autodiscover.' + d, 'autodiscover', h + '.', {group: 'optional', title: 'Mail app auto-setup (Outlook)', note: 'Outlook needs HTTPS with a trusted certificate. Skip unless you installed one.'});
-  rec('srv-imaps', 'SRV', '_imaps._tcp.' + d, '_imaps._tcp', `1 993 ${h}.`, {priority: 0, group: 'optional', title: 'Finds the IMAP server', note: 'Lets mail apps find the server from the address alone. 993 is the public port; forward it to 9930.'});
-  rec('srv-submissions', 'SRV', '_submissions._tcp.' + d, '_submissions._tcp', `1 465 ${h}.`, {priority: 0, group: 'optional', title: 'Finds the sending server', note: 'Public port 465, forwarded to 4650.'});
-  rec('tlsrpt', 'TXT', '_smtp._tls.' + d, '_smtp._tls', `v=TLSRPTv1; rua=mailto:${s.reportEmail || 'postmaster@' + d}`, {group: 'optional', title: 'TLS reports', pending: !s.reportEmail, note: 'Other servers email you if they can\'t deliver securely. Needs a mailbox that exists.'});
-  rec('mta-sts', 'TXT', '_mta-sts.' + d, '_mta-sts', 'v=STSv1; id=1', {group: 'optional', title: 'MTA-STS: require encrypted delivery', note: `Only useful with a trusted HTTPS certificate on mta-sts.${d} (port 443), which a phone usually can't get. Skip it unless you have that.`,
+  rec('spf', 'TXT', d, '@', spf, {group: 'authentication', title: `SPF: who may send as ${d}`, note: s.mode === 'relay' && !s.spfInclude.length ? 'Seu provedor de relay vai informar o valor de include: para colocar aqui. Sem ele, o e-mail pode ser rejeitado.' : 'Começa como soft fail (~all). Mude para -all depois que o e-mail estiver fluindo e você conferir os resultados.'});
+  if (s.mode === 'direct') rec('spf-helo', 'TXT', h, rel(h), 'v=spf1 a -all', {group: 'authentication', title: 'SPF para o nome do próprio servidor', note: 'Alguns servidores conferem o nome com que este celular se apresenta.'});
+  if (!dkim) rec('dkim', 'TXT', `<selector>._domainkey.${d}`, '<selector>._domainkey', 'v=DKIM1; k=rsa; h=sha256; p=<chave feita pelo servidor>', {group: 'authentication', title: 'DKIM: chave de assinatura', pending: true, note: 'Criado quando o servidor de e-mail inicia pela primeira vez. Inicie-o e recarregue esta lista.'});
+  else rec('dkim-rsa', 'TXT', `rsa._domainkey.${d}`, 'rsa._domainkey', 'v=DKIM1; k=rsa; h=sha256; p=' + fakeKey(), {group: 'authentication', title: 'DKIM: chave de assinatura', note: 'Chaves longas são divididas em textos de 255 caracteres em um arquivo de zona; a maioria dos painéis de DNS quer o valor inteiro em uma caixa só.'});
+  rec('dmarc', 'TXT', '_dmarc.' + d, '_dmarc', `v=DMARC1; p=${s.dmarcPolicy}${s.reportEmail ? '; rua=mailto:' + s.reportEmail : ''}`, {group: 'authentication', title: 'DMARC: o que fazer com e-mail que falhar',
+    note: s.dmarcPolicy === 'none' ? 'Começa só observando (p=none). Passe para quarantine, depois reject, quando seu e-mail passar.' : `Receivers will ${s.dmarcPolicy === 'reject' ? 'reject' : 'put in spam'} o e-mail do seu domínio que falhar no SPF e no DKIM.`});
+  rec('autoconfig', 'CNAME', 'autoconfig.' + d, 'autoconfig', h + '.', {group: 'optional', title: 'Configuração automática do app de e-mail (Thunderbird)', note: 'Só funciona se a porta 80 alcançar o celular (redirecione 80 para 8825). Caso contrário, pule; configure os apps de e-mail na mão.'});
+  rec('autodiscover', 'CNAME', 'autodiscover.' + d, 'autodiscover', h + '.', {group: 'optional', title: 'Configuração automática do app de e-mail (Outlook)', note: 'O Outlook precisa de HTTPS com certificado confiável. Pule, a menos que você tenha instalado um.'});
+  rec('srv-imaps', 'SRV', '_imaps._tcp.' + d, '_imaps._tcp', `1 993 ${h}.`, {priority: 0, group: 'optional', title: 'Encontra o servidor IMAP', note: 'Permite que os apps de e-mail encontrem o servidor só pelo endereço. 993 é a porta pública; redirecione-a para 9930.'});
+  rec('srv-submissions', 'SRV', '_submissions._tcp.' + d, '_submissions._tcp', `1 465 ${h}.`, {priority: 0, group: 'optional', title: 'Encontra o servidor de envio', note: 'Public port 465, forwarded to 4650.'});
+  rec('tlsrpt', 'TXT', '_smtp._tls.' + d, '_smtp._tls', `v=TLSRPTv1; rua=mailto:${s.reportEmail || 'postmaster@' + d}`, {group: 'optional', title: 'Relatórios TLS', pending: !s.reportEmail, note: 'Os outros servidores mandam e-mail para você se não conseguirem entregar com segurança. Precisa de uma caixa que exista.'});
+  rec('mta-sts', 'TXT', '_mta-sts.' + d, '_mta-sts', 'v=STSv1; id=1', {group: 'optional', title: 'MTA-STS: exigir entrega criptografada', note: `Só é útil com um certificado HTTPS confiável em mta-sts.${d} (porta 443), que um celular normalmente não consegue obter. Pule, a menos que você tenha isso.`,
     extra: `version: STSv1\nmode: testing\nmx: ${h}\nmax_age: 86400\n`});
   return out.map(r => ({...r, zone: `${r.name}. IN ${r.type} ${r.type === 'TXT' ? zoneTxt(r.value) : r.type === 'MX' || r.type === 'SRV' ? (r.priority ?? 0) + ' ' + r.value : r.value}`, chunks: r.type === 'TXT' ? (r.value.match(/[\s\S]{1,255}/g) || ['']) : null}));
 }
 function mailDns(x, p) {
-  const s = x.mail.setup || fail(409, 'Answer the setup questions first'), ready = mailPhase(x, p) === 'ready', records = mailRecords(s, ready);
+  const s = x.mail.setup || fail(409, 'Responda às perguntas de configuração primeiro'), ready = mailPhase(x, p) === 'ready', records = mailRecords(s, ready);
   return {domain: s.domain, hostname: s.hostname, dkimReady: ready, records, zone: records.filter(r => !r.pending && r.group !== 'optional').map(r => r.zone).join('\n'),
-    groups: [{id: 'essential', title: 'Needed to receive mail'}, {id: 'authentication', title: 'Needed so your mail isn\'t treated as spam'}, {id: 'optional', title: 'Optional'}]};
+    groups: [{id: 'essential', title: 'Necessário para receber e-mail'}, {id: 'authentication', title: 'Necessário para seu e-mail não ser tratado como spam'}, {id: 'optional', title: 'Optional'}]};
 }
 function mailCheck(x, p) {
-  const s = x.mail.setup || fail(409, 'Answer the setup questions first'), up = mailPhase(x, p) === 'ready', c = [];
+  const s = x.mail.setup || fail(409, 'Responda às perguntas de configuração primeiro'), up = mailPhase(x, p) === 'ready', c = [];
   const add = (id, group, title, status, detail, fix = '') => c.push({id, group, title, status, detail, fix});
-  if (up) add('server', 'server', 'Mail server is running', 'ok', 'Stalwart answers on port 8825.'); else add('server', 'server', 'Mail server is running', 'fail', 'Stalwart isn\'t answering yet (starting). The first start takes a minute or two.', 'Make sure the server is started in the Homedroid app and the Mail server module is on. Look at its log for errors.');
-  for (const [port, name, pub] of [[2525, 'SMTP', 25], [2587, 'Submission', 587], [4650, 'Submission over TLS', 465], [9930, 'IMAP over TLS', 993]]) add('port-' + port, 'ports', `${name} on port ${port} (public ${pub})`, up ? 'ok' : 'fail', up ? 'Listening on the phone.' : 'Nothing is listening.', up ? '' : 'Wait for the server to finish starting, or check its log.');
-  if (x.mail.certInstalled) add('tls', 'tls', 'Certificate on the IMAP port', 'ok', `Issued for ${s.hostname}, valid until 2027-02-14.`);
-  else add('tls', 'tls', 'Certificate on the IMAP port', 'warn', 'Self-signed. Mail apps will ask you to trust it, and other mail servers can\'t verify it (most accept that).', `Install a certificate for ${s.hostname} with the Mail page's certificate form.`);
-  if (s.mode === 'direct') add('out25', 'network', 'Sending directly (outbound port 25)', 'fail', 'Port 25 is blocked or unreachable from here. Most home providers do this.', 'Use "Send through a relay" in the setup. Receiving mail can still work.');
+  if (up) add('server', 'server', 'O servidor de e-mail está em execução', 'ok', 'Stalwart answers on port 8825.'); else add('server', 'server', 'O servidor de e-mail está em execução', 'fail', 'O Stalwart ainda não está respondendo (starting). A primeira inicialização leva um ou dois minutos.', 'Confira se o servidor foi iniciado no app Nuvora e se o módulo do servidor de e-mail está ligado. Veja o registro dele para achar erros.');
+  for (const [port, name, pub] of [[2525, 'SMTP', 25], [2587, 'Submission', 587], [4650, 'Submission sobre TLS', 465], [9930, 'IMAP sobre TLS', 993]]) add('port-' + port, 'ports', `${name} on port ${port} (public ${pub})`, up ? 'ok' : 'fail', up ? 'Escutando no celular.' : 'Nada está escutando.', up ? '' : 'Aguarde o servidor terminar de iniciar, ou veja o registro dele.');
+  if (x.mail.certInstalled) add('tls', 'tls', 'Certificado na porta IMAP', 'ok', `Issued for ${s.hostname}, valid until 2027-02-14.`);
+  else add('tls', 'tls', 'Certificado na porta IMAP', 'warn', 'Autoassinado. Os apps de e-mail vão pedir para você confiar nele, e os outros servidores de e-mail não conseguem verificá-lo (a maioria aceita).', `Instale um certificado para ${s.hostname} pelo formulário de certificado da página de E-mail.`);
+  if (s.mode === 'direct') add('out25', 'network', 'Enviando direto (porta 25 de saída)', 'fail', 'A porta 25 está bloqueada ou inalcançável daqui. A maioria das operadoras domésticas faz isso.', 'Use "Enviar por um relay" na configuração. Receber e-mail ainda pode funcionar.');
   if (s.relay) add('relay', 'network', `Relay ${s.relay.host}:${s.relay.port}`, 'ok', 'The relay\'s server answers.');
-  add('public-ip', 'network', 'Public address', 'info', 'The internet sees this phone\'s connection as 203.0.113.42.', 'If your router\'s own WAN address differs from 203.0.113.42 (or starts with 100.64 to 100.127), your provider shares addresses between customers (CGNAT) and incoming mail can\'t reach you.');
-  if (s.mode === 'receive_only') add('host-ip', 'network', `${s.hostname} address`, 'info', `In receive-only mode ${s.hostname} should lead to your VPS: 198.51.100.20.`);
-  else if (s.address === '203.0.113.42') add('host-ip', 'network', `${s.hostname} points to this connection`, 'ok', `${s.hostname} leads to 203.0.113.42.`);
-  else add('host-ip', 'network', `${s.hostname} points to this connection`, 'fail', `${s.hostname} has no address in DNS yet.`, 'Add the address record from the DNS list.');
-  if (s.mode === 'direct') add('ptr', 'network', 'Reverse DNS (PTR) of 203.0.113.42', 'warn', 'No reverse DNS is set. Big mail providers may reject or junk your mail.', `Ask your internet provider to set the PTR record of 203.0.113.42 to ${s.hostname}. Only they can.`);
+  add('public-ip', 'network', 'Endereço público', 'info', 'A internet vê a conexão deste celular como 203.0.113.42.', 'Se o endereço WAN do seu roteador for diferente de 203.0.113.42 (ou começar com 100.64 a 100.127), sua operadora compartilha endereços entre clientes (CGNAT) e o e-mail recebido não consegue chegar até você.');
+  if (s.mode === 'receive_only') add('host-ip', 'network', `${s.hostname} address`, 'info', `No modo só receber, ${s.hostname} deve levar à sua VPS: 198.51.100.20.`);
+  else if (s.address === '203.0.113.42') add('host-ip', 'network', `${s.hostname} aponta para esta conexão`, 'ok', `${s.hostname} leads to 203.0.113.42.`);
+  else add('host-ip', 'network', `${s.hostname} aponta para esta conexão`, 'fail', `${s.hostname} has no address in DNS yet.`, 'Adicione o registro de endereço da lista de DNS.');
+  if (s.mode === 'direct') add('ptr', 'network', 'Reverse DNS (PTR) of 203.0.113.42', 'warn', 'Nenhum DNS reverso está definido. Grandes provedores de e-mail podem rejeitar seu e-mail ou jogá-lo no spam.', `Peça à sua operadora para definir o registro PTR de 203.0.113.42 como ${s.hostname}. Só ela pode.`);
   for (const r of mailRecords(s, up)) {
     const title = `${r.type} ${r.name}`, opt = r.group === 'optional';
-    if (r.pending) add('dns-' + r.id, 'dns', title, opt ? 'info' : 'warn', 'Not ready yet: ' + r.note);
-    else if (r.id === 'mx') add('dns-mx', 'dns', title, 'fail', 'Not found yet. DNS changes can take from a few minutes to a few hours to show up.', 'Add the record from the DNS list.');
-    else if (r.id === 'spf') add('dns-spf', 'dns', title, 'warn', 'There is an SPF record but it differs from the suggested one. That\'s fine if you changed it on purpose; there must be only one SPF record.', 'Compare it with the suggested record.');
-    else if (opt) add('dns-' + r.id, 'dns', title, 'info', 'Not found yet. DNS changes can take from a few minutes to a few hours to show up.');
-    else add('dns-' + r.id, 'dns', title, 'ok', 'Found, and it matches.');
+    if (r.pending) add('dns-' + r.id, 'dns', title, opt ? 'info' : 'warn', 'Ainda não está pronto: ' + r.note);
+    else if (r.id === 'mx') add('dns-mx', 'dns', title, 'fail', 'Ainda não encontrado. Mudanças de DNS podem levar de alguns minutos a algumas horas para aparecer.', 'Adicione o registro da lista de DNS.');
+    else if (r.id === 'spf') add('dns-spf', 'dns', title, 'warn', 'Existe um registro SPF, mas ele difere do sugerido. Tudo bem, se você mudou de propósito; deve existir só um registro SPF.', 'Compare com o registro sugerido.');
+    else if (opt) add('dns-' + r.id, 'dns', title, 'info', 'Ainda não encontrado. Mudanças de DNS podem levar de alguns minutos a algumas horas para aparecer.');
+    else add('dns-' + r.id, 'dns', title, 'ok', 'Encontrado, e confere.');
   }
   const n = k => c.filter(i => i.status === k).length;
-  return {checks: c, summary: {ok: n('ok'), warn: n('warn'), fail: n('fail')}, note: 'These checks run from the phone. Whether the internet can reach it can only be tested from outside: send a message to this domain from another provider\'s mailbox.'};
+  return {checks: c, summary: {ok: n('ok'), warn: n('warn'), fail: n('fail')}, note: 'Estas verificações rodam a partir do celular. Se a internet consegue alcançá-lo só dá para testar de fora: envie uma mensagem para este domínio da caixa de outro provedor.'};
 }
 function mailClients(x, user) {
-  const s = x.mail.setup || fail(409, 'Answer the setup questions first'), name = (user.includes('@') ? user.split('@')[0] : user).trim().toLowerCase(), email = (/^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/.test(name) ? name : 'you') + '@' + s.domain;
-  const server = (host, imap, tls, start) => ({incoming: {protocol: 'IMAP', server: host, port: imap, security: 'SSL/TLS', authentication: 'Normal password', username: email},
-    outgoing: {protocol: 'SMTP', server: host, port: tls, security: 'SSL/TLS', authentication: 'Normal password', username: email, alternative: {port: start, security: 'STARTTLS'}}});
-  return {email, away: {...server(s.hostname, 993, 465, 587), when: 'From anywhere, once the router forwards 993, 465 and 587 to the phone.'}, home: {...server(MAIL_LAN, 9930, 4650, 2587), when: 'On your home Wi-Fi, straight to the phone. No router setup needed.'},
+  const s = x.mail.setup || fail(409, 'Responda às perguntas de configuração primeiro'), name = (user.includes('@') ? user.split('@')[0] : user).trim().toLowerCase(), email = (/^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/.test(name) ? name : 'you') + '@' + s.domain;
+  const server = (host, imap, tls, start) => ({incoming: {protocol: 'IMAP', server: host, port: imap, security: 'SSL/TLS', authentication: 'Senha normal', username: email},
+    outgoing: {protocol: 'SMTP', server: host, port: tls, security: 'SSL/TLS', authentication: 'Senha normal', username: email, alternative: {port: start, security: 'STARTTLS'}}});
+  return {email, away: {...server(s.hostname, 993, 465, 587), when: 'De qualquer lugar, depois que o roteador redirecionar 993, 465 e 587 para o celular.'}, home: {...server(MAIL_LAN, 9930, 4650, 2587), when: 'No Wi-Fi da sua casa, direto para o celular. Sem precisar configurar o roteador.'},
     webAdmin: `http://${MAIL_LAN}:8825/admin`, jmap: `http://${MAIL_LAN}:8825/jmap/session`,
-    certificate: 'The mail server starts with a self-signed certificate. Your mail app will warn about it once; accept it, or install your own certificate (see the guide).',
-    steps: ['Add an account of type IMAP (not Gmail or Exchange).', `Incoming: the server and port above, security SSL/TLS, user name ${email}.`, 'Outgoing: the same user name and password, security SSL/TLS (or STARTTLS on the alternative port).', 'Accept the certificate warning if you see one.']};
+    certificate: 'O servidor de e-mail começa com um certificado autoassinado. Seu app de e-mail vai avisar uma vez; aceite, ou instale seu próprio certificado (veja o guia).',
+    steps: ['Adicione uma conta do tipo IMAP (não Gmail nem Exchange).', `Recebimento: o servidor e a porta acima, segurança SSL/TLS, nome de usuário ${email}.`, 'Envio: o mesmo nome de usuário e senha, segurança SSL/TLS (ou STARTTLS na porta alternativa).', 'Aceite o aviso de certificado, se aparecer.']};
 }
 const mailPassword = () => Array.from({length: 16}, () => B64[crypto.randomInt(52 + 10)]).join('');
 function mailRoute(x, p, rest, method, b, res, send, ctx) {
@@ -622,7 +622,7 @@ function mailRoute(x, p, rest, method, b, res, send, ctx) {
     return send(res, mailStatus(x, p));
   }
   if (one === 'setup' && method === 'POST') {
-    if (phase() === 'not_installed') fail(409, 'Install the Mail server (Stalwart) from Modules first');
+    if (phase() === 'not_installed') fail(409, 'Instale primeiro o servidor de e-mail (Stalwart) em Módulos');
     const old = m.setup, relay = b.relay && String(b.relay.host || '').trim() ? {...b.relay} : null;
     if (relay && (!relay.password || relay.password === '***')) relay.password = old?.relay?.password || '';
     const body = {domain: String(b.domain || ''), hostname: String(b.hostname || ''), mode: b.mode, address: b.address || '', spfInclude: b.spfInclude || [], dmarcPolicy: b.dmarcPolicy || 'none', reportEmail: b.reportEmail || '', relay};
@@ -637,24 +637,24 @@ function mailRoute(x, p, rest, method, b, res, send, ctx) {
   if (one === 'check' && method === 'POST') return new Promise(done => setTimeout(() => { try { done(send(res, mailCheck(x, p))); } catch (e) { done(send(res, {error: e.message}, e.code || 500)); } }, 900));
   if (one === 'clients' && method === 'GET') return send(res, mailClients(x, ctx.url.searchParams.get('user') || ''));
   if (rest[0] === 'accounts') {
-    if (phase() !== 'ready') fail(409, 'The mail server isn\'t running');
+    if (phase() !== 'ready') fail(409, 'O servidor de e-mail não está em execução');
     if (rest.length === 1 && method === 'GET') return send(res, {accounts: m.accounts.map(a => ({id: a.id, name: a.name, email: a.email, admin: a.admin}))});
     if (rest.length === 1 && method === 'POST') {
       const name = String(b.name || '').trim().toLowerCase(), pw = String(b.password || '');
-      if (!/^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/.test(name)) fail(400, 'Use letters, digits, dots, dashes or underscores for the name, like alice');
-      if (pw && (pw.length < 8 || pw.length > 128)) fail(400, 'The password needs 8 to 128 characters');
+      if (!/^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/.test(name)) fail(400, 'Use letras, dígitos, pontos, hífens ou sublinhados no nome, como alice');
+      if (pw && (pw.length < 8 || pw.length > 128)) fail(400, 'A senha precisa ter de 8 a 128 caracteres');
       if (m.accounts.some(a => a.name === name)) fail(409, `${name}@${m.setup.domain} already exists`);
       const a = {id: hex(8), name, email: `${name}@${m.setup.domain}`, admin: false}; m.accounts.push(a);
       return send(res, {id: a.id, email: a.email, password: pw || mailPassword(), generated: !pw});
     }
     const acct = m.accounts.find(a => a.id === rest[1]);
     if (rest.length === 3 && rest[2] === 'password' && method === 'POST') {
-      if (!acct) fail(404, 'No such account');
-      const pw = String(b.password || ''); if (pw && (pw.length < 8 || pw.length > 128)) fail(400, 'The password needs 8 to 128 characters');
+      if (!acct) fail(404, 'Conta não encontrada');
+      const pw = String(b.password || ''); if (pw && (pw.length < 8 || pw.length > 128)) fail(400, 'A senha precisa ter de 8 a 128 caracteres');
       return send(res, {password: pw || mailPassword(), generated: !pw});
     }
     if (rest.length === 2 && method === 'DELETE') {
-      if (!acct) fail(404, 'No such account'); if (acct.admin) fail(409, 'The admin account can\'t be deleted here');
+      if (!acct) fail(404, 'Conta não encontrada'); if (acct.admin) fail(409, 'A conta de administrador não pode ser apagada aqui');
       m.accounts = m.accounts.filter(a => a !== acct); return send(res, ok);
     }
     return false;
@@ -667,13 +667,13 @@ function mailRoute(x, p, rest, method, b, res, send, ctx) {
 }
 
 const RP_INSTRUCTIONS = (addr, ssid, pass) => {
-  const pac = `http://${addr}:8283/proxy.pac`, join = `Join the Wi-Fi network "${ssid}" with the passphrase shown here (or scan its QR code).`, os = (name, ...steps) => ({os: name, steps});
-  return [os('Android', join, 'Wi-Fi settings: tap the network (or the gear next to it) > Advanced > Proxy > Manual.', `Proxy hostname ${addr}, port 8282. Save. (Or choose Proxy auto-config and enter ${pac}.)`, 'If Android says "no internet", choose to stay connected.'),
-    os('iPhone and iPad', join, 'Settings > Wi-Fi > the (i) next to the network > Configure Proxy > Manual.', `Server ${addr}, port 8282, authentication off. (Or choose Automatic and enter ${pac}.)`, 'Tap Save. If iOS offers to leave a network without internet, stay.'),
-    os('Windows 11', join, 'Settings > Network & internet > Proxy.', `Under Manual proxy setup, Set up: on, address ${addr}, port 8282, Save.`, `Or turn on "Use setup script", Script address ${pac}, and Save.`),
-    os('macOS', join, 'System Settings > Network > Wi-Fi > Details > Proxies.', `Turn on Web Proxy (HTTP) and Secure Web Proxy (HTTPS): server ${addr}, port 8282. Or turn on Automatic Proxy Configuration with URL ${pac}.`, 'Click OK, then Apply.'),
-    os('Linux (GNOME)', join, `Settings > Network > Network Proxy > Manual: HTTP and HTTPS proxy ${addr} port 8282; Socks host ${addr} port 8284.`, `Or Automatic with Configuration URL ${pac}.`),
-    os('Command line and apps with their own setting', `export http_proxy=http://${addr}:8282 https_proxy=http://${addr}:8282`, `curl --socks5-hostname ${addr}:8284 https://example.com`, 'Firefox: Settings > Network Settings > Manual proxy, or SOCKS Host ' + addr + ' port 8284 with SOCKS v5 and "Proxy DNS when using SOCKS v5" on.')];
+  const pac = `http://${addr}:8283/proxy.pac`, join = `Entre na rede Wi-Fi "${ssid}" com a senha mostrada aqui (ou escaneie o QR code dela).`, os = (name, ...steps) => ({os: name, steps});
+  return [os('Android', join, 'Configurações de Wi-Fi: toque na rede (ou na engrenagem ao lado dela) > Avançado > Proxy > Manual.', `Nome do host do proxy ${addr}, porta 8282. Salvar. (Ou escolha configuração automática de proxy e digite ${pac}.)`, 'If Android says "no internet", choose to stay connected.'),
+    os('iPhone and iPad', join, 'Ajustes > Wi-Fi > o (i) ao lado da rede > Configurar Proxy > Manual.', `Servidor ${addr}, porta 8282, autenticação desligada. (Ou escolha Automático e digite ${pac}.)`, 'Toque em Salvar. Se o iOS oferecer sair de uma rede sem internet, fique.'),
+    os('Windows 11', join, 'Configurações > Rede e internet > Proxy.', `Em Configuração manual de proxy, Configurar: ligado, endereço ${addr}, porta 8282, Salvar.`, `Ou ative "Usar script de configuração", endereço do script ${pac}, e Salvar.`),
+    os('macOS', join, 'Ajustes do Sistema > Rede > Wi-Fi > Detalhes > Proxies.', `Ative Proxy Web (HTTP) e Proxy Web Seguro (HTTPS): servidor ${addr}, porta 8282. Ou ative a Configuração Automática de Proxy com a URL ${pac}.`, 'Clique em OK e depois em Aplicar.'),
+    os('Linux (GNOME)', join, `Settings > Network > Network Proxy > Manual: HTTP and HTTPS proxy ${addr} port 8282; Socks host ${addr} port 8284.`, `Ou Automático, com URL de configuração ${pac}.`),
+    os('Linha de comando e apps com configuração própria', `export http_proxy=http://${addr}:8282 https_proxy=http://${addr}:8282`, `curl --socks5-hostname ${addr}:8284 https://example.com`, 'Firefox: Settings > Network Settings > Manual proxy, or SOCKS Host ' + addr + ' porta 8284 com SOCKS v5 e "Proxy DNS ao usar SOCKS v5" ligado.')];
 };
 function repeaterState() {
   return {enabled: false, state: 'off', message: '', name: 'DIRECT-hd-Homedroid', passphrase: 'k3Fm-9tQw-Zx7R', band: 'auto', allowLan: false, permission: true, supported: true, stationKept: true,
@@ -683,42 +683,42 @@ const escapeWifi = s => s.replace(/([\;,:"])/g, '\\$1');
 function repeaterJson(x) {
   const r = x.repeater, running = r.state === 'running', addr = running ? '192.168.49.1' : '';
   if (running) { const t = r.traffic, n = r.clients.length; t.bytesUp += n * (30000 + crypto.randomInt(90000)); t.bytesDown += n * (200000 + crypto.randomInt(900000)); t.connections = n ? 3 + crypto.randomInt(9) : 0; t.totalConnections += n ? crypto.randomInt(6) : 0; }
-  return {enabled: r.enabled, state: r.state, message: r.message, supported: r.supported, permission: {granted: r.permission, name: 'NEARBY_WIFI_DEVICES', label: 'Nearby devices'},
+  return {enabled: r.enabled, state: r.state, message: r.message, supported: r.supported, permission: {granted: r.permission, name: 'NEARBY_WIFI_DEVICES', label: 'Aparelhos próximos'},
     network: {name: r.name, passphrase: r.passphrase, band: r.band, interface: running ? 'p2p-wlan0-0' : '', address: addr}, wifiQr: `WIFI:T:WPA;S:${escapeWifi(r.name)};P:${escapeWifi(r.passphrase)};;`,
     clients: {count: running ? r.clients.length : 0, devices: running ? r.clients : []}, traffic: {...r.traffic},
     proxy: {http: `${addr}:8282`, socks: `${addr}:8284`, pac: `http://${addr}:8283/proxy.pac`, allowLan: r.allowLan},
-    concurrent: {stationKept: running ? r.stationKept : null, note: !running || r.stationKept === null ? 'Whether the phone can stay on its Wi-Fi while hosting is checked a few seconds after the network starts.'
-      : r.stationKept ? 'The phone stayed connected to its own Wi-Fi while hosting the network.' : 'The phone\'s own Wi-Fi dropped when the network started: this phone can\'t do both at once, so it has no internet source other than mobile data.'},
+    concurrent: {stationKept: running ? r.stationKept : null, note: !running || r.stationKept === null ? 'Se o celular consegue continuar no Wi-Fi enquanto hospeda é verificado alguns segundos depois que a rede inicia.'
+      : r.stationKept ? 'O celular continuou conectado ao próprio Wi-Fi enquanto hospedava a rede.' : 'The phone\'s own Wi-Fi dropped when the network started: this phone can\'t do both at once, so it has no internet source other than mobile data.'},
     instructions: RP_INSTRUCTIONS(addr || '192.168.49.1', r.name, r.passphrase),
-    limits: ['Only apps that follow the device\'s proxy settings are carried. Many games, VoIP and streaming apps ignore them.', 'TCP goes through the HTTP proxy or SOCKS5. UDP (some games, calls, QUIC) works only in apps that speak SOCKS5 UDP.',
-      'Speed is limited to what Wi-Fi Direct and the phone\'s single radio can share with its own Wi-Fi; expect a fraction of the line speed.', 'The phone\'s radio and battery work harder: keep it charging.']};
+    limits: ['Só apps que seguem as configurações de proxy do aparelho são carregados. Muitos jogos, VoIP e apps de streaming as ignoram.', 'O TCP passa pelo proxy HTTP ou SOCKS5. O UDP (alguns jogos, chamadas, QUIC) só funciona em apps que falam SOCKS5 UDP.',
+      'A velocidade é limitada ao que o Wi-Fi Direct e o único rádio do celular conseguem compartilhar com o Wi-Fi dele mesmo; espere uma fração da velocidade da linha.', 'O rádio e a bateria do celular trabalham mais: mantenha-o carregando.']};
 }
 function repeaterRoute(x, rest, method, b, res, send, ctx) {
   const r = x.repeater, H = x.pageHelpers, later = ctx.later;
   if (rest[0] === '_mock' && method === 'POST') {
     const {state, clients, ...more} = b; Object.assign(r, more);
-    if (state) { r.state = state; r.enabled = !['off', 'unsupported'].includes(state); r.message = {needs_permission: 'Allow "Nearby devices" in the Homedroid app (Settings, Wi-Fi repeater) so the phone can create the network.', unsupported: 'This phone doesn\'t support Wi-Fi Direct, which the repeater needs.',
-      error: 'Android couldn\'t create the network. Make sure Wi-Fi is on.', waiting: 'Android closed the Wi-Fi network (Wi-Fi was turned off, or another app took Wi-Fi Direct).', starting: 'Creating the Wi-Fi network…'}[state] || ''; if (state === 'unsupported') r.supported = false; if (state === 'needs_permission') r.permission = false; }
+    if (state) { r.state = state; r.enabled = !['off', 'unsupported'].includes(state); r.message = {needs_permission: 'Allow "Aparelhos próximos" in the Homedroid app (Settings, Repetidor de Wi-Fi) so the phone can create the network.', unsupported: 'Este celular doesn\'t support Wi-Fi Direct, which the repeater needs.',
+      error: 'O Android não conseguiu criar a rede. Confira se o Wi-Fi está ligado.', waiting: 'O Android fechou a rede Wi-Fi (o Wi-Fi foi desligado, ou outro app pegou o Wi-Fi Direct).', starting: 'Criando a rede Wi-Fi…'}[state] || ''; if (state === 'unsupported') r.supported = false; if (state === 'needs_permission') r.permission = false; }
     if (clients !== undefined) r.clients = clients; else if (state === 'running') r.clients = [{name: 'Sudipta\'s Pixel 7', mac: '9a:3f:21:c4:7b:08'}, {name: 'MacBook Air', mac: '4e:11:b9:60:d2:5c'}];
     if (state === 'off' || state === 'running') r.traffic = {bytesUp: 0, bytesDown: 0, connections: 0, totalConnections: 0};
     return send(res, repeaterJson(x));
   }
   if (rest.length) return false;
   if (method === 'GET') return send(res, repeaterJson(x));
-  if (method !== 'POST') fail(405, 'GET or POST only');
+  if (method !== 'POST') fail(405, 'Só GET ou POST');
   if (['name', 'passphrase', 'band', 'allowLan'].some(k => k in b) || b.regenerate) {
     const pass = b.regenerate ? Array.from({length: 3}, () => Array.from({length: 4}, () => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(54)]).join('')).join('-') : ('passphrase' in b && b.passphrase ? b.passphrase : null);
-    if (pass && !H.repeaterPassOk(pass)) fail(400, 'The passphrase needs 8 to 63 letters, digits or symbols');
-    if ('band' in b && !['', 'auto', '2.4', '5'].includes(String(b.band).toLowerCase())) fail(400, 'Band must be auto, 2.4 or 5');
+    if (pass && !H.repeaterPassOk(pass)) fail(400, 'A senha precisa ter de 8 a 63 letras, dígitos ou símbolos');
+    if ('band' in b && !['', 'auto', '2.4', '5'].includes(String(b.band).toLowerCase())) fail(400, 'A banda deve ser auto, 2.4 ou 5');
     if ('name' in b) r.name = H.repeaterName(b.name); if (pass) r.passphrase = pass; if ('band' in b) r.band = b.band || 'auto'; if ('allowLan' in b) r.allowLan = !!b.allowLan;
   }
   if ('enabled' in b) {
     clearTimeout(r.timer);
     if (b.enabled) {
       r.enabled = true;
-      if (!r.supported) { r.state = 'unsupported'; fail(409, 'This phone doesn\'t support Wi-Fi Direct, which the repeater needs.'); }
-      if (!r.permission) { r.state = 'needs_permission'; fail(409, 'Allow "Nearby devices" in the Homedroid app (Settings, Wi-Fi repeater) so the phone can create the network.'); }
-      r.state = 'starting'; r.message = 'Creating the Wi-Fi network…';
+      if (!r.supported) { r.state = 'unsupported'; fail(409, 'Este celular doesn\'t support Wi-Fi Direct, which the repeater needs.'); }
+      if (!r.permission) { r.state = 'needs_permission'; fail(409, 'Allow "Aparelhos próximos" in the Homedroid app (Settings, Repetidor de Wi-Fi) so the phone can create the network.'); }
+      r.state = 'starting'; r.message = 'Criando a rede Wi-Fi…';
       r.timer = later(() => { r.state = 'running'; r.message = ''; r.traffic = {bytesUp: 0, bytesDown: 0, connections: 0, totalConnections: 0}; r.clients = [{name: 'Sudipta\'s Pixel 7', mac: '9a:3f:21:c4:7b:08'}, {name: 'MacBook Air', mac: '4e:11:b9:60:d2:5c'}]; }, 1500);
     } else { r.enabled = false; r.state = 'off'; r.message = ''; r.clients = []; }
   }
@@ -738,8 +738,8 @@ function route(x, p, s, method, b, raw, url, res, send, ctx) {
   if (area === 'ddns') {
     if (method === 'GET' && !rest.length) return send(res, {entries: x.ddns.map(pub)});
     if (method === 'POST' && !rest.length) return send(res, ddnsUpsert(x, b));
-    if (method === 'POST' && rest[1] === 'update') { const e = need(x.ddns.find(v => v.id === rest[0]), 'No such entry'); Object.assign(e, {ip: '203.0.113.42', lastUpdate: Date.now(), lastCheck: Date.now(), result: 'ok', error: null}); return send(res, pub(e)); }
-    if (method === 'DELETE' && rest.length === 1) { need(x.ddns.find(v => v.id === rest[0]), 'No such entry'); x.ddns = x.ddns.filter(v => v.id !== rest[0]); return send(res, ok); }
+    if (method === 'POST' && rest[1] === 'update') { const e = need(x.ddns.find(v => v.id === rest[0]), 'Entrada não encontrada'); Object.assign(e, {ip: '203.0.113.42', lastUpdate: Date.now(), lastCheck: Date.now(), result: 'ok', error: null}); return send(res, pub(e)); }
+    if (method === 'DELETE' && rest.length === 1) { need(x.ddns.find(v => v.id === rest[0]), 'Entrada não encontrada'); x.ddns = x.ddns.filter(v => v.id !== rest[0]); return send(res, ok); }
     return false;
   }
   if (area === 'firewall') return firewallRoute(x, rest, method, b, res, send);

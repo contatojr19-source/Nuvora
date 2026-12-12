@@ -32,14 +32,14 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
     @Volatile private var closed = false
     val enabled get() = prefs.getBoolean("enabled", false)
 
-    fun module() = JSONObject().put("id", "network").put("name", "Network tools")
-        .put("description", "Phone network, device discovery, DNS, TCP scans and speed tests.")
+    fun module() = JSONObject().put("id", "network").put("name", "Ferramentas de rede")
+        .put("description", "Rede do celular, descoberta de aparelhos, DNS, escaneamentos TCP e testes de velocidade.")
         .put("port", 0).put("kind", "core").put("installed", true).put("enabled", enabled)
         .put("state", if (installing) "installing" else if (enabled) "ready" else "stopped")
 
     @Synchronized
     fun enable(on: Boolean): Response {
-        if (installing) return Response.error(409, "Network packages are still installing")
+        if (installing) return Response.error(409, "Os pacotes de rede ainda estão instalando")
         if (!on) {
             prefs.edit().putBoolean("enabled", false).apply()
             jobs.values.forEach { it.cancel() }
@@ -47,16 +47,16 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
             return Response.ok()
         }
         if (enabled) return Response.ok()
-        if (Jobs.running) return Response.error(409, "Another install is running")
+        if (Jobs.running) return Response.error(409, "Outra instalação está em andamento")
         installing = true
-        Jobs.begin("Install Network tools")
+        Jobs.begin("Instalar as ferramentas de rede")
         Thread({
             var error: String? = null
             try {
                 alpine.ensure(Jobs::line)
-                check(alpine.run("apk add --no-cache nmap iperf3 bind-tools whois traceroute iputils-ping curl", Jobs::line) == 0) { "Network package installation failed" }
+                check(alpine.run("apk add --no-cache nmap iperf3 bind-tools whois traceroute iputils-ping curl", Jobs::line) == 0) { "A instalação dos pacotes de rede falhou" }
                 if (!closed) prefs.edit().putBoolean("enabled", true).apply()
-            } catch (e: Exception) { error = e.message ?: "Network package installation failed" }
+            } catch (e: Exception) { error = e.message ?: "A instalação dos pacotes de rede falhou" }
             finally { installing = false; Jobs.finish(error) }
         }, "network-install").start()
         return Response.ok()
@@ -73,7 +73,7 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
     fun handle(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg == listOf("enabled")) return Response.json(JSONObject().put("enabled", enabled))
         if (r.method == "GET" && seg.isEmpty()) return Response.json(state())
-        if (!enabled || closed) return Response.error(409, "Turn on Network tools in Modules first")
+        if (!enabled || closed) return Response.error(409, "Ligue as ferramentas de rede em Módulos primeiro")
         return try {
             when {
                 r.method == "POST" && seg == listOf("discover") -> {
@@ -91,10 +91,10 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
                             alpine.refresh()
                             val rc = job.run(argv)
                             if (kind in setOf("ping", "traceroute") && NetworkCore.pingDenied(job.text())) {
-                                job.add("This phone doesn't allow ping from apps; use the TCP check instead.")
+                                job.add("Este celular não permite ping de apps; use a verificação TCP.")
                                 job.fallback = true
                             }
-                            check(rc == 0 || job.cancelled) { "Tool exited with code $rc" }
+                            check(rc == 0 || job.cancelled) { "A ferramenta terminou com código $rc" }
                             when (kind) {
                                 "scan" -> job.result = jsonArray(NetworkCore.nmap(job.text()).map { (ip, ports) -> JSONObject().put("ip", ip).put("ports", jsonArray(ports)) })
                                 "dns" -> job.result = jsonArray(NetworkCore.dig(job.text()))
@@ -107,9 +107,9 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
                                 "speed" -> {
                                     val down = NetworkCore.curl(job.text())
                                     check(down.optInt("Status") in 200..299) { "Cloudflare download returned HTTP ${down.optInt("Status")}" }
-                                    job.add("Uploading 2 MB to Cloudflare…")
+                                    job.add("Enviando 2 MB para a Cloudflare…")
                                     val upload = job.run(NetworkCore.speedUpload(), upload = true)
-                                    check(upload == 0 || job.cancelled) { "Upload failed with code $upload" }
+                                    check(upload == 0 || job.cancelled) { "O upload falhou com código $upload" }
                                     val up = NetworkCore.curl(job.text())
                                     check(up.optInt("Status") in 200..299) { "Cloudflare upload returned HTTP ${up.optInt("Status")}" }
                                     job.result = JSONObject().put("downloadMbps", down.optDouble("Download", 0.0) * 8 / 1e6)
@@ -126,10 +126,10 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
                     jobs[seg[1]]?.cancel()
                     Response.ok()
                 }
-                else -> Response.error(404, "No such network endpoint")
+                else -> Response.error(404, "Endpoint de rede não encontrado")
             }
-        } catch (e: IllegalArgumentException) { Response.error(400, e.message ?: "Invalid network input") }
-        catch (e: IllegalStateException) { Response.error(409, e.message ?: "Network tool is busy") }
+        } catch (e: IllegalArgumentException) { Response.error(400, e.message ?: "Entrada de rede inválida") }
+        catch (e: IllegalStateException) { Response.error(409, e.message ?: "A ferramenta de rede está ocupada") }
     }
 
     private fun state(): JSONObject {
@@ -154,15 +154,15 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
 
     @Synchronized
     private fun start(kind: String, seconds: Int, block: (Job) -> Unit): Response {
-        if (!enabled || closed) return Response.error(409, "Network tools are off")
-        if (jobs[kind]?.running == true) return Response.error(409, "This tool is already running")
+        if (!enabled || closed) return Response.error(409, "As ferramentas de rede estão desligadas")
+        if (jobs[kind]?.running == true) return Response.error(409, "Esta ferramenta já está em andamento")
         val job = Job(kind)
         jobs[kind] = job
-        val timeout = timer.schedule({ job.cancel("Timed out after $seconds seconds") }, seconds.toLong(), TimeUnit.SECONDS)
+        val timeout = timer.schedule({ job.cancel("Tempo esgotado depois de $seconds segundos") }, seconds.toLong(), TimeUnit.SECONDS)
         Thread({
             try { block(job) }
             catch (e: Exception) {
-                if (!job.cancelled) { job.error = e.message ?: "Tool failed"; job.add(job.error!!) }
+                if (!job.cancelled) { job.error = e.message ?: "A ferramenta falhou"; job.add(job.error!!) }
             }
             finally { timeout.cancel(false); job.kill(); job.running = false }
         }, "network-$kind").apply { isDaemon = true; start() }
@@ -176,11 +176,11 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
         if (jobs["server"]?.running == true) return Response.ok()
         return start("server", 3600) { job ->
             val lease = timer.scheduleAtFixedRate({
-                if (System.currentTimeMillis() >= serverUntil) job.cancel("Server stopped: page lease expired")
+                if (System.currentTimeMillis() >= serverUntil) job.cancel("Servidor parado: a concessão da página expirou")
             }, 1, 1, TimeUnit.SECONDS)
             try {
                 val rc = job.run(listOf("iperf3", "-s", "-p", "5201"))
-                check(rc == 0 || job.cancelled) { "iperf3 server exited with code $rc" }
+                check(rc == 0 || job.cancelled) { "o servidor iperf3 terminou com código $rc" }
             }
             finally { lease.cancel(false) }
         }
@@ -199,9 +199,9 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
                     job.socket = s
                     if (job.cancelled) return
                     s.connect(InetSocketAddress(address, port), 2000)
-                    job.add("$host:$port connected in %.1f ms".format((System.nanoTime() - at) / 1e6))
+                    job.add("$host:$port conectou em %.1f ms".format((System.nanoTime() - at) / 1e6))
                 }
-            } catch (e: Exception) { if (!job.cancelled) job.add("$host:$port not found: ${e.message}") }
+            } catch (e: Exception) { if (!job.cancelled) job.add("$host:$port não encontrado: ${e.message}") }
             finally { job.socket = null }
         }
     }
@@ -231,7 +231,7 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
             if (output.length >= 128 * 1024) { output.append("\nOutput limit reached\n"); capped = true }
         }
 
-        fun cancel(reason: String = "Cancelled") {
+        fun cancel(reason: String = "Cancelado") {
             cancelled = true
             add(reason)
             socket?.let { runCatching { it.close() } }
@@ -252,7 +252,7 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
                 process = pb.start()
                 // The group to signal, as in Supervisor; see Setsid.
                 pgid = Setsid.groupOf(Regex("pid=(\\d+)").find(process.toString())?.groupValues?.get(1)?.toInt() ?: 0)
-                check(pgid > 0) { "Cannot determine process group" }
+                check(pgid > 0) { "Não foi possível determinar o grupo do processo" }
             }
             val p = process!!
             val writer = if (upload) Thread({

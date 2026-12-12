@@ -24,9 +24,9 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
 
     /** Saves the archive in [r]'s body as [id]'s artifact; returns an error response, or null. */
     fun saveArtifact(r: Request, id: String): Response? {
-        if (r.length <= 0) return Response.error(400, "Send the .zip or .tar.gz as the request body")
-        if (r.length > MAX_UPLOAD) return Response.error(413, "Archives can be up to ${MAX_UPLOAD shr 20} MB")
-        if (paths.root.usableSpace < r.length * 4 + (256L shl 20)) return Response.error(507, "Not enough free space on the phone")
+        if (r.length <= 0) return Response.error(400, "Envie o .zip ou .tar.gz como corpo da solicitação")
+        if (r.length > MAX_UPLOAD) return Response.error(413, "Os arquivos compactados podem ter até ${MAX_UPLOAD shr 20} MB")
+        if (paths.root.usableSpace < r.length * 4 + (256L shl 20)) return Response.error(507, "Espaço livre insuficiente no celular")
         val dir = deploys.dataDir(id).apply { mkdirs() }
         val part = File(dir, "artifact.${System.nanoTime()}.part")
         val complete = try {
@@ -36,7 +36,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
         }
         if (!complete || !part.renameTo(deploys.artifact(id))) {
             part.delete()
-            return Response.error(400, "The upload was cut off")
+            return Response.error(400, "O upload foi cortado")
         }
         return null
     }
@@ -47,7 +47,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
      */
     fun stageUpload(d: Deploy): String {
         val artifact = deploys.artifact(d.id)
-        if (!artifact.isFile) throw IOException("Upload the project first")
+        if (!artifact.isFile) throw IOException("Envie o projeto primeiro")
         val meta = File(alpine.root, "srv/.homedroid").apply { mkdirs() }
         val staged = File(meta, "${d.id}.upload")
         alpine.removeGuestHost(staged)
@@ -65,7 +65,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
             if (old.isDirectory && !File(staged, keep).exists()) old.renameTo(File(staged, keep))
         }
         alpine.removeGuestHost(dir)
-        if (!staged.renameTo(dir)) throw IOException("Couldn't move the project into place")
+        if (!staged.renameTo(dir)) throw IOException("Não foi possível mover o projeto para o lugar")
         val digest = MessageDigest.getInstance("SHA-256")
         artifact.inputStream().use { input ->
             val buf = ByteArray(1 shl 16)
@@ -114,7 +114,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
             }
             o.put("ms", System.currentTimeMillis() - t0).put("log", PipelineRuns.clip(log.toString()))
                 .put("status", if (rc == 0) "passed" else "failed")
-            if (rc != 0) error = "pipeline step \"${step.name}\" exited with $rc"
+            if (rc != 0) error = "a etapa \"${step.name}\" do pipeline terminou com código $rc"
             record.put("ms", System.currentTimeMillis() - started)
             runs.save(record)
         }
@@ -126,7 +126,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
     /** A pipeline run started from the dashboard, on the current build: a job of its own. */
     fun manualPipeline(id: String, run: JSONObject) {
         val d = deploys.get(id) ?: return
-        Jobs.begin("Pipeline for ${d.name}")
+        Jobs.begin("Pipeline de ${d.name}")
         val error = try {
             alpine.ensure(Jobs::line)
             runPipeline(d, "manual", run)
@@ -146,12 +146,12 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
     fun rollout(d: Deploy): String? {
         val cluster = Cluster.instance ?: return null
         val peers = cluster.state.peers()
-        if (peers.isEmpty()) { Jobs.line("No other phones in the cluster to roll out to"); return null }
+        if (peers.isEmpty()) { Jobs.line("Nenhum outro celular no cluster para distribuir"); return null }
         val config = d.toStored()
         for (p in peers) {
-            Jobs.line("Rolling out to ${p.name}")
+            Jobs.line("Distribuindo para ${p.name}")
             try {
-                if (p.address.isEmpty()) throw IOException("its address isn't known yet")
+                if (p.address.isEmpty()) throw IOException("o endereço dele ainda não é conhecido")
                 val (s, o) = cluster.peerJson(p, "POST", "/api/deploys/${d.id}/replica", config)
                 if (s != 200) throw IOException(o.optString("error", "answered $s"))
                 val (status, res) = if (d.source == "upload") {
@@ -165,7 +165,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
                     cluster.peerJson(p, "POST", "/api/deploys/${d.id}/redeploy?wait=1", JSONObject(), readTimeoutMs = WAIT_MS.toInt())
                 }
                 if (status != 200) throw IOException(res.optString("error", "answered $status"))
-                if (!healthy(p.address, d.port, d.balance?.healthUri ?: "/")) throw IOException("it doesn't answer on port ${d.port}")
+                if (!healthy(p.address, d.port, d.balance?.healthUri ?: "/")) throw IOException("ele não responde na porta ${d.port}")
                 Jobs.line("${p.name} serves ${d.name}")
             } catch (e: Exception) {
                 return "rollout stopped at ${p.name}: ${e.message ?: e.javaClass.simpleName}"
@@ -261,20 +261,20 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
     /** /api/deploys/<id>/<action>/<rest>; [peer] is set when another phone in the cluster asks. */
     fun handle(r: Request, id: String, action: String, rest: List<String>, peer: Peer?): Response {
         if (action == "replica") {
-            if (peer == null) return Response.error(403, "Only other phones in the cluster can do this")
-            if (r.method != "POST") return Response.error(404, "no such endpoint")
+            if (peer == null) return Response.error(403, "Só outros celulares do cluster podem fazer isto")
+            if (r.method != "POST") return Response.error(404, "endpoint não encontrado")
             deploys.saveReplica(r.json().put("id", id))
             return Response.ok()
         }
-        val d = deploys.get(id) ?: return Response.error(404, "no deployment $id")
+        val d = deploys.get(id) ?: return Response.error(404, "publicação $id não encontrada")
         return when {
             r.method == "POST" && action == "redeploy" && rest.isEmpty() -> start(d, r.query["wait"] == "1")
             r.method == "POST" && action == "upload" && rest.isEmpty() -> {
-                if (d.source != "upload") return Response.error(409, "${d.name} deploys from Git")
+                if (d.source != "upload") return Response.error(409, "${d.name} publica a partir do Git")
                 ops.saveArtifact(r, id) ?: start(d, r.query["wait"] == "1")
             }
             r.method == "POST" && action == "token" && rest.isEmpty() -> {
-                if (d.replica) return Response.error(409, "Hooks are set up on the phone ${d.name} comes from")
+                if (d.replica) return Response.error(409, "Os hooks são configurados no celular de onde ${d.name} vem")
                 if (r.json().optString("kind", "token") == "webhook") {
                     Response.json(JSONObject().put("webhookSecret", deploys.issueWebhookSecret(id)).put("url", "/hooks/github/$id"))
                 } else {
@@ -283,32 +283,32 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
             }
             r.method == "POST" && action == "settings" && rest.isEmpty() -> {
                 val next = try { deploys.update(id, r.json()) } catch (e: IllegalArgumentException) {
-                    return Response.error(400, e.message ?: "invalid settings")
+                    return Response.error(400, e.message ?: "configurações inválidas")
                 }
                 background { ops.refreshBalancer() }
                 Response.json(next.toJson(null))
             }
             r.method == "POST" && action == "pipeline" && rest.isEmpty() -> {
                 val steps = try { deploys.pipeline(d, alpine) } catch (e: IllegalArgumentException) {
-                    return Response.error(400, e.message ?: "invalid pipeline")
+                    return Response.error(400, e.message ?: "pipeline inválido")
                 }
-                if (steps.isEmpty()) return Response.error(409, "No pipeline: add .homedroid/pipeline.json to the project or set steps")
+                if (steps.isEmpty()) return Response.error(409, "Sem pipeline: adicione .homedroid/pipeline.json ao projeto ou defina as etapas")
                 val run = deploys.runs(id).create("manual", steps)
-                ServerService.submitJob { ops.manualPipeline(id, run) } ?: return Response.error(503, "The server isn't running")
+                ServerService.submitJob { ops.manualPipeline(id, run) } ?: return Response.error(503, "O servidor não está em execução")
                 Response.json(JSONObject().put("ok", true).put("run", run.getString("id")))
             }
             r.method == "GET" && action == "runs" && rest.isEmpty() ->
                 Response.json(JSONObject().put("runs", jsonArray(deploys.runs(id).list())))
             r.method == "GET" && action == "runs" && rest.size == 1 ->
-                deploys.runs(id).get(rest[0])?.let { Response.json(it) } ?: Response.error(404, "No such run")
-            else -> Response.error(404, "no such endpoint")
+                deploys.runs(id).get(rest[0])?.let { Response.json(it) } ?: Response.error(404, "Execução não encontrada")
+            else -> Response.error(404, "endpoint não encontrado")
         }
     }
 
     /** POST /hooks/deploy/<id>[/artifact] and /hooks/github/<id>. */
     fun hook(r: Request): Response {
         val seg = r.path.removePrefix("/hooks/").split('/')
-        if (r.method != "POST") return Response.error(404, "not found")
+        if (r.method != "POST") return Response.error(404, "não encontrado")
         val id = seg.getOrNull(1).orEmpty()
         return when {
             seg[0] == "deploy" && (seg.size == 2 || seg.size == 3 && seg[2] == "artifact") -> {
@@ -317,7 +317,7 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
                 val result = hookAuth.password(r.client) { d != null && !d.replica && DeployHooksCore.tokenMatches(given, d.tokenHash) }
                 if (!result.accepted || d == null) return rejected(result)
                 if (seg.size == 2) return start(d, r.query["wait"] == "1")
-                if (d.source != "upload") return Response.error(409, "${d.name} deploys from Git: use /hooks/deploy/$id")
+                if (d.source != "upload") return Response.error(409, "${d.name} publica a partir do Git: use /hooks/deploy/$id")
                 ops.saveArtifact(r, id) ?: start(d, r.query["wait"] == "1")
             }
             seg[0] == "github" && seg.size == 2 -> {
@@ -331,22 +331,22 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
                 when (r.headers["x-github-event"]) {
                     "ping" -> Response.json(JSONObject().put("ok", true).put("pong", true))
                     "push" -> {
-                        if (d.source != "git") return Response.error(409, "${d.name} isn't deployed from Git")
+                        if (d.source != "git") return Response.error(409, "${d.name} não é publicado a partir do Git")
                         val branch = DeployHooksCore.pushBranch(JSONObject(String(body)))
-                        if (branch != d.branch) Response.json(JSONObject().put("ok", true).put("ignored", "only pushes to ${d.branch} deploy"), 202)
+                        if (branch != d.branch) Response.json(JSONObject().put("ok", true).put("ignored", "só pushes para ${d.branch} publicam"), 202)
                         else start(d, false)
                     }
-                    else -> Response.json(JSONObject().put("ok", true).put("ignored", "only push events deploy"), 202)
+                    else -> Response.json(JSONObject().put("ok", true).put("ignored", "só eventos de push publicam"), 202)
                 }
             }
-            else -> Response.error(404, "not found")
+            else -> Response.error(404, "não encontrado")
         }
     }
 
     private fun rejected(result: AuthSecurity.Result): Response = if (result.retrySeconds > 0) {
-        Response.json(JSONObject().put("error", "Too many failed attempts. Try again in ${result.retrySeconds} seconds.")
+        Response.json(JSONObject().put("error", "Tentativas falhas demais. Tente de novo em ${result.retrySeconds} segundos.")
             .put("retryAfter", result.retrySeconds), 429, mapOf("Retry-After" to result.retrySeconds.toString()))
-    } else Response.error(401, "Invalid or missing deploy token")
+    } else Response.error(401, "Token de publicação inválido ou ausente")
 
     /** Queues a deploy of [d]; with [wait], answers once it's built (and rolled out). */
     private fun start(d: Deploy, wait: Boolean): Response {
@@ -354,11 +354,11 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
             ServerService.deploy(ctx, d.id)
             return Response.json(JSONObject().put("ok", true).put("queued", true))
         }
-        val job = ServerService.deployJob(d.id) ?: return Response.error(503, "The server isn't running")
+        val job = ServerService.deployJob(d.id) ?: return Response.error(503, "O servidor não está em execução")
         val error = try {
             job.get(DeployOps.WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
-            return Response.error(504, "Still deploying; see the dashboard")
+            return Response.error(504, "Ainda publicando; veja o painel")
         }
         if (error != null) return Response.json(JSONObject().put("ok", false).put("error", error), 500)
         return Response.json(JSONObject().put("ok", true).put("commit", deploys.state(d, alpine).commit ?: JSONObject.NULL))

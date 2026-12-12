@@ -9,7 +9,7 @@ class Spec(val name: String, val command: List<String>, val env: Map<String, Str
 object Services {
     private const val WAIT_FOR_DIR =
         "[ -d \"\$1\" ] && [ -w \"\$1\" ] || " +
-            "{ echo \"Storage \$1 is not available (card or drive removed?)\"; exit 1; }; shift; exec \"\$@\""
+            "{ echo \"O armazenamento \$1 não está disponível (cartão ou unidade removido?)\"; exit 1; }; shift; exec \"\$@\""
 
     /**
      * Checked on every (re)start, so an app whose card was removed waits for it to come back

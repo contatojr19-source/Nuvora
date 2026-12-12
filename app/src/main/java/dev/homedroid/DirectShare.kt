@@ -11,15 +11,15 @@ class DirectShare(
 ) {
     fun handle(r: Request, authorize: () -> Response?): Response {
         val action = r.path.removePrefix("$API/")
-        if (r.method != "POST" || action !in ACTIONS) return error(404, "No such share endpoint")
-        if (!AuthSecurity.browserAllowed(r.method, r.headers)) return error(403, "Use the share page from its own address")
+        if (r.method != "POST" || action !in ACTIONS) return error(404, "Endpoint de compartilhamento não encontrado")
+        if (!AuthSecurity.browserAllowed(r.method, r.headers)) return error(403, "Use a página de compartilhamento pelo endereço dela mesma")
         if (r.query.isNotEmpty() || r.length !in 2..MAX_REQUEST.toLong() ||
             r.headers["content-type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) != true) {
-            return error(400, "Expected a small JSON share request")
+            return error(400, "Esperava uma solicitação de compartilhamento JSON pequena")
         }
         val scope = if (action in DirectShareCore.LOBBY_ACTIONS) {
             DirectShareNetworkCore.scope(r.remote, r.headers, lanNetworks())
-                ?: return error(403, "The device list is available on the local network")
+                ?: return error(403, "A lista de aparelhos está disponível na rede local")
         } else null
         if (action == "create") authorize()?.let { return Response(it.status, it.body, it.contentType, it.headers + NO_STORE) }
         return try {
@@ -27,9 +27,9 @@ class DirectShare(
         } catch (e: DirectShareCore.Problem) {
             error(e.status, e.message.orEmpty())
         } catch (_: JSONException) {
-            error(400, "Invalid share JSON")
+            error(400, "JSON de compartilhamento inválido")
         } catch (_: IOException) {
-            error(400, "Invalid share body")
+            error(400, "Corpo de compartilhamento inválido")
         }
     }
 

@@ -46,7 +46,7 @@ const consolePages = [
   {n: 'deploy-hooks', hash: 'deploys/my-blog/hooks', steps: [`dep.secrets['my-blog'] = {token: 'hd_demo_token_shown_once'}; dep.force = true; refresh()`], wait: 600}, {n: 'deploy-upload', hash: 'deploys/docs-site/upload'},
   {n: 'deploy-pipelines', hash: 'deploys/my-blog/pipelines'}, {n: 'deploy-run', hash: 'deploys/my-blog/pipelines/__RUN__'}, {n: 'desktop', hash: 'desktop', steps: [`ACT.dkPair()`, `ACT.mpSelect({dataset:{id:'b-4'}})`], wait: 900},
 ];
-// Mail and Wi-Fi repeater: `pre` puts the mock in a state first (mock-only routes, see extras.cjs); `steps` walk the wizard and tabs.
+// Mail and Repetidor de Wi-Fi: `pre` puts the mock in a state first (mock-only routes, see extras.cjs); `steps` walk the wizard and tabs.
 const MAIL_READY = [['mail/_mock', {phase: 'ready'}]];
 const wiz = (n, extra = []) => [`mail.form.domain = 'example.com'; mail.form.hostname = 'mail.example.com'`, ...(n > 0 ? [`ACT.mailNext()`] : []), ...(n > 1 ? [`ACT.mailMode({dataset: {id: 'relay'}}); ACT.mailNext()`] : []),
   ...(n > 2 ? [`Object.assign(mail.form, {address: '203.0.113.42', spf: 'spf.mailgun.org', report: 'postmaster@example.com'}); Object.assign(mail.form.relay, {host: 'smtp.mailgun.org', username: 'postmaster@mg.example.com', password: 'key-demo'}); ACT.mailNext()`] : []), ...extra];

@@ -24,9 +24,9 @@ const matches = (expected, token) => !!expected && timingSafeEqual(Buffer.from(e
 const fields = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj) &&
   Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj, key));
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
-const unavailable = () => fail(404, 'Share room unavailable');
-const invalid = () => fail(400, 'Invalid share request');
-const conflict = () => fail(409, 'Share room state changed');
+const unavailable = () => fail(404, 'Sala de compartilhamento indisponível');
+const invalid = () => fail(400, 'Solicitação de compartilhamento inválida');
+const conflict = () => fail(409, 'O estado da sala de compartilhamento mudou');
 const ok = {ok: true};
 
 function validSdp(sdp) {
@@ -50,7 +50,7 @@ function createDirectShare() {
     return id;
   };
   function newRoom(now, invite) {
-    if (rooms.size >= 32) fail(429, 'Too many share rooms');
+    if (rooms.size >= 32) fail(429, 'Salas de compartilhamento demais');
     const room = newId(rooms);
     const entry = {host: secret(32), invite, until: now + 5 * 60_000, offer: null, answer: null, closed: false};
     rooms.set(room, entry);
@@ -63,10 +63,10 @@ function createDirectShare() {
   }
   const idPattern = /^[0-9a-f]{32}$/;
   function lobby(action, body, scope, now) {
-    if (!scope) fail(403, 'LAN required');
+    if (!scope) fail(403, 'Rede local obrigatória');
     if (action === 'enter') {
       if (!fields(body, ['kind']) || !['phone','tablet','computer','browser'].includes(body.kind)) invalid();
-      if (visitors.size >= 48) fail(429, 'Too many devices');
+      if (visitors.size >= 48) fail(429, 'Aparelhos demais');
       const device = newId(visitors), key = secret(32);
       visitors.set(device, {key, scope, kind: body.kind, until: now + 30_000, seat: null});
       return {device, key};

@@ -54,7 +54,7 @@ class NuvoraClient(
         val body = JSONObject().put("email", email).put("password", password)
         val raw = request("POST", "/api/nuvora/login", jsonBody = body)
         val newToken = extractSessionToken(raw)
-            ?: throw IllegalStateException("Login succeeded but the server did not return a session cookie")
+            ?: throw IllegalStateException("O login deu certo, mas o servidor não retornou um cookie de sessão")
         token = newToken
         return NuvoraUser.fromJson(JSONObject(raw.bodyText()).getJSONObject("user"))
     }

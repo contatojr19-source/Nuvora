@@ -62,20 +62,20 @@ object MinecraftCore {
 
     private const val DEFAULT_NETWORK_COMPRESSION = 256
 
-    private const val PROFILE_ERROR = "The performance profile must be low-ram, balanced or custom"
-    private const val VIEW_DISTANCE_ERROR = "View distance must be between 2 and 10"
-    private const val SIMULATION_DISTANCE_ERROR = "Simulation distance must be between 2 and 8"
-    private const val NET_COMPRESSION_ERROR = "Network compression must be -1 or between 64 and 1024"
-    private const val GC_PROFILE_ERROR = "The GC profile must be default or low-ram-g1gc"
-    private const val ENTITY_DENSITY_ERROR = "Entity density must be minimal, reduced or default"
+    private const val PROFILE_ERROR = "O perfil de desempenho deve ser low-ram, balanced ou custom"
+    private const val VIEW_DISTANCE_ERROR = "A distância de visão deve ficar entre 2 e 10"
+    private const val SIMULATION_DISTANCE_ERROR = "A distância de simulação deve ficar entre 2 e 8"
+    private const val NET_COMPRESSION_ERROR = "A compressão de rede deve ser -1 ou ficar entre 64 e 1024"
+    private const val GC_PROFILE_ERROR = "O perfil de GC deve ser default ou low-ram-g1gc"
+    private const val ENTITY_DENSITY_ERROR = "A densidade de entidades deve ser minimal, reduced ou default"
     private const val RESOURCE_PACK_URL_ERROR =
         "The resource pack link must start with http:// or https:// and be 512 characters or fewer"
-    private const val RESOURCE_PACK_SHA1_ERROR = "The resource pack SHA-1 must be 40 lowercase hex characters"
-    private const val RESOURCE_PACK_PROMPT_ERROR = "The resource pack prompt must be 120 characters or fewer"
-    private const val PLUGIN_NAME_ERROR = "Plugin name must be a .jar file name"
-    private const val PLUGIN_SIZE_ERROR = "Plugins must be 64 MB or smaller"
-    private const val PLUGIN_CONTENT_ERROR = "That file isn't a plugin .jar"
-    private const val PLUGIN_NAME_MISSING_ERROR = "name must be text"
+    private const val RESOURCE_PACK_SHA1_ERROR = "O SHA-1 do pacote de recursos deve ter 40 caracteres hexadecimais minúsculos"
+    private const val RESOURCE_PACK_PROMPT_ERROR = "O aviso do pacote de recursos deve ter no máximo 120 caracteres"
+    private const val PLUGIN_NAME_ERROR = "O nome do plugin deve ser um nome de arquivo .jar"
+    private const val PLUGIN_SIZE_ERROR = "Os plugins devem ter no máximo 64 MB"
+    private const val PLUGIN_CONTENT_ERROR = "Esse arquivo não é um .jar de plugin"
+    private const val PLUGIN_NAME_MISSING_ERROR = "name deve ser texto"
 
     const val DEFAULT_JAVA_MAJOR = 25
     val SUPPORTED_JAVA_MAJORS = setOf(17, 21, 25)
@@ -260,8 +260,8 @@ object MinecraftCore {
     }
 
     fun compareVersions(a: String, b: String): Int {
-        val pa = parseVersionParts(a) ?: throw IllegalArgumentException("Invalid version: $a")
-        val pb = parseVersionParts(b) ?: throw IllegalArgumentException("Invalid version: $b")
+        val pa = parseVersionParts(a) ?: throw IllegalArgumentException("Versão inválida: $a")
+        val pb = parseVersionParts(b) ?: throw IllegalArgumentException("Versão inválida: $b")
         val len = maxOf(pa.size, pb.size)
         for (i in 0 until len) {
             val va = pa.getOrElse(i) { 0 }
@@ -289,14 +289,14 @@ object MinecraftCore {
         minJava in 1..17 -> 17 to "openjdk17-jre-headless"
         minJava in 18..21 -> 21 to "openjdk21-jre-headless"
         minJava in 22..25 -> 25 to "openjdk25-jre-headless"
-        else -> throw IllegalArgumentException("Unsupported Java version $minJava required by Paper")
+        else -> throw IllegalArgumentException("Versão de Java $minJava exigida pelo Paper não suportada")
     }
 
     /** Parses `/v3/projects/paper` and returns supported release versions ordered newest first. */
     fun parseProjectVersions(json: String): List<String> {
         val root = JSONObject(json)
         val versionsObj = root.optJSONObject("versions")
-            ?: throw IllegalArgumentException("Missing versions object in PaperMC response")
+            ?: throw IllegalArgumentException("Falta o objeto de versões na resposta do PaperMC")
         val seen = LinkedHashSet<String>()
         val keys = versionsObj.keys()
         while (keys.hasNext()) {
@@ -317,24 +317,24 @@ object MinecraftCore {
             ?.optJSONObject("version")
             ?.optInt("minimum", -1)
             ?: -1
-        if (min <= 0) throw IllegalArgumentException("Missing Java requirement in PaperMC version metadata")
+        if (min <= 0) throw IllegalArgumentException("Falta o requisito de Java nos metadados de versão do PaperMC")
         return min
     }
 
     /** Parses and strictly validates `/v3/projects/paper/versions/{version}/builds/latest`. */
     fun parseBuild(mcVersion: String, minJava: Int, json: String): PaperBuild {
         val cleanVersion = mcVersion.trim()
-        require(isSupportedReleaseVersion(cleanVersion)) { "Unsupported Paper version: $mcVersion" }
+        require(isSupportedReleaseVersion(cleanVersion)) { "Versão do Paper não suportada: $mcVersion" }
         val root = JSONObject(json)
         val build = root.optInt("id", -1)
-        require(build > 0) { "Invalid PaperMC build id" }
+        require(build > 0) { "ID de compilação do PaperMC inválido" }
         val serverDefault = root.optJSONObject("downloads")?.optJSONObject("server:default")
-            ?: throw IllegalArgumentException("Missing server download in PaperMC build")
+            ?: throw IllegalArgumentException("Falta o download do servidor na compilação do PaperMC")
         val url = serverDefault.optString("url").trim()
         val sha256 = serverDefault.optJSONObject("checksums")?.optString("sha256")?.trim()?.lowercase().orEmpty()
-        require(SHA256_RE.matches(sha256)) { "Invalid SHA-256 checksum from PaperMC" }
-        require(DOWNLOAD_URL_RE.matches(url)) { "Unexpected PaperMC download URL: $url" }
-        require(url.contains("/objects/$sha256/")) { "PaperMC URL does not match its SHA-256 checksum" }
+        require(SHA256_RE.matches(sha256)) { "Checksum SHA-256 inválido do PaperMC" }
+        require(DOWNLOAD_URL_RE.matches(url)) { "URL de download do PaperMC inesperada: $url" }
+        require(url.contains("/objects/$sha256/")) { "A URL do PaperMC não confere com o checksum SHA-256" }
         val (javaMajor, javaPkg) = javaPackageForMinimum(minJava)
         return PaperBuild(
             mcVersion = cleanVersion,
@@ -350,22 +350,22 @@ object MinecraftCore {
     /** Validates `POST /api/modules/minecraft/version` request body and returns the chosen version. */
     fun parseVersionRequest(body: JSONObject): String {
         val raw = body.opt("version") as? String
-            ?: throw IllegalArgumentException("version must be text")
+            ?: throw IllegalArgumentException("version deve ser texto")
         val clean = raw.trim()
         if (!isSupportedReleaseVersion(clean)) {
-            throw IllegalArgumentException("Choose a supported Paper release version ($MIN_VERSION_STR or newer)")
+            throw IllegalArgumentException("Escolha uma versão de lançamento do Paper suportada ($MIN_VERSION_STR ou mais nova)")
         }
         return clean
     }
 
     /** Builds the Alpine install script for a validated [PaperBuild], keeping world data intact. */
     fun installBuildScript(build: PaperBuild): String {
-        require(isSupportedReleaseVersion(build.mcVersion)) { "Invalid Paper version: ${build.mcVersion}" }
-        require(build.build > 0 && build.stamp == "${build.mcVersion}-${build.build}") { "Invalid Paper build stamp" }
-        require(SHA256_RE.matches(build.sha256)) { "Invalid Paper SHA-256" }
-        require(DOWNLOAD_URL_RE.matches(build.downloadUrl)) { "Invalid Paper download URL" }
+        require(isSupportedReleaseVersion(build.mcVersion)) { "Versão do Paper inválida: ${build.mcVersion}" }
+        require(build.build > 0 && build.stamp == "${build.mcVersion}-${build.build}") { "Carimbo de compilação do Paper inválido" }
+        require(SHA256_RE.matches(build.sha256)) { "SHA-256 do Paper inválido" }
+        require(DOWNLOAD_URL_RE.matches(build.downloadUrl)) { "URL de download do Paper inválida" }
         require(build.javaMajor in SUPPORTED_JAVA_MAJORS) { "Unsupported Java runtime ${build.javaMajor}" }
-        require(build.javaPackage == "openjdk${build.javaMajor}-jre-headless") { "Invalid Java package ${build.javaPackage}" }
+        require(build.javaPackage == "openjdk${build.javaMajor}-jre-headless") { "Pacote Java inválido ${build.javaPackage}" }
         return """
             set -eu
             apk add --no-cache ${build.javaPackage} ca-certificates
@@ -391,17 +391,17 @@ object MinecraftCore {
         fun optBool(key: String): Boolean? {
             if (!body.has(key) || body.isNull(key)) return null
             return body.opt(key) as? Boolean
-                ?: throw IllegalArgumentException("$key must be true or false")
+                ?: throw IllegalArgumentException("$key deve ser true ou false")
         }
         fun optWholeInt(key: String): Int? {
             if (!body.has(key) || body.isNull(key)) return null
             val raw = body.opt(key)
             if (raw is Boolean || raw !is Number) {
-                throw IllegalArgumentException("$key must be a whole number")
+                throw IllegalArgumentException("$key deve ser um número inteiro")
             }
             val d = raw.toDouble()
             if (!d.isFinite() || d % 1.0 != 0.0 || d < Int.MIN_VALUE || d > Int.MAX_VALUE) {
-                throw IllegalArgumentException("$key must be a whole number")
+                throw IllegalArgumentException("$key deve ser um número inteiro")
             }
             return d.toInt()
         }
@@ -409,7 +409,7 @@ object MinecraftCore {
             !body.has("motd") -> null
             body.isNull("motd") -> ""
             else -> body.opt("motd") as? String
-                ?: throw IllegalArgumentException("Server name must be text")
+                ?: throw IllegalArgumentException("O nome do servidor deve ser texto")
         }
         fun optChoice(key: String, allowed: Set<String>, message: String): String? {
             if (!body.has(key) || body.isNull(key)) return null
@@ -538,11 +538,11 @@ object MinecraftCore {
     ): State {
         // Validate every field before touching the disk so a bad one never half-writes the folder.
         if (memoryMb != null && memoryMb !in MEMORY_MIN_MB..MEMORY_MAX_MB)
-            throw IllegalArgumentException("Memory must be between $MEMORY_MIN_MB and $MEMORY_MAX_MB MB")
+            throw IllegalArgumentException("A memória deve ficar entre $MEMORY_MIN_MB e $MEMORY_MAX_MB MB")
         if (players != null && players !in 1..PLAYERS_MAX)
-            throw IllegalArgumentException("Players must be between 1 and $PLAYERS_MAX")
+            throw IllegalArgumentException("Os jogadores devem ficar entre 1 e $PLAYERS_MAX")
         if (motd != null && cleanLineBreaks(motd).length > MOTD_MAX)
-            throw IllegalArgumentException("The server name must be $MOTD_MAX characters or fewer")
+            throw IllegalArgumentException("O nome do servidor deve ter no máximo $MOTD_MAX caracteres")
         if (performanceProfile != null && performanceProfile !in PERFORMANCE_PROFILES)
             throw IllegalArgumentException(PROFILE_ERROR)
         if (viewDistance != null && viewDistance !in VIEW_DISTANCE_MIN..VIEW_DISTANCE_MAX)
@@ -709,16 +709,16 @@ object MinecraftCore {
         val target = File(folder, if (enabled) jar else "$jar.disabled")
         if (!isInside(base, source) || !isInside(base, target)) throw IllegalArgumentException(PLUGIN_NAME_ERROR)
         if (target.isFile) return PluginInfo(jar, enabled, target.length())
-        if (!source.isFile) throw IllegalArgumentException("Plugin not found: $jar")
-        if (!source.renameTo(target)) throw IllegalArgumentException("Couldn't change the plugin state")
+        if (!source.isFile) throw IllegalArgumentException("Plugin não encontrado: $jar")
+        if (!source.renameTo(target)) throw IllegalArgumentException("Não foi possível mudar o estado do plugin")
         return PluginInfo(jar, enabled, target.length())
     }
 
     /** Validates `POST /api/modules/minecraft/plugin` and returns the plugin name and its state. */
     fun parsePluginToggle(body: JSONObject): Pair<String, Boolean> {
-        val name = body.opt("name") as? String ?: throw IllegalArgumentException("name must be text")
+        val name = body.opt("name") as? String ?: throw IllegalArgumentException("name deve ser texto")
         val enabled = body.opt("enabled") as? Boolean
-            ?: throw IllegalArgumentException("enabled must be true or false")
+            ?: throw IllegalArgumentException("enabled deve ser true ou false")
         return name to enabled
     }
 
@@ -789,7 +789,7 @@ object MinecraftCore {
             // A replaced plugin comes back enabled, so its stale disabled copy goes away.
             File(folder, "$name.disabled").delete()
             if (!temp.renameTo(target) && !(target.delete() && temp.renameTo(target))) {
-                throw IllegalArgumentException("Couldn't save the plugin")
+                throw IllegalArgumentException("Não foi possível salvar o plugin")
             }
             return PluginInfo(name, true, target.length())
         } finally {
@@ -811,15 +811,15 @@ object MinecraftCore {
         var removed: PluginInfo? = null
         if (enabled.isFile) {
             val size = enabled.length()
-            if (!enabled.delete()) throw IllegalArgumentException("Couldn't delete the plugin")
+            if (!enabled.delete()) throw IllegalArgumentException("Não foi possível apagar o plugin")
             removed = PluginInfo(jar, true, size)
         }
         if (disabled.isFile) {
             val size = disabled.length()
-            if (!disabled.delete()) throw IllegalArgumentException("Couldn't delete the plugin")
+            if (!disabled.delete()) throw IllegalArgumentException("Não foi possível apagar o plugin")
             if (removed == null) removed = PluginInfo(jar, false, size)
         }
-        return removed ?: throw IllegalArgumentException("Plugin not found: $jar")
+        return removed ?: throw IllegalArgumentException("Plugin não encontrado: $jar")
     }
 
     /** Validates `POST /api/modules/minecraft/plugin/delete` and returns the plugin name. */

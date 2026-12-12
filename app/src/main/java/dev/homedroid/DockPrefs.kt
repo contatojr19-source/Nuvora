@@ -96,7 +96,7 @@ class DockPrefs(ctx: Context) {
         get() = prefs.getBoolean("open_on_charge", false)
         set(v) = prefs.edit().putBoolean("open_on_charge", v).apply()
 
-    /** Whether the hint ("tap for controls…") has been shown. */
+    /** Whether the hint ("toque para os controles…") has been shown. */
     var hinted: Boolean
         get() = prefs.getBoolean("hinted", false)
         set(v) = prefs.edit().putBoolean("hinted", v).apply()

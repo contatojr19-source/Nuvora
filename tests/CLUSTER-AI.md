@@ -21,7 +21,7 @@ Android 10 and one current), both on 0.9.0, same Wi-Fi:
    Terminal, IPCam, AI). Open B's terminal through A; log out of A and check it closes.
 5. Turn B off or leave the Wi-Fi: it shows offline; the banner explains; switching back works.
    Change B's IP (reconnect Wi-Fi): A finds it again (mDNS) without re-pairing.
-6. Remove B from A: B forgets the cluster too. Pair again works.
+6. Remove B from A: B forgets the cluster too. Pareie de novo works.
 7. Move qBittorrent A → B with and without its library and with "remove from the old phone".
    Its settings arrive; a forced failure (turn B's Wi-Fi off mid-copy) turns it back on at A.
    Move a deployment; B builds it from Git.

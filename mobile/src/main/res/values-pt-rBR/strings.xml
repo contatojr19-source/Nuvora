@@ -10,7 +10,7 @@
     <string name="local_address">Endereço na rede local</string>
     <string name="local_address_hint">http://192.168.1.30:8800</string>
     <string name="remote_address">Endereço remoto (opcional)</string>
-    <string name="remote_address_hint">https://homedroid.taila3598c.ts.net</string>
+    <string name="remote_address_hint">https://nuvora.example.ts.net</string>
     <string name="test_connection">Testar conexão</string>
     <string name="testing">Testando…</string>
     <string name="connected_via_local">Conectado pela rede local</string>

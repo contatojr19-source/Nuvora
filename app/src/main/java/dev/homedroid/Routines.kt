@@ -109,28 +109,28 @@ class Routines(context: Context, private val ai: Ai) {
             try { read(s) } catch (e: Exception) { Section(label(s), "(couldn't read it: ${e.message ?: e.javaClass.simpleName})") }
         }
         if (sections.any { it.email } && !target.local && !r.optBoolean("cloudEmail")) {
-            throw IOException("This routine reads email, so it only uses a model on this phone. Allow cloud models for it, or pick a local model.")
+            throw IOException("Esta rotina lê e-mail, então ela só usa um modelo neste celular. Permita modelos na nuvem para ela, ou escolha um modelo local.")
         }
         // Map: shrink long sources first, so a small model's context holds them all.
         val parts = sections.map { s ->
             if (s.text.length <= 2500) s.title to s.text
             else s.title to ai.chat(model, messages(
-                "You condense source material for a personal briefing. Keep names, numbers and dates. Use only what is given.",
-                "Source: ${s.title}\n\n${s.text.take(9000)}\n\nList its most important points as at most 6 short bullet points.",
+                "Você resume material de fontes para um resumo pessoal, em português. Mantenha nomes, números e datas. Use só o que foi dado.",
+                "Fonte: ${s.title}\n\n${s.text.take(9000)}\n\nListe os pontos mais importantes em no máximo 6 tópicos curtos, em português.",
             ), 400).first
         }
         val material = parts.joinToString("\n\n") { (t, x) -> "## $t\n${x.take(3000)}" }.take(12000)
         val now = ZonedDateTime.now()
         val (text, used) = ai.chat(model, messages(
-            "You write short personal briefings from the material given. Use only that material and say when something is missing. " +
-                "Now is ${now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))}. " +
-                "Write plain text: short paragraphs or bullet points, no tables.",
+            "Você escreve resumos pessoais curtos a partir do material dado, em português. Use só esse material e diga quando faltar algo. " +
+                "Agora é ${now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.forLanguageTag("pt-BR")))}. " +
+                "Escreva em texto simples, em português: parágrafos curtos ou tópicos, sem tabelas.",
             // Material first, the request last: small on-phone models follow what they read last, and
             // with the request first a 0.5B model wrote only about the final section.
-            "$material\n\n---\nUsing every section above (${parts.joinToString { it.first }}): " +
-                r.optString("instruction").ifEmpty { "Brief me on what matters." },
+            "$material\n\n---\nUsando todas as seções acima (${parts.joinToString { it.first }}): " +
+                r.optString("instruction").ifEmpty { "Me passe um resumo do que importa." },
         ), 700)
-        if (text.isBlank()) throw IOException("The model returned no text")
+        if (text.isBlank()) throw IOException("O modelo não retornou texto")
         val brief = JSONObject().put("text", text).put("model", used.id).put("where", if (used.local) "local" else "cloud")
         used.note?.let { brief.put("note", it) }
         brief.put("delivery", deliver(r, text))
@@ -143,17 +143,17 @@ class Routines(context: Context, private val ai: Ai) {
 
     private fun label(s: JSONObject) = when (s.optString("type")) {
         "rss", "web" -> URL(s.optString("url")).host.removePrefix("www.")
-        "weather" -> "Weather"
-        "phone" -> "Phone"
-        "email" -> "Email"
-        else -> "Source"
+        "weather" -> "Clima"
+        "phone" -> "Celular"
+        "email" -> "E-mail"
+        else -> "Fonte"
     }
 
     private fun read(s: JSONObject): Section = when (s.optString("type")) {
         "rss" -> {
             val bytes = get(s.getString("url"))
             val items = RoutineText.feed(bytes)
-            if (items.isEmpty()) throw IOException("not a news feed")
+            if (items.isEmpty()) throw IOException("não é um feed de notícias")
             Section(label(s), items.joinToString("\n") { "- ${it.title}${if (it.summary.isNotEmpty()) ": ${it.summary}" else ""}" })
         }
         "web" -> {
@@ -163,15 +163,15 @@ class Routines(context: Context, private val ai: Ai) {
         "weather" -> {
             val q = "latitude=${s.getDouble("lat")}&longitude=${s.getDouble("lon")}&timezone=auto&forecast_days=1" +
                 "&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-            Section("Weather", RoutineText.weather(s.optString("place"), JSONObject(String(get("https://api.open-meteo.com/v1/forecast?$q")))))
+            Section("Clima", RoutineText.weather(s.optString("place"), JSONObject(String(get("https://api.open-meteo.com/v1/forecast?$q")))))
         }
-        "phone" -> Section("This phone", phoneStatus())
-        "email" -> Section("Unread email", mail().ifEmpty { "No unread email in the last ${prefs.getInt("email_hours", 12)} hours." }, email = true)
+        "phone" -> Section("Este celular", phoneStatus())
+        "email" -> Section("E-mail não lido", mail().ifEmpty { "Nenhum e-mail não lido nas últimas ${prefs.getInt("email_hours", 12)} horas." }, email = true)
         else -> throw IOException("unknown source")
     }
 
     private fun get(url: String): ByteArray {
-        require(url.startsWith("https://") || url.startsWith("http://")) { "only web addresses" }
+        require(url.startsWith("https://") || url.startsWith("http://")) { "só endereços web" }
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 20_000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Homedroid/0.9 (+https://github.com/sudiptacmd/homedroid)")
@@ -191,12 +191,12 @@ class Routines(context: Context, private val ai: Ai) {
         val d = Device(ctx)
         val daemons = ServerService.supervisor?.daemons.orEmpty()
         return buildString {
-            append("${d.model}, battery ${d.batteryPercent}%${if (d.charging) " (charging)" else ""}, ${d.batteryTempC} °C. ")
-            append("Free storage ${d.storageFreeMb / 1024} GB of ${d.storageTotalMb / 1024} GB, free memory ${d.ramFreeMb} MB. ")
-            append("Up ${d.uptimeS / 3600} hours. ")
+            append(${d.model}, bateria ${d.batteryPercent}%${if (d.charging) " (carregando)" else ""}, ${d.batteryTempC} °C. ")
+            append("Armazenamento livre ${d.storageFreeMb / 1024} GB de ${d.storageTotalMb / 1024} GB, memória livre ${d.ramFreeMb} MB. ")
+            append(Ligado há ${d.uptimeS / 3600} horas. ")
             val bad = daemons.filter { it.state != Supervisor.State.RUNNING || it.restarts > 0 }
-            append(if (bad.isEmpty()) "All ${daemons.size} services are running normally." else
-                "Services needing attention: " + bad.joinToString { "${it.spec.name} (${it.state.name.lowercase()}, ${it.restarts} restarts)" } + ".")
+            append(if (bad.isEmpty()) "Todos os ${daemons.size} serviços estão rodando normalmente." else
+                "Serviços precisando de atenção: " + bad.joinToString { "${it.spec.name} (${it.state.name.lowercase()}, ${it.restarts} reinicializações)" } + ".")
         }
     }
 
@@ -207,7 +207,7 @@ class Routines(context: Context, private val ai: Ai) {
         val host = prefs.getString("email_host", "").orEmpty()
         val user = prefs.getString("email_user", "").orEmpty()
         val pass = prefs.getString("email_password", "").orEmpty()
-        if (host.isEmpty() || user.isEmpty()) throw IOException("set up email in AI → Routines first")
+        if (host.isEmpty() || user.isEmpty()) throw IOException("configure o e-mail em IA → Rotinas primeiro")
         val since = ZonedDateTime.now().minusHours(prefs.getInt("email_hours", 12).toLong())
         return imap(host, prefs.getInt("email_port", 993), user, pass) { cmd ->
             cmd("EXAMINE INBOX")
@@ -219,7 +219,7 @@ class Routines(context: Context, private val ai: Ai) {
                     .firstOrNull { it.text.startsWith("* $id FETCH") } ?: return@mapNotNull null
                 val h = RoutineText.headers(res.literals.getOrNull(0)?.toString(Charsets.ISO_8859_1).orEmpty())
                 val body = RoutineText.body(res.literals.getOrNull(1) ?: ByteArray(0), h["content-type"].orEmpty(), h["content-transfer-encoding"].orEmpty())
-                "From: ${RoutineText.header(h["from"].orEmpty())}\nSubject: ${RoutineText.header(h["subject"].orEmpty())}\n" +
+                "De: ${RoutineText.header(h["from"].orEmpty())}\nAssunto: ${RoutineText.header(h["subject"].orEmpty())}\n" +
                     "Date: ${h["date"].orEmpty()}\n${RoutineText.clean(body).take(500)}"
             }.joinToString("\n\n")
         }
@@ -231,27 +231,27 @@ class Routines(context: Context, private val ai: Ai) {
         socket.use {
             socket.soTimeout = 20_000
             socket.startHandshake()
-            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, socket.session)) throw IOException("$host's certificate doesn't match its name")
+            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, socket.session)) throw IOException("o certificado de $host não confere com o nome dele")
             val input = socket.inputStream.buffered()
             val out = socket.outputStream
-            RoutineText.imapResponse(input)?.takeIf { it.text.startsWith("* OK") } ?: throw IOException("$host isn't an IMAP server")
+            RoutineText.imapResponse(input)?.takeIf { it.text.startsWith("* OK") } ?: throw IOException("$host não é um servidor IMAP")
             var n = 0
             fun cmd(c: String): List<RoutineText.ImapResponse> {
                 val tag = "h${++n}"
                 out.write("$tag $c\r\n".toByteArray()); out.flush()
                 val lines = mutableListOf<RoutineText.ImapResponse>()
                 while (true) {
-                    val r = RoutineText.imapResponse(input) ?: throw IOException("the mail server hung up")
+                    val r = RoutineText.imapResponse(input) ?: throw IOException("o servidor de e-mail desligou")
                     if (r.text.startsWith("$tag ")) {
                         if (!r.text.startsWith("$tag OK")) throw IOException(r.text.removePrefix("$tag ").take(200))
                         return lines
                     }
                     lines += r
-                    if (lines.size > 1000) throw IOException("too much from the mail server")
+                    if (lines.size > 1000) throw IOException("dados demais do servidor de e-mail")
                 }
             }
             try { cmd("LOGIN ${RoutineText.imapQuote(user)} ${RoutineText.imapQuote(pass)}") }
-            catch (e: IOException) { throw IOException("login failed (use an app password): ${e.message}") }
+            catch (e: IOException) { throw IOException("o login falhou (use uma senha de app): ${e.message}") }
             return block(::cmd).also { try { cmd("LOGOUT") } catch (_: IOException) {} }
         }
     }
@@ -261,29 +261,29 @@ class Routines(context: Context, private val ai: Ai) {
     /** Sends [text] where the routine asks; returns what happened per channel. */
     private fun deliver(r: JSONObject, text: String): JSONObject {
         val out = JSONObject()
-        val title = r.optString("name", "Homedroid brief")
+        val title = r.optString("name", "Resumo do Nuvora")
         fun attempt(name: String, block: () -> Unit) {
             out.put(name, try { block(); "sent" } catch (e: Exception) { "failed: ${e.message ?: e.javaClass.simpleName}" })
         }
         val speak = r.optString("speak")
         if (speak == "self") attempt("speak") { Speaker.say(ctx, text)?.let { throw IOException(it) } }
         else if (speak.isNotEmpty()) attempt("speak") {
-            val c = Cluster.instance ?: throw IOException("the cluster isn't running")
-            val p = c.state.peer(speak) ?: throw IOException("that phone left the cluster")
+            val c = Cluster.instance ?: throw IOException("o cluster não está em execução")
+            val p = c.state.peer(speak) ?: throw IOException("esse celular saiu do cluster")
             val (status, o) = c.peerJson(p, "POST", "/api/ai/speak", JSONObject().put("text", text))
             if (status != 200) throw IOException(o.optString("error", "${p.name} answered $status"))
         }
         if (r.optBoolean("ntfy")) attempt("ntfy") {
             val server = prefs.getString("ntfy_server", "https://ntfy.sh")!!.trimEnd('/')
-            val topic = prefs.getString("ntfy_topic", "").orEmpty().ifEmpty { throw IOException("set up ntfy first") }
+            val topic = prefs.getString("ntfy_topic", "").orEmpty().ifEmpty { throw IOException("configure o ntfy primeiro") }
             post("$server/${URLEncoder.encode(topic, "UTF-8")}", text.take(4000).toByteArray(), "text/plain",
                 buildMap {
-                    put("Title", title.filter { it.code in 32..126 }.ifEmpty { "Homedroid" })
+                    put("Title", title.filter { it.code in 32..126 }.ifEmpty { "Nuvora" })
                     prefs.getString("ntfy_token", "")?.takeIf { it.isNotEmpty() }?.let { put("Authorization", "Bearer $it") }
                 })
         }
         if (r.optBoolean("telegram")) attempt("telegram") {
-            val token = prefs.getString("telegram_token", "").orEmpty().ifEmpty { throw IOException("set up Telegram first") }
+            val token = prefs.getString("telegram_token", "").orEmpty().ifEmpty { throw IOException("configure o Telegram primeiro") }
             val body = JSONObject().put("chat_id", prefs.getString("telegram_chat", "")).put("text", "$title\n\n$text".take(4000))
             post("https://api.telegram.org/bot$token/sendMessage", body.toString().toByteArray(), "application/json")
         }
@@ -314,7 +314,7 @@ class Routines(context: Context, private val ai: Ai) {
         return when {
             r.method == "POST" && seg == listOf("speak") -> {
                 val text = body.optString("text").trim()
-                if (text.isEmpty() || text.length > 20_000) return Response.error(400, "Nothing to say")
+                if (text.isEmpty() || text.length > 20_000) return Response.error(400, "Nada a dizer")
                 Speaker.say(ctx, text)?.let { Response.error(409, it) } ?: Response.ok()
             }
             r.method == "GET" && seg == listOf("routines") -> Response.json(json())
@@ -322,15 +322,15 @@ class Routines(context: Context, private val ai: Ai) {
             r.method == "POST" && seg == listOf("routines", "settings") -> saveSettings(body)
             r.method == "POST" && seg == listOf("routines", "place") -> place(body.optString("name"))
             r.method == "POST" && seg.size == 3 && seg[0] == "routines" && seg[2] == "run" -> {
-                if (all().none { it.optString("id") == seg[1] }) return Response.error(404, "No such routine")
-                if (!ai.cfg.enabled) return Response.error(409, "Turn on AI first")
+                if (all().none { it.optString("id") == seg[1] }) return Response.error(404, "Rotina não encontrada")
+                if (!ai.cfg.enabled) return Response.error(409, "Ligue a IA primeiro")
                 enqueue(seg[1]); Response.ok()
             }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "routines" -> { save(all().filter { it.optString("id") != seg[1] }); Response.ok() }
             r.method == "GET" && seg == listOf("briefs") -> Response.json(JSONArray(briefs().take(50)))
             r.method == "DELETE" && seg == listOf("briefs") -> { saveBriefs(emptyList()); Response.ok() }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "briefs" -> { saveBriefs(briefs().filter { it.optString("id") != seg[1] }); Response.ok() }
-            else -> Response.error(404, "No such routines endpoint")
+            else -> Response.error(404, "Endpoint de rotinas não encontrado")
         }
     }
 
@@ -345,14 +345,14 @@ class Routines(context: Context, private val ai: Ai) {
             .put("telegram", JSONObject().put("chat", prefs.getString("telegram_chat", "")).put("hasToken", !prefs.getString("telegram_token", "").isNullOrEmpty())))
 
     private fun saveRoutine(b: JSONObject): Response {
-        val name = Peer.cleanName(b.optString("name")).ifEmpty { return Response.error(400, "Give the routine a name") }
-        val schedule = try { Schedule.from(b.optJSONObject("schedule") ?: JSONObject()) } catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid schedule") }
+        val name = Peer.cleanName(b.optString("name")).ifEmpty { return Response.error(400, "Dê um nome à rotina") }
+        val schedule = try { Schedule.from(b.optJSONObject("schedule") ?: JSONObject()) } catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Agendamento inválido") }
         val model = b.optString("model")
         try { AiCore.resolve(model, ai.cfg.providers, if (model.startsWith("local/")) model.removePrefix("local/") else null, true, false, "") }
-        catch (_: Exception) { return Response.error(400, "Pick a model for it") }
+        catch (_: Exception) { return Response.error(400, "Escolha um modelo para ela") }
         val sources = JSONArray()
         val given = b.optJSONArray("sources") ?: JSONArray()
-        if (given.length() !in 1..12) return Response.error(400, "Add 1 to 12 sources")
+        if (given.length() !in 1..12) return Response.error(400, "Adicione de 1 a 12 fontes")
         for (i in 0 until given.length()) {
             val s = given.getJSONObject(i)
             when (s.optString("type")) {
@@ -362,15 +362,15 @@ class Routines(context: Context, private val ai: Ai) {
                     sources.put(JSONObject().put("type", s.getString("type")).put("url", url))
                 }
                 "weather" -> {
-                    if (!s.has("lat") || !s.has("lon")) return Response.error(400, "Look up the weather place first")
+                    if (!s.has("lat") || !s.has("lon")) return Response.error(400, "Busque o local do clima primeiro")
                     sources.put(JSONObject().put("type", "weather").put("place", Peer.cleanName(s.optString("place"))).put("lat", s.getDouble("lat")).put("lon", s.getDouble("lon")))
                 }
                 "phone", "email" -> sources.put(JSONObject().put("type", s.getString("type")))
-                else -> return Response.error(400, "Unknown source")
+                else -> return Response.error(400, "Fonte desconhecida")
             }
         }
         val speak = b.optString("speak")
-        if (speak.isNotEmpty() && speak != "self" && Cluster.instance?.state?.peer(speak) == null) return Response.error(400, "Pick a phone in the cluster to speak on")
+        if (speak.isNotEmpty() && speak != "self" && Cluster.instance?.state?.peer(speak) == null) return Response.error(400, "Escolha um celular do cluster para falar")
         val list = all()
         val id = b.optString("id").takeIf { i -> list.any { it.optString("id") == i } } ?: System.currentTimeMillis().toString(36)
         val old = list.firstOrNull { it.optString("id") == id }
@@ -388,9 +388,9 @@ class Routines(context: Context, private val ai: Ai) {
         val e = prefs.edit()
         b.optJSONObject("email")?.let { m ->
             val host = m.optString("host").trim()
-            if (host.isNotEmpty() && !Peer.validHost(host)) return Response.error(400, "Enter the IMAP server, like imap.gmail.com")
+            if (host.isNotEmpty() && !Peer.validHost(host)) return Response.error(400, "Digite o servidor IMAP, como imap.gmail.com")
             val port = m.optInt("port", 993)
-            if (port !in 1..65535) return Response.error(400, "Invalid port")
+            if (port !in 1..65535) return Response.error(400, "Porta inválida")
             e.putString("email_host", host).putInt("email_port", port).putString("email_user", m.optString("user").trim())
                 .putInt("email_hours", m.optInt("hours", 12).coerceIn(1, 168))
             m.optString("password").takeIf { it.isNotEmpty() }?.let { e.putString("email_password", it) }
@@ -398,35 +398,35 @@ class Routines(context: Context, private val ai: Ai) {
         }
         b.optJSONObject("ntfy")?.let { m ->
             val server = m.optString("server", "https://ntfy.sh").trim().trimEnd('/').ifEmpty { "https://ntfy.sh" }
-            if (!AiCore.validBaseUrl(server)) return Response.error(400, "Enter the ntfy server address")
+            if (!AiCore.validBaseUrl(server)) return Response.error(400, "Digite o endereço do servidor ntfy")
             val topic = m.optString("topic").trim()
-            if (topic.isNotEmpty() && !Regex("[A-Za-z0-9_-]{1,64}").matches(topic)) return Response.error(400, "Topics use letters, digits, - and _")
+            if (topic.isNotEmpty() && !Regex("[A-Za-z0-9_-]{1,64}").matches(topic)) return Response.error(400, "Os tópicos usam letras, dígitos, - e _")
             e.putString("ntfy_server", server).putString("ntfy_topic", topic)
             m.optString("token").takeIf { it.isNotEmpty() }?.let { e.putString("ntfy_token", it) }
         }
         b.optJSONObject("telegram")?.let { m ->
             val chat = m.optString("chat").trim()
-            if (chat.isNotEmpty() && !Regex("-?\\d{1,20}|@[A-Za-z0-9_]{4,64}").matches(chat)) return Response.error(400, "Enter the chat id, like 123456789")
+            if (chat.isNotEmpty() && !Regex("-?\\d{1,20}|@[A-Za-z0-9_]{4,64}").matches(chat)) return Response.error(400, "Digite o ID da conversa, como 123456789")
             e.putString("telegram_chat", chat)
             m.optString("token").trim().takeIf { it.isNotEmpty() }?.let {
-                if (!Regex("\\d{5,15}:[A-Za-z0-9_-]{20,64}").matches(it)) return Response.error(400, "That bot token doesn't look right")
+                if (!Regex("\\d{5,15}:[A-Za-z0-9_-]{20,64}").matches(it)) return Response.error(400, "Esse token de bot não parece correto")
                 e.putString("telegram_token", it)
             }
         }
         e.commit()
         // Check the email login right away, so mistakes show now rather than at 7 am.
         if (b.optJSONObject("email")?.optString("host")?.isNotEmpty() == true) {
-            try { mail() } catch (ex: Exception) { return Response.error(400, "Saved, but reading email failed: ${ex.message}") }
+            try { mail() } catch (ex: Exception) { return Response.error(400, "Salvo, mas a leitura do e-mail falhou: ${ex.message}") }
         }
         return Response.ok()
     }
 
     /** Looks up a place name for the weather (Open-Meteo's geocoder). */
     private fun place(name: String): Response {
-        if (name.isBlank()) return Response.error(400, "Enter a town or city")
+        if (name.isBlank()) return Response.error(400, "Digite uma cidade")
         val o = try { JSONObject(String(get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=${URLEncoder.encode(name.trim(), "UTF-8")}"))) }
         catch (e: Exception) { return Response.error(502, "Couldn't look it up: ${e.message}") }
-        val p = o.optJSONArray("results")?.optJSONObject(0) ?: return Response.error(404, "No place called $name")
+        val p = o.optJSONArray("results")?.optJSONObject(0) ?: return Response.error(404, "Nenhum lugar chamado $name")
         return Response.json(JSONObject().put("place", listOf(p.optString("name"), p.optString("admin1"), p.optString("country")).filter { it.isNotEmpty() }.joinToString(", "))
             .put("lat", p.getDouble("latitude")).put("lon", p.getDouble("longitude")))
     }
@@ -447,7 +447,7 @@ object Speaker {
             latch.await(10, TimeUnit.SECONDS)
         }
         val t = tts
-        if (t == null || !ready) { tts?.shutdown(); tts = null; return "Text-to-speech isn't available on this phone; check its speech settings" }
+        if (t == null || !ready) { tts?.shutdown(); tts = null; return "A conversão de texto em fala não está disponível neste celular; veja as configurações de fala dele" }
         t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         val plain = text.replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ").replace(Regex("[*#`_>]+"), "")
             .replace(Regex("(?m)^\\s*[-•]\\s*"), "").trim()
@@ -460,7 +460,7 @@ object Speaker {
         }
         if (cur.isNotBlank()) chunks += cur.toString()
         chunks.forEachIndexed { i, c ->
-            if (t.speak(c, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "brief-$i") != TextToSpeech.SUCCESS) return "Speaking failed"
+            if (t.speak(c, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "brief-$i") != TextToSpeech.SUCCESS) return "A fala falhou"
         }
         return null
     }

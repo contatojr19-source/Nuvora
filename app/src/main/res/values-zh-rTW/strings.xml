@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Homedroid</string>
+    <string name="app_name">Nuvora</string>
     <!-- Kept for older layouts; the live screens use the keys below. -->
     <string name="start">啟動伺服器</string>
     <string name="stop">停止伺服器</string>
@@ -51,7 +51,7 @@
     <string name="label_apps">應用程式</string>
     <string name="label_settings">設定</string>
     <string name="label_dashboard">控制台</string>
-    <string name="label_lock">Homedroid</string>
+    <string name="label_lock">Nuvora</string>
     <string name="label_dock">Dock</string>
 
     <!-- Overview (landing screen). -->
@@ -103,7 +103,7 @@
     <string name="home_connect_wifi_share">連線至 Wi-Fi 才能分享網址</string>
     <string name="home_dashboard_address">控制台網址</string>
     <string name="home_share">分享</string>
-    <string name="home_share_text">Homedroid 控制台：%1$s</string>
+    <string name="home_share_text">Nuvora 控制台：%1$s</string>
     <string name="home_share_title">分享控制台</string>
     <string name="home_dashboard_login">控制台登入</string>
     <string name="home_dashboard_login_body">在其他裝置開啟控制台時，請使用此密碼登入。</string>
@@ -118,7 +118,7 @@
     <string name="home_restarting">正在重新啟動 %1$s…</string>
     <string name="home_camera_permission">允許相機和麥克風權限，才能從控制台使用相機</string>
     <string name="home_camera_error">相機無法啟動：%1$s</string>
-    <string name="home_standby_description">待機畫面。點選即可返回 Homedroid。</string>
+    <string name="home_standby_description">待機畫面。點選即可返回 Nuvora。</string>
     <string name="home_server_online">伺服器已上線 · 執行中 %1$d 項</string>
     <string name="home_server_starting">伺服器啟動中</string>
     <string name="home_server_off">伺服器已停止</string>
@@ -160,14 +160,14 @@
     <string name="service_ai">AI（llama.cpp）</string>
 
     <!-- App lock screen. -->
-    <string name="lock_title">Homedroid 已鎖定</string>
+    <string name="lock_title">Nuvora 已鎖定</string>
     <string name="lock_subtitle">輸入 PIN 碼以繼續。</string>
     <string name="lock_pin">PIN 碼</string>
     <string name="lock_wrong_pin">PIN 碼錯誤</string>
     <string name="lock_wait">PIN 碼錯誤次數過多。請在 %1$d 秒後再試。</string>
     <string name="lock_unlock">解鎖</string>
     <string name="lock_biometric">使用指紋或臉部辨識</string>
-    <string name="lock_biometric_title">解鎖 Homedroid</string>
+    <string name="lock_biometric_title">解鎖 Nuvora</string>
     <string name="lock_use_pin">使用 PIN 碼</string>
 
     <string name="settings_language">語言</string>
@@ -220,7 +220,7 @@
     <string name="settings_mcp_token_body">將其複製到 MCP 用戶端</string>
     <string name="settings_mcp_token">存取權杖</string>
     <string name="settings_app_lock">應用程式鎖定</string>
-    <string name="settings_app_lock_body">開啟 Homedroid 前要求輸入 PIN 碼。</string>
+    <string name="settings_app_lock_body">開啟 Nuvora 前要求輸入 PIN 碼。</string>
     <string name="settings_pin_lock">PIN 碼鎖定</string>
     <string name="settings_pin_lock_body">4 到 8 位數</string>
     <string name="settings_change_pin">變更 PIN 碼</string>
@@ -253,7 +253,8 @@
     <string name="settings_about">關於</string>
     <string name="settings_updates">應用程式更新</string>
     <string name="settings_updates_body">檢查更新或安裝 APK</string>
-    <string name="settings_version">Homedroid %1$s\n讓舊手機變成家用伺服器。</string>
+    <string name="settings_version">Nuvora %1$s\n您家庭的私人雲端。</string>
+    <string name="settings_credits">基於 Homedroid（GPL-3.0）。</string>
     <string name="settings_burn_in_on_body">總覽畫面閒置時會變成暗色時鐘，每分鐘移動一次</string>
     <string name="settings_burn_in_off_body">關閉：螢幕開啟時，總覽畫面保持原樣</string>
     <string name="settings_minutes_short">%1$d 分鐘</string>
@@ -269,7 +270,7 @@
     <string name="settings_mcp_no_ip">已啟動 · 請連線至 Wi-Fi 才能使用</string>
     <string name="settings_mcp_write_body">助理可以重新啟動服務、重新部署及喚醒裝置</string>
     <string name="settings_mcp_readonly_body">唯讀：助理可以查看，但無法變更任何內容</string>
-    <string name="settings_battery_ok">Homedroid 的電池最佳化已關閉</string>
+    <string name="settings_battery_ok">Nuvora 的電池最佳化已關閉</string>
     <string name="settings_battery_action">請允許在背景執行，讓螢幕關閉時伺服器仍持續運作</string>
     <string name="settings_allowed">已允許</string>
     <string name="settings_action_needed">需要處理</string>
@@ -280,8 +281,8 @@
     <string name="settings_repeater_details">網路：%1$s\n密碼片語：%2$s\nProxy：%3$s\nSOCKS5：%4$s\n自動設定：%5$s\n\n網頁控制台（Modules → Wi-Fi repeater）提供 QR code，以及各裝置的逐步說明。</string>
     <string name="settings_ssh_port_sheet_body">手機上的其他 SSH 伺服器（例如 Termux）可能已使用 %1$d。</string>
     <string name="settings_port">連接埠</string>
-    <string name="settings_port_support">1024–65535。Homedroid 使用 8080、8800 和 8801。</string>
-    <string name="settings_port_error">請選擇 1024 到 65535 之間且未被 Homedroid 使用的連接埠</string>
+    <string name="settings_port_support">1024–65535。Nuvora 使用 8080、8800 和 8801。</string>
+    <string name="settings_port_error">請選擇 1024 到 65535 之間且未被 Nuvora 使用的連接埠</string>
     <string name="settings_port_taken">手機上的其他應用程式已在使用連接埠 %1$d</string>
     <string name="settings_ssh_port_changed">SSH 現在使用連接埠 %1$d</string>
     <string name="settings_restarting_suffix">。正在重新啟動服務。</string>
@@ -310,7 +311,7 @@
     <string name="settings_new_token_body">目前使用此權杖的助理將無法繼續運作，直到你提供新權杖。</string>
     <string name="settings_new_token_made">已建立新權杖</string>
     <string name="settings_set_pin">設定 PIN 碼</string>
-    <string name="settings_pin_sheet_body">請使用 4 到 8 位數。開啟這支手機上的 Homedroid 時需要輸入。</string>
+    <string name="settings_pin_sheet_body">請使用 4 到 8 位數。開啟這支手機上的 Nuvora 時需要輸入。</string>
     <string name="settings_current_pin">目前的 PIN 碼</string>
     <string name="settings_new_pin">新的 PIN 碼</string>
     <string name="settings_confirm_pin">確認新的 PIN 碼</string>
@@ -322,7 +323,7 @@
     <string name="settings_pin_changed">PIN 碼已變更</string>
     <string name="settings_app_lock_on">應用程式鎖定已啟用</string>
     <string name="settings_lock_off_title">要關閉應用程式鎖定嗎？</string>
-    <string name="settings_lock_off_body">請輸入 PIN 碼以確認。關閉後，任何拿到這支手機的人都能開啟 Homedroid。</string>
+    <string name="settings_lock_off_body">請輸入 PIN 碼以確認。關閉後，任何拿到這支手機的人都能開啟 Nuvora。</string>
     <string name="settings_pin">PIN 碼</string>
     <string name="settings_turn_off">關閉</string>
     <string name="settings_app_lock_off">應用程式鎖定已關閉</string>
@@ -383,7 +384,7 @@
     <string name="minecraft_version_fetch_failed">無法載入 Paper 版本（%1$s）</string>
     <string name="minecraft_version_switching">正在將伺服器切換至 Paper %1$s…</string>
     <string name="minecraft_version_confirm_title">要將伺服器切換至 Paper %1$s 嗎？</string>
-    <string name="minecraft_version_confirm_message">Homedroid 會下載 Paper %1$s 和所需的 Java 執行環境，並保留現有世界和設定。</string>
+    <string name="minecraft_version_confirm_message">Nuvora 會下載 Paper %1$s 和所需的 Java 執行環境，並保留現有世界和設定。</string>
     <string name="minecraft_version_downgrade_title">要降級至 Paper %1$s 嗎？</string>
     <string name="minecraft_version_downgrade_message">在 Minecraft 資料夾中找到既有世界。使用 %1$s 儲存的世界，在降級至 %2$s 後可能無法正常載入。</string>
     <string name="minecraft_version_confirm_action">切換版本</string>
@@ -478,7 +479,7 @@
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>
     <string name="module_audiobookshelf_library">有聲書媒體庫</string>
     <string name="module_audiobookshelf_resources">直接播放只會用到少量 CPU。掃描媒體庫與轉換音訊時可能會用得更多。</string>
-    <string name="module_audiobookshelf_notice_local_setup">需要完成首次設定：在 Homedroid 中建立管理員登入資料前，連接埠 13378 會保持關閉。</string>
+    <string name="module_audiobookshelf_notice_local_setup">需要完成首次設定：在 Nuvora 中建立管理員登入資料前，連接埠 13378 會保持關閉。</string>
     <string name="module_audiobookshelf_notice_lan_ready">已建立管理員帳戶；現在可以從你的網路連線到 Audiobookshelf。</string>
     <string name="apps_setup_login">設定登入資料</string>
     <string name="apps_setup_notice">請立即完成設定：第一個開啟 %1$s 的人會成為管理員。請先開啟並建立您的帳號，以免網路上的其他人搶先。</string>

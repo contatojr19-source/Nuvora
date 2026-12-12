@@ -38,13 +38,13 @@ class NetworkDiscovery(private val ctx: Context) {
             .put("found", d.at >= (current?.started ?: 0)) }))
 
     @Synchronized fun scan() {
-        check(current?.active != true) { "Discovery is already running" }
+        check(current?.active != true) { "A descoberta já está em andamento" }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val network = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
             ?: cm.activeNetwork
         val lp = network?.let(cm::getLinkProperties)
         val address = lp?.linkAddresses?.firstOrNull { it.address is Inet4Address && !it.address.isLoopbackAddress }
-        require(address != null) { "No local IPv4 network is available" }
+        require(address != null) { "Nenhuma rede IPv4 local está disponível" }
         // On a wider LAN, survey only the phone's /24; never follow routes to another subnet.
         val hosts = NetworkCore.subnet("${address!!.address.hostAddress}/${address.prefixLength.coerceAtLeast(24)}")
         val scan = Scan(network)

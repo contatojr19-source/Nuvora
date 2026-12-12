@@ -86,7 +86,7 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
      * @throws IllegalStateException quando não dá para criar a pasta no HD.
      */
     fun setup(name: String, email: String, password: String, hdUuid: String, hdRootPath: String): String {
-        check(!isSetupDone()) { "Nuvora setup is already done" }
+        check(!isSetupDone()) { "A configuração do Nuvora já foi feita" }
         val errors = NuvoraSetupCore.validateSetupPayload(
             name = name,
             email = email,
@@ -96,14 +96,14 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
             nameValidator = { candidate ->
                 val trimmed = candidate.trim()
                 when {
-                    trimmed.isEmpty() -> "Enter a name"
-                    trimmed.length > NuvoraAuthCore.MAX_NAME_LENGTH -> "Name must be 64 characters or fewer"
-                    !NuvoraAuthCore.validateName(candidate) -> "Name contains invalid control characters"
+                    trimmed.isEmpty() -> "Digite um nome"
+                    trimmed.length > NuvoraAuthCore.MAX_NAME_LENGTH -> "O nome deve ter no máximo 64 caracteres"
+                    !NuvoraAuthCore.validateName(candidate) -> "O nome contém caracteres de controle inválidos"
                     else -> null
                 }
             },
             emailValidator = { candidate ->
-                if (NuvoraAuthCore.validateEmail(candidate)) null else "Enter a valid email address"
+                if (NuvoraAuthCore.validateEmail(candidate)) null else "Digite um endereço de e-mail válido"
             },
             passwordValidator = { candidate ->
                 NuvoraAuthCore.validatePassword(candidate, NuvoraAuthCore.ADMIN_MIN_PASSWORD_LENGTH)
@@ -118,20 +118,20 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
         }
         val volume = volumes.first { it.uuid.equals(hdUuid.trim(), ignoreCase = true) }
         val volumeRoot = findVolumeRoot(volume.uuid)
-            ?: throw IllegalArgumentException("Selected drive was not found")
+            ?: throw IllegalArgumentException("A unidade selecionada não foi encontrada")
         if (hdRootPath.isNotBlank()) {
             val given = File(hdRootPath)
             val givenCanonical = runCatching { given.canonicalFile }.getOrDefault(given.absoluteFile)
             val volumeCanonical = runCatching { volumeRoot.canonicalFile }.getOrDefault(volumeRoot.absoluteFile)
             val sameVolume = givenCanonical == volumeCanonical ||
                 given.name.equals(volume.uuid, ignoreCase = true)
-            require(sameVolume) { "Selected drive path does not match the selected drive" }
+            require(sameVolume) { "O caminho da unidade selecionada não confere com a unidade selecionada" }
         }
 
         val nuvoraRoot = File(volumeRoot, NUVORA_DIR_NAME)
         // Só criar a pasta (e o marcador): nunca formatar, nunca apagar nada.
         check(nuvoraRoot.mkdirs() || nuvoraRoot.isDirectory) {
-            "Could not create the Nuvora folder on the selected drive"
+            "Não foi possível criar a pasta do Nuvora na unidade selecionada"
         }
         runCatching { File(nuvoraRoot, MARKER_FILENAME).createNewFile() }
 
@@ -143,7 +143,7 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
         val normalizedEmail = NuvoraAuthCore.normalizeEmail(email)
         store.tx { s ->
             val existing = s.scalarLong("SELECT COUNT(*) FROM users WHERE email = ?", normalizedEmail) ?: 0L
-            require(existing == 0L) { "An account with this email already exists" }
+            require(existing == 0L) { "Já existe uma conta com este e-mail" }
             s.exec(
                 "INSERT INTO users(id, email, name, role, password_hash, quota_bytes, used_bytes, " +
                     "created_at, updated_at, disabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

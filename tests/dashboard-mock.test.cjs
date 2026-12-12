@@ -229,19 +229,19 @@ test('the Paper server settings and version picker follow the Minecraft module',
   assert.equal(mc.server.memoryMb, 1536);
   // The optimization knobs, the resource pack and the profile follow MinecraftCore.parsePatch/apply.
   for (const [patch, message] of [
-    [{performanceProfile: 'x'}, 'The performance profile must be low-ram, balanced or custom'],
-    [{viewDistance: 11}, 'View distance must be between 2 and 10'],
-    [{viewDistance: 5.5}, 'View distance must be between 2 and 10'],
-    [{simulationDistance: 9}, 'Simulation distance must be between 2 and 8'],
-    [{allowNether: 'yes'}, 'allowNether must be true or false'],
-    [{networkCompressionThreshold: 5}, 'Network compression must be -1 or between 64 and 1024'],
-    [{networkCompressionThreshold: 2048}, 'Network compression must be -1 or between 64 and 1024'],
-    [{gcProfile: 'x'}, 'The GC profile must be default or low-ram-g1gc'],
-    [{entityDensity: 'x'}, 'Entity density must be minimal, reduced or default'],
-    [{requireResourcePack: 'yes'}, 'requireResourcePack must be true or false'],
-    [{resourcePack: 'ftp://x'}, 'The resource pack link must start with http:// or https:// and be 512 characters or fewer'],
-    [{resourcePackSha1: 'zz'}, 'The resource pack SHA-1 must be 40 lowercase hex characters'],
-    [{resourcePackPrompt: 'x'.repeat(121)}, 'The resource pack prompt must be 120 characters or fewer'],
+    [{performanceProfile: 'x'}, 'O perfil de desempenho deve ser low-ram, balanced ou custom'],
+    [{viewDistance: 11}, 'A distância de visão deve ficar entre 2 e 10'],
+    [{viewDistance: 5.5}, 'A distância de visão deve ficar entre 2 e 10'],
+    [{simulationDistance: 9}, 'A distância de simulação deve ficar entre 2 e 8'],
+    [{allowNether: 'yes'}, 'allowNether deve ser true ou false'],
+    [{networkCompressionThreshold: 5}, 'A compressão de rede deve ser -1 ou ficar entre 64 e 1024'],
+    [{networkCompressionThreshold: 2048}, 'A compressão de rede deve ser -1 ou ficar entre 64 e 1024'],
+    [{gcProfile: 'x'}, 'O perfil de GC deve ser default ou low-ram-g1gc'],
+    [{entityDensity: 'x'}, 'A densidade de entidades deve ser minimal, reduced ou default'],
+    [{requireResourcePack: 'yes'}, 'requireResourcePack deve ser true ou false'],
+    [{resourcePack: 'ftp://x'}, 'O link do pacote de recursos deve começar com http:// ou https:// e ter no máximo 512 caracteres'],
+    [{resourcePackSha1: 'zz'}, 'O SHA-1 do pacote de recursos deve ter 40 caracteres hexadecimais minúsculos'],
+    [{resourcePackPrompt: 'x'.repeat(121)}, 'O aviso do pacote de recursos deve ter no máximo 120 caracteres'],
   ]) {
     const refused = await f.request('modules/minecraft/server', 'POST', patch);
     assert.equal(refused.status, 400, JSON.stringify(patch));
@@ -276,11 +276,11 @@ test('the Paper server settings and version picker follow the Minecraft module',
   const disabledPlugin = await f.request('modules/minecraft/plugin', 'POST', {name: 'WorldEdit.jar.disabled', enabled: false});
   assert.equal(disabledPlugin.data.plugin.enabled, false);
   for (const [body, message] of [
-    [{name: 'WorldEdit.jar', enabled: 'yes'}, 'enabled must be true or false'],
-    [{name: 42, enabled: true}, 'name must be text'],
-    [{name: 'Nope.jar', enabled: true}, 'Plugin not found: Nope.jar'],
-    [{name: '../evil.jar', enabled: true}, 'Plugin name must be a .jar file name'],
-    [{name: 'notes.txt', enabled: true}, 'Plugin name must be a .jar file name'],
+    [{name: 'WorldEdit.jar', enabled: 'yes'}, 'enabled deve ser true ou false'],
+    [{name: 42, enabled: true}, 'name deve ser texto'],
+    [{name: 'Nope.jar', enabled: true}, 'Plugin não encontrado: Nope.jar'],
+    [{name: '../evil.jar', enabled: true}, 'O nome do plugin deve ser um nome de arquivo .jar'],
+    [{name: 'notes.txt', enabled: true}, 'O nome do plugin deve ser um nome de arquivo .jar'],
   ]) {
     const refused = await f.request('modules/minecraft/plugin', 'POST', body);
     assert.equal(refused.status, 400, JSON.stringify(body));
@@ -341,11 +341,11 @@ test('plugin uploads and removals round-trip through the mock like the real rout
   assert.equal(replaced.data.plugins.filter(pl => pl.name === 'Uploaded.jar').length, 1);
   // Traversal, text files and non-ZIP bytes are refused the way MinecraftCore.savePlugin refuses them.
   for (const [route, bytes, message] of [
-    ['modules/minecraft/plugin/upload?name=../evil.jar', jar, 'Plugin name must be a .jar file name'],
-    ['modules/minecraft/plugin/upload?name=notes.txt', jar, 'Plugin name must be a .jar file name'],
-    ['modules/minecraft/plugin/upload', jar, 'Plugin name must be a .jar file name'],
-    ['modules/minecraft/plugin/upload?name=Fake.jar', Buffer.from('not a jar'), "That file isn't a plugin .jar"],
-    ['modules/minecraft/plugin/upload?name=Empty.jar', Buffer.alloc(0), "That file isn't a plugin .jar"],
+    ['modules/minecraft/plugin/upload?name=../evil.jar', jar, 'O nome do plugin deve ser um nome de arquivo .jar'],
+    ['modules/minecraft/plugin/upload?name=notes.txt', jar, 'O nome do plugin deve ser um nome de arquivo .jar'],
+    ['modules/minecraft/plugin/upload', jar, 'O nome do plugin deve ser um nome de arquivo .jar'],
+    ['modules/minecraft/plugin/upload?name=Fake.jar', Buffer.from('not a jar'), "Esse arquivo não é um .jar de plugin"],
+    ['modules/minecraft/plugin/upload?name=Empty.jar', Buffer.alloc(0), "Esse arquivo não é um .jar de plugin"],
   ]) {
     const refused = await f.upload(route, bytes);
     assert.equal(refused.status, 400, route);
@@ -356,7 +356,7 @@ test('plugin uploads and removals round-trip through the mock like the real rout
   // The server payload and the plugins list agree on what survived.
   const listed = (await f.request('modules/minecraft/server')).data;
   assert.deepEqual(listed.plugins.map(pl => pl.name), ['EssentialsX.jar', 'WorldEdit.jar', 'Uploaded.jar']);
-  // Removing one answers with the deleted row and the remaining list.
+  // Removendo one answers with the deleted row and the remaining list.
   const removed = await f.request('modules/minecraft/plugin/delete', 'POST', {name: 'Uploaded.jar'});
   assert.equal(removed.status, 200);
   assert.deepEqual(removed.data.deleted, {name: 'Uploaded.jar', enabled: true, sizeBytes: jar.length});
@@ -369,11 +369,11 @@ test('plugin uploads and removals round-trip through the mock like the real rout
   assert.equal(disabled.data.restart, false);
   assert.deepEqual(disabled.data.plugins.map(pl => pl.name), ['EssentialsX.jar']);
   for (const [body, message] of [
-    [{name: 'Missing.jar'}, 'Plugin not found: Missing.jar'],
-    [{name: '../evil.jar'}, 'Plugin name must be a .jar file name'],
-    [{name: 'notes.txt'}, 'Plugin name must be a .jar file name'],
-    [{name: ''}, 'name must be text'],
-    [{name: 42}, 'name must be text'],
+    [{name: 'Missing.jar'}, 'Plugin não encontrado: Missing.jar'],
+    [{name: '../evil.jar'}, 'O nome do plugin deve ser um nome de arquivo .jar'],
+    [{name: 'notes.txt'}, 'O nome do plugin deve ser um nome de arquivo .jar'],
+    [{name: ''}, 'name deve ser texto'],
+    [{name: 42}, 'name deve ser texto'],
   ]) {
     const refused = await f.request('modules/minecraft/plugin/delete', 'POST', body);
     assert.equal(refused.status, 400, JSON.stringify(body));
@@ -431,7 +431,7 @@ test('fireshare keeps its connection credentials out of polled status and serves
   assert.equal(mod.hasConnection, true);
   assert.equal(mod.openable, true);
   assert.equal(mod.password, undefined);
-  assert.equal(mod.storageLabel, 'Video library');
+  assert.equal(mod.storageLabel, 'Biblioteca de vídeos');
   const connection = await f.request(route);
   assert.equal(connection.status, 200);
   assert.equal(connection.headers.get('cache-control'), 'no-store');
@@ -443,7 +443,7 @@ test('romm runs as one card over five supervised processes', async t => {
   const before = (await f.request('modules')).data.apps.find(a => a.id === 'romm');
   assert.equal(before.installed, false);
   assert.equal(before.port, 8095);
-  assert.equal(before.storageLabel, 'Game library');
+  assert.equal(before.storageLabel, 'Biblioteca de jogos');
   assert.equal((await f.request('modules/romm/connection')).status, 404);
   assert.equal((await f.request('modules/romm/install', 'POST')).status, 200);
   await f.waitFor('job', data => !data.running);
@@ -461,10 +461,10 @@ test('mock serves a redacted plain-text diagnostics report as a download, for th
   const res = await get('diagnostics');
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /^text\/plain; charset=utf-8/);
-  assert.match(res.headers.get('content-disposition'), /^attachment; filename="homedroid-diagnostics-\d{8}-\d{6}\.txt"$/);
+  assert.match(res.headers.get('content-disposition'), /^attachment; filename="nuvora-diagnostico-\d{8}-\d{6}\.txt"$/);
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const text = await res.text();
-  for (const heading of ['== App ==', '== Device ==', '== Server ==', '== Modules ==', '== Job ==', '== Services ==', '== Cloudflare solver log ==']) assert.ok(text.includes(heading), heading);
+  for (const heading of ['== App ==', '== Device ==', '== Server ==', '== Modules ==', '== Job ==', '== Services ==', '== Registro do resolvedor da Cloudflare ==']) assert.ok(text.includes(heading), heading);
   assert.match(text, /^Homedroid diagnostics\nGenerated: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
   assert.match(text, /-- sshd: running, 0 restarts --\n {2}\S/);
   assert.doesNotMatch(text, /Bearer demo|password=|rpc-secret/i);
@@ -477,7 +477,7 @@ test('mock serves a redacted plain-text diagnostics report as a download, for th
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);
-  const started = (await f.request('job')).data; assert.equal(started.running, true); assert.match(started.title, /Updating Jellyfin/);
+  const started = (await f.request('job')).data; assert.equal(started.running, true); assert.match(started.title, /Atualizando Jellyfin/);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 409);
   const finished = await f.waitFor('job', data => !data.running);
   assert.ok(finished.log.includes('Done'));
@@ -501,8 +501,8 @@ test('module check-updates and update-all update only eligible outdated apps seq
   assert.equal((await f.request('modules/update-all', 'POST', {})).status, 409);
   assert.equal((await f.request('modules/check-updates', 'POST')).status, 409);
   const after = await f.waitFor('modules', data => !data.job.running);
-  assert.ok(after.job.log.some(l => l.includes('Updating (1/2): Jellyfin')));
-  assert.ok(after.job.log.some(l => l.includes('Updating (2/2): AdGuard Home')));
+  assert.ok(after.job.log.some(l => l.includes('Atualizando (1/2): Jellyfin')));
+  assert.ok(after.job.log.some(l => l.includes('Atualizando (2/2): AdGuard Home')));
   assert.equal(after.apps.find(a => a.id === 'jellyfin').update.status, 'current');
   assert.equal(after.apps.find(a => a.id === 'adguard').update.status, 'current');
   assert.equal(after.apps.find(a => a.id === 'homeassistant').update.status, 'error');
@@ -559,7 +559,7 @@ test('mock network jobs, AI streaming/downloads/routines and deployments complet
   const previousBrief = (await f.request('ai/briefs')).data[0]?.id;
   assert.equal((await f.request(`ai/routines/${id}/run`, 'POST')).status, 200);
   const briefs = await waitFor('ai/briefs', data => data[0] && data[0].id !== previousBrief);
-  assert.match(briefs[0].text, /Demo brief/);
+  assert.match(briefs[0].text, /Resumo de demonstração/);
   assert.equal((await f.request('deploys', 'POST', {name: 'test', repo: 'https://example.com/test', port: 3300, runtime: 'node', env: {}})).status, 200);
   await waitFor('deploys', data => data.find(d => d.id === 'test')?.commit);
 });
@@ -568,10 +568,10 @@ test('mock refuses to delete a library without the typed confirmation word', asy
   for (const [action, body] of [['remove', {deleteData: true, deleteLibrary: true}], ['clear', {deleteLibrary: true}],
     ['remove', {deleteLibrary: true, confirmLibrary: 'yes'}], ['clear', {deleteLibrary: true, confirmLibrary: ''}]]) {
     const r = await f.request(`modules/jellyfin/${action}`, 'POST', body);
-    assert.equal(r.status, 400, `${action} ${JSON.stringify(body)}`); assert.match(r.data.error, /Type "delete"/);
+    assert.equal(r.status, 400, `${action} ${JSON.stringify(body)}`); assert.match(r.data.error, /Digite "apagar"/);
   }
   assert.equal((await f.request('job')).data.running, false);
-  assert.equal((await f.request('modules/jellyfin/clear', 'POST', {deleteLibrary: true, confirmLibrary: ' Delete '})).status, 200);
+  assert.equal((await f.request('modules/jellyfin/clear', 'POST', {deleteLibrary: true, confirmLibrary: ' Apagar '})).status, 200);
 });
 test('mock includes Vaultwarden and supports installing, running, notice and logs', async t => {
   const f = await fixture(t);
@@ -586,7 +586,7 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   const after = (await f.request('modules')).data.apps.find(a => a.id === 'vaultwarden');
   assert.equal(after.installed, true);
   assert.ok(['starting', 'running'].includes(after.state));
-  assert.match(after.notice, /HTTPS required/);
+  assert.match(after.notice, /HTTPS obrigatório/);
   assert.match(after.notice, /\/var\/lib\/vaultwarden\/\.admin-token/);
   assert.doesNotMatch(after.notice, /VwDemoToken/);
   const logs = await f.request('services/vaultwarden/logs');
@@ -601,7 +601,7 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
   assert.equal(before.installed, false);
   assert.equal(before.port, 13378);
   assert.equal(before.openable, true);
-  assert.equal(before.storageLabel, 'Audiobook library');
+  assert.equal(before.storageLabel, 'Biblioteca de audiolivros');
   assert.deepEqual(before.sharedWith, []);
   assert.deepEqual(before.services, ['audiobookshelf-server']);
   assert.equal((await f.request('files/audiobookshelf')).status, 404);
@@ -612,7 +612,7 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
   assert.equal((await f.request('files/audiobookshelf')).status, 200);
   assert.ok(['starting', 'running'].includes(pending.state));
   assert.deepEqual(pending.loginSetup, {pending: true, localOnly: true});
-  assert.match(pending.notice, /port 13378 stays closed/);
+  assert.match(pending.notice, /a porta 13378 fica fechada/);
 
   // Unauthenticated request to setup-login must be rejected
   const unauth = await fetch(`${f.base}/api/modules/audiobookshelf/setup-login`, {
@@ -645,7 +645,7 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
   assert.equal(ok.data.ready, true);
   const configured = await find();
   assert.equal(configured.loginSetup, undefined);
-  assert.match(configured.notice, /reachable on your network/);
+  assert.match(configured.notice, /já está acessível na sua rede/);
 
   // Duplicate setup rejected with 409
   const dup = await f.request('modules/audiobookshelf/setup-login', 'POST', {
@@ -677,7 +677,7 @@ test('mock marks aria2 as not openable before and after install', async t => {
   assert.ok(['starting', 'running'].includes(after.state));
 });
 
-test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
+test('the Resolvedor da Cloudflare module can be turned on and off like the other built-in modules', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.core.find(m => m.id === 'solver');
   const before = await find();
@@ -695,7 +695,7 @@ test('the Cloudflare solver module can be turned on and off like the other built
   assert.equal((await f.request('modules/solver/install', 'POST', {})).status, 400, 'a built-in module can only be turned on or off');
 });
 
-test('the Cloudflare solver has its own log for the Logs button', async t => {
+test('the Resolvedor da Cloudflare has its own log for the Logs button', async t => {
   const f = await fixture(t);
   assert.deepEqual((await f.request('services/solver/logs')).data.lines, [], 'nothing while it is off');
   await f.request('modules/solver/enable', 'POST', {});
@@ -726,9 +726,9 @@ test('Tailscale app routes are saved per phone, validated, and dropped when an a
   // Only two public app routes fit on 8443 and 10000.
   const tooMany = await f.request('tailscale', 'POST', {appRoutes: {jellyfin: 'funnel', qbittorrent: 'funnel', adguard: 'funnel'}});
   assert.equal(tooMany.status, 400);
-  assert.match(tooMany.data.error, /Only two public app routes fit \(ports 8443 and 10000\)/);
+  assert.match(tooMany.data.error, /Só cabem duas rotas públicas de app \(portas 8443 e 10000\)/);
 
-  // Removing the app takes its route with it, so nothing lingers for an app that is gone.
+  // Removendo the app takes its route with it, so nothing lingers for an app that is gone.
   await f.request('modules/qbittorrent/remove', 'POST', {});
   const modules = await f.waitFor('modules', d => d.apps.every(a => a.id !== 'qbittorrent' || !a.installed));
   assert.ok(modules.apps.some(a => a.id === 'qbittorrent' && !a.installed));

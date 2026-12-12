@@ -141,7 +141,7 @@ before(async () => {
   await serve(7878, arr('radarr', 'v3', 'movieCategory', stores.radarr));
   await serve(8989, arr('sonarr', 'v3', 'tvCategory', stores.sonarr));
   await serve(9696, arr('prowlarr', 'v1', 'category', stores.prowlarr));
-  // qBittorrent's Web UI: everything, this phone included, must log in first.
+  // qBittorrent's Web UI: everything, this phone included, must faça login primeiro.
   fs.mkdirSync(path.join(root, 'var/lib/qbittorrent'), {recursive: true});
   fs.writeFileSync(path.join(root, 'var/lib/qbittorrent/.homedroid-webui'), QBT_PASSWORD);
   await serve(8081, (req, body, raw) => {
@@ -281,15 +281,15 @@ test('the aria2 module is set up like the other torrent client', () => {
   assert.match(app.install, /^dir=\/media\/Downloads$/m);
   assert.match(app.install, /^rpc-listen-port=6800$/m);
   assert.match(app.install, /^rpc-secret=\$secret$/m);
-  assert.match(app.install, /echo "RPC secret: /);
-  assert.ok(new RegExp(app.notice.pattern).test('RPC secret: 0123abcd'), 'the notice finds the secret in the log');
+  assert.match(app.install, /echo "Segredo RPC: /);
+  assert.ok(new RegExp(app.notice.pattern).test('Segredo RPC: 0123abcd'), 'the notice finds the secret in the log');
   // Jellyfin's Downloads library appears with either torrent client, whichever is installed last.
   for (const id of ['jellyfin', 'qbittorrent', 'aria2']) {
     assert.match(catalog.find(a => a.id === id).install, /\{ \[ -x \/usr\/bin\/qbittorrent-nox \] \|\| \[ -x \/usr\/bin\/aria2c \]; \}/, id);
   }
 });
 
-test('the Cloudflare solver is added to Prowlarr only once it answers', async () => {
+test('the Resolvedor da Cloudflare is added to Prowlarr only once it answers', async () => {
   const none = await run(['link']);
   assert.equal(none.code, 0, none.out);
   assert.equal(stores.prowlarr['/indexerproxy']?.length ?? 0, 0, 'not answering: nothing to connect');
@@ -425,7 +425,7 @@ test('app ports are unique and match the helper', () => {
   }
 });
 
-test('the Cloudflare solver is an in-app module on the port the helper connects Prowlarr to', () => {
+test('the Resolvedor da Cloudflare is an in-app module on the port the helper connects Prowlarr to', () => {
   assert.ok(!catalog.some(a => a.id === 'flaresolverr'), 'no second browser is installed in Alpine');
   assert.ok(script.includes('FLARE=http://127.0.0.1:8191'));
   const solverCore = fs.readFileSync('app/src/main/java/dev/homedroid/SolverCore.kt', 'utf8');

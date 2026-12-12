@@ -111,7 +111,7 @@ class ProxyServer(
                 return s
             } catch (e: IOException) { runCatching { s.close() }; last = e }
         }
-        throw last ?: IOException("could not connect")
+        throw last ?: IOException("não foi possível conectar")
     }
 
     /** Copies both ways until one side closes; counts the bytes. */
@@ -167,16 +167,16 @@ class ProxyServer(
             val h = readLine(input) ?: return
             if (h.isEmpty()) break
             total += h.length
-            if (headers.size >= 100 || total > 65536) { respond(out, 431, "Request Header Fields Too Large", "Too many headers"); return }
+            if (headers.size >= 100 || total > 65536) { respond(out, 431, "Campos de cabeçalho da solicitação grandes demais", "Cabeçalhos demais"); return }
             headers += h
         }
         val req = RepeaterCore.parseRequestLine(line).getOrElse { respond(out, 400, "Bad Request", it.message.orEmpty()); return }
         val target = try { connect(req.host, req.port) } catch (e: Blocked) {
-            respond(out, 403, "Forbidden", "The Wi-Fi repeater only reaches the internet, not this phone or its network."); return
+            respond(out, 403, "Forbidden", "O repetidor de Wi-Fi só alcança a internet, não este celular nem a rede dele."); return
         } catch (e: UnknownHostException) {
             respond(out, 502, "Bad Gateway", "Can't find ${req.host}"); return
         } catch (e: IOException) {
-            respond(out, 502, "Bad Gateway", "Can't connect to ${req.host}:${req.port}"); return
+            respond(out, 502, "Bad Gateway", "Não foi possível conectar a ${req.host}:${req.port}"); return
         }
         client.soTimeout = IDLE_TIMEOUT_MS
         try {
@@ -291,11 +291,11 @@ class ProxyServer(
         while (true) { if (readLine(input).isNullOrEmpty()) break }
         val parts = line.split(' ')
         val path = parts.getOrNull(1)?.substringBefore('?')
-        if (parts.size != 3 || parts[0] !in setOf("GET", "HEAD")) { respond(out, 405, "Method Not Allowed", "GET only"); return }
+        if (parts.size != 3 || parts[0] !in setOf("GET", "HEAD")) { respond(out, 405, "Method Not Allowed", "Só GET"); return }
         val (type, body) = when (path) {
             "/proxy.pac", "/wpad.dat" -> "application/x-ns-proxy-autoconfig" to pac()
-            "/" -> "text/plain; charset=utf-8" to "Homedroid Wi-Fi repeater.\nProxy auto-configuration: /proxy.pac\nHTTP proxy: ${bind.hostAddress}:$localHttpPort\nSOCKS5 proxy: ${bind.hostAddress}:$localSocksPort\n"
-            else -> { respond(out, 404, "Not Found", "Not found"); return }
+            "/" -> "text/plain; charset=utf-8" to "Nuvora Wi-Fi repeater.\nProxy auto-configuration: /proxy.pac\nHTTP proxy: ${bind.hostAddress}:$localHttpPort\nSOCKS5 proxy: ${bind.hostAddress}:$localSocksPort\n"
+            else -> { respond(out, 404, "Not Found", "Não encontrado"); return }
         }
         val bytes = body.toByteArray()
         out.write("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".toByteArray())

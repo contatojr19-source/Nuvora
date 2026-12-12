@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Homedroid</string>
+    <string name="app_name">Nuvora</string>
     <!-- Arabic. Kept for older layouts; the live screens use the keys below. -->
     <string name="start">تشغيل الخادم</string>
     <string name="stop">إيقاف الخادم</string>
@@ -51,7 +51,7 @@
     <string name="label_apps">التطبيقات</string>
     <string name="label_settings">الإعدادات</string>
     <string name="label_dashboard">لوحة التحكم</string>
-    <string name="label_lock">Homedroid</string>
+    <string name="label_lock">Nuvora</string>
     <string name="label_dock">Dock</string>
 
     <!-- Overview (landing screen). -->
@@ -103,7 +103,7 @@
     <string name="home_connect_wifi_share">اتصل بشبكة Wi-Fi لمشاركة العنوان</string>
     <string name="home_dashboard_address">عنوان لوحة التحكم</string>
     <string name="home_share">مشاركة</string>
-    <string name="home_share_text">لوحة تحكم Homedroid: %1$s</string>
+    <string name="home_share_text">لوحة تحكم Nuvora: %1$s</string>
     <string name="home_share_title">مشاركة لوحة التحكم</string>
     <string name="home_dashboard_login">تسجيل الدخول إلى لوحة التحكم</string>
     <string name="home_dashboard_login_body">استخدم كلمة المرور هذه عند فتح لوحة التحكم من جهاز آخر.</string>
@@ -118,7 +118,7 @@
     <string name="home_restarting">جارٍ إعادة تشغيل %1$s…</string>
     <string name="home_camera_permission">اسمح بالكاميرا والميكروفون لاستخدام الكاميرا من لوحة التحكم</string>
     <string name="home_camera_error">تعذّر تشغيل الكاميرا: %1$s</string>
-    <string name="home_standby_description">شاشة الاستعداد. انقر للعودة إلى Homedroid.</string>
+    <string name="home_standby_description">شاشة الاستعداد. انقر للعودة إلى Nuvora.</string>
     <string name="home_server_online">الخادم يعمل · %1$d قيد التشغيل</string>
     <string name="home_server_starting">جارٍ تشغيل الخادم</string>
     <string name="home_server_off">الخادم متوقف</string>
@@ -171,14 +171,14 @@
     <string name="service_ai">الذكاء الاصطناعي (llama.cpp)</string>
 
     <!-- App lock screen. -->
-    <string name="lock_title">Homedroid مقفل</string>
+    <string name="lock_title">Nuvora مقفل</string>
     <string name="lock_subtitle">أدخل رمز PIN للمتابعة.</string>
     <string name="lock_pin">رمز PIN</string>
     <string name="lock_wrong_pin">رمز PIN غير صحيح</string>
     <string name="lock_wait">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d ث.</string>
     <string name="lock_unlock">فتح القفل</string>
     <string name="lock_biometric">استخدام بصمة الإصبع أو الوجه</string>
-    <string name="lock_biometric_title">فتح قفل Homedroid</string>
+    <string name="lock_biometric_title">فتح قفل Nuvora</string>
     <string name="lock_use_pin">استخدام رمز PIN</string>
 
     <string name="settings_language">اللغة</string>
@@ -231,7 +231,7 @@
     <string name="settings_mcp_token_body">انسخه إلى عميل MCP لديك</string>
     <string name="settings_mcp_token">رمز الوصول</string>
     <string name="settings_app_lock">قفل التطبيق</string>
-    <string name="settings_app_lock_body">طلب رمز PIN قبل أن يتمكن أي شخص من فتح Homedroid على هذا الهاتف.</string>
+    <string name="settings_app_lock_body">طلب رمز PIN قبل أن يتمكن أي شخص من فتح Nuvora على هذا الهاتف.</string>
     <string name="settings_pin_lock">القفل برمز PIN</string>
     <string name="settings_pin_lock_body">من 4 إلى 8 أرقام</string>
     <string name="settings_change_pin">تغيير رمز PIN</string>
@@ -269,7 +269,8 @@
     <string name="settings_about">حول</string>
     <string name="settings_updates">تحديثات التطبيق</string>
     <string name="settings_updates_body">التحقق من وجود تحديث أو تثبيت ملف APK</string>
-    <string name="settings_version">Homedroid %1$s\nهاتفك القديم صار خادمًا منزليًا.</string>
+    <string name="settings_version">Nuvora %1$s\nسحابة عائلتك الخاصة.</string>
+    <string name="settings_credits">مبني على Homedroid (GPL-3.0).</string>
     <string name="settings_burn_in_on_body">صفحة «نظرة عامة» غير الملموسة تتحول إلى ساعة خافتة تتحرك كل دقيقة</string>
     <string name="settings_burn_in_off_body">متوقفة: تبقى صفحة «نظرة عامة» كما هي ما دامت الشاشة مضاءة</string>
     <string name="settings_minutes_short">%1$d د</string>
@@ -285,7 +286,7 @@
     <string name="settings_mcp_no_ip">يعمل · اتصل بشبكة Wi-Fi لاستخدامه</string>
     <string name="settings_mcp_write_body">يمكن للمساعدات إعادة تشغيل الخدمات وإعادة النشر وإيقاظ الأجهزة</string>
     <string name="settings_mcp_readonly_body">للقراءة فقط: يمكن للمساعدات الاطلاع دون تغيير أي شيء</string>
-    <string name="settings_battery_ok">تحسين البطارية متوقف لتطبيق Homedroid</string>
+    <string name="settings_battery_ok">تحسين البطارية متوقف لتطبيق Nuvora</string>
     <string name="settings_battery_action">اسمح به ليستمر خادمك في العمل والشاشة مطفأة</string>
     <string name="settings_allowed">مسموح</string>
     <string name="settings_action_needed">مطلوب إجراء</string>
@@ -296,8 +297,8 @@
     <string name="settings_repeater_details">الشبكة: %1$s\nعبارة المرور: %2$s\nالوكيل: %3$s\nSOCKS5: %4$s\nالإعداد التلقائي: %5$s\n\nفي لوحة التحكم على الويب (Modules ثم Wi-Fi repeater) رمز QR وتعليمات مفصّلة لكل جهاز.</string>
     <string name="settings_ssh_port_sheet_body">قد يكون خادم SSH آخر على الهاتف (مثل خادم Termux) يستخدم المنفذ %1$d.</string>
     <string name="settings_port">المنفذ</string>
-    <string name="settings_port_support">من 1024 إلى 65535. يستخدم Homedroid المنافذ 8080 و8800 و8801.</string>
-    <string name="settings_port_error">اختر منفذًا بين 1024 و65535 لا يستخدمه Homedroid</string>
+    <string name="settings_port_support">من 1024 إلى 65535. يستخدم Nuvora المنافذ 8080 و8800 و8801.</string>
+    <string name="settings_port_error">اختر منفذًا بين 1024 و65535 لا يستخدمه Nuvora</string>
     <string name="settings_port_taken">تطبيق آخر على الهاتف يستخدم المنفذ %1$d</string>
     <string name="settings_ssh_port_changed">SSH يستخدم الآن المنفذ %1$d</string>
     <string name="settings_restarting_suffix">. جارٍ إعادة تشغيل الخدمات.</string>
@@ -326,7 +327,7 @@
     <string name="settings_new_token_body">المساعدات التي تستخدم الرمز الحالي ستتوقف عن العمل حتى تعطيها الرمز الجديد.</string>
     <string name="settings_new_token_made">تم إنشاء رمز جديد</string>
     <string name="settings_set_pin">تعيين رمز PIN</string>
-    <string name="settings_pin_sheet_body">استخدم من 4 إلى 8 أرقام. ستحتاج إليه لفتح Homedroid على هذا الهاتف.</string>
+    <string name="settings_pin_sheet_body">استخدم من 4 إلى 8 أرقام. ستحتاج إليه لفتح Nuvora على هذا الهاتف.</string>
     <string name="settings_current_pin">رمز PIN الحالي</string>
     <string name="settings_new_pin">رمز PIN الجديد</string>
     <string name="settings_confirm_pin">تأكيد رمز PIN الجديد</string>
@@ -338,7 +339,7 @@
     <string name="settings_pin_changed">تم تغيير رمز PIN</string>
     <string name="settings_app_lock_on">قفل التطبيق مفعّل</string>
     <string name="settings_lock_off_title">إيقاف قفل التطبيق؟</string>
-    <string name="settings_lock_off_body">أدخل رمز PIN للتأكيد. بعدها يستطيع أي شخص معه هذا الهاتف فتح Homedroid.</string>
+    <string name="settings_lock_off_body">أدخل رمز PIN للتأكيد. بعدها يستطيع أي شخص معه هذا الهاتف فتح Nuvora.</string>
     <string name="settings_pin">رمز PIN</string>
     <string name="settings_turn_off">إيقاف</string>
     <string name="settings_app_lock_off">قفل التطبيق متوقف</string>
@@ -402,7 +403,7 @@
     <string name="minecraft_version_fetch_failed">تعذّر تحميل إصدارات Paper (%1$s)</string>
     <string name="minecraft_version_switching">جاري التبديل إلى Paper %1$s…</string>
     <string name="minecraft_version_confirm_title">التبديل إلى Paper %1$s؟</string>
-    <string name="minecraft_version_confirm_message">سيُنزّل Homedroid إصدار Paper %1$s وبيئة Java المطلوبة مع الحفاظ على العالم والإعدادات الحالية.</string>
+    <string name="minecraft_version_confirm_message">سيُنزّل Nuvora إصدار Paper %1$s وبيئة Java المطلوبة مع الحفاظ على العالم والإعدادات الحالية.</string>
     <string name="minecraft_version_downgrade_title">الرجوع إلى Paper %1$s؟</string>
     <string name="minecraft_version_downgrade_message">تم العثور على عالم حالي في مجلد Minecraft. العوالم المحفوظة على %1$s قد لا تُحمّل بشكل سليم بعد الرجوع إلى %2$s.</string>
     <string name="minecraft_version_confirm_action">تبديل الإصدار</string>
@@ -488,7 +489,7 @@
     <string name="module_audiobookshelf_description">استمع إلى الكتب الصوتية والبودكاست وزامن تقدّم الاستماع عبر أجهزتك.</string>
     <string name="module_audiobookshelf_library">مكتبة الكتب الصوتية</string>
     <string name="module_audiobookshelf_resources">يستخدم التشغيل المباشر قدرًا قليلًا من المعالج. قد يستهلك الفحص وتحويل الصوت المزيد.</string>
-    <string name="module_audiobookshelf_notice_local_setup">الإعداد الأولي مطلوب — يبقى المنفذ 13378 مغلقًا حتى تُعدّ تسجيل دخول المسؤول في Homedroid.</string>
+    <string name="module_audiobookshelf_notice_local_setup">الإعداد الأولي مطلوب — يبقى المنفذ 13378 مغلقًا حتى تُعدّ تسجيل دخول المسؤول في Nuvora.</string>
     <string name="module_audiobookshelf_notice_lan_ready">تم إنشاء حساب المسؤول؛ أصبح Audiobookshelf متاحًا الآن على شبكتك.</string>
     <string name="apps_setup_login">إعداد تسجيل الدخول</string>
     <string name="apps_setup_notice">أكمل الإعداد الآن: أول شخص يفتح %1$s يصبح المسؤول عنه. افتحه وأنشئ حسابك قبل أن يفعل ذلك أي شخص آخر على شبكتك.</string>

@@ -102,7 +102,7 @@ object AppAuth {
         onRestartFallback: () -> Unit = {},
     ): SetupResult {
         val dir = configDir(apps, app)
-            ?: return error(400, "${app.name} does not support dashboard login setup", AppAuthCore.ERR_UNSUPPORTED)
+            ?: return error(400, "${app.name} não suporta a configuração de login pelo painel", AppAuthCore.ERR_UNSUPPORTED)
         return setupAudiobookshelfLogin(
             configDir = dir,
             app = app,
@@ -131,7 +131,7 @@ object AppAuth {
         onRestartFallback: () -> Unit = {},
     ): SetupResult {
         if (app.authSetup?.kind != AppAuthCore.KIND_AUDIOBOOKSHELF) {
-            return error(400, "${app.name} does not support dashboard login setup", AppAuthCore.ERR_UNSUPPORTED)
+            return error(400, "${app.name} não suporta a configuração de login pelo painel", AppAuthCore.ERR_UNSUPPORTED)
         }
         AppAuthCore.validateCredentials(username, password, confirmPassword)?.let {
             return error(400, it, AppAuthCore.ERR_VALIDATION)
@@ -142,11 +142,11 @@ object AppAuth {
                 setupTransport.request("GET", "/status", null)
             } catch (_: IOException) {
                 if (isAlreadyConfigured(configDir, lanReadyTransport)) {
-                    return error(409, "${app.name} login is already configured", AppAuthCore.ERR_ALREADY_CONFIGURED)
+                    return error(409, "O login do ${app.name} já está configurado", AppAuthCore.ERR_ALREADY_CONFIGURED)
                 }
                 return error(
                     503,
-                    "Couldn't reach ${app.name}; wait until it is running and try again",
+                    "Não foi possível alcançar o ${app.name}; aguarde ele estar em execução e tente de novo",
                     AppAuthCore.ERR_UNREACHABLE,
                 )
             }
@@ -154,22 +154,22 @@ object AppAuth {
                 return error(503, "Couldn't reach ${app.name} (HTTP ${initialReply.code})", AppAuthCore.ERR_UNREACHABLE)
             }
             val initialStatus = AppAuthCore.parseAudiobookshelfStatus(initialReply.body)
-                ?: return error(502, "Received an unexpected response from ${app.name}", AppAuthCore.ERR_UNEXPECTED)
+                ?: return error(502, "Recebeu uma resposta inesperada do ${app.name}", AppAuthCore.ERR_UNEXPECTED)
             if (initialStatus.isInit) {
-                return error(409, "${app.name} login is already configured", AppAuthCore.ERR_ALREADY_CONFIGURED)
+                return error(409, "O login do ${app.name} já está configurado", AppAuthCore.ERR_ALREADY_CONFIGURED)
             }
 
             val payload = AppAuthCore.buildAudiobookshelfInitPayload(username, password).toString()
             val initReply = try {
                 setupTransport.request("POST", "/init", payload)
             } catch (_: IOException) {
-                return error(503, "Couldn't reach ${app.name} to create the admin account", AppAuthCore.ERR_UNREACHABLE)
+                return error(503, "Não foi possível alcançar o ${app.name} para criar a conta de administrador", AppAuthCore.ERR_UNREACHABLE)
             }
 
             if (initReply.code in 400..499) {
                 return error(
                     400,
-                    AppAuthCore.sanitizeError(initReply.body) ?: "${app.name} rejected the login settings",
+                    AppAuthCore.sanitizeError(initReply.body) ?: "${app.name} rejeitou as configurações de login",
                     AppAuthCore.ERR_REJECTED,
                 )
             }
@@ -178,12 +178,12 @@ object AppAuth {
                     ?.takeIf { it.code in 200..299 }
                     ?.let { AppAuthCore.parseAudiobookshelfStatus(it.body) }
                 if (recheck?.isInit == true) {
-                    return error(409, "${app.name} login is already configured", AppAuthCore.ERR_ALREADY_CONFIGURED)
+                    return error(409, "O login do ${app.name} já está configurado", AppAuthCore.ERR_ALREADY_CONFIGURED)
                 }
                 return error(
                     502,
                     AppAuthCore.sanitizeError(initReply.body)
-                        ?: "${app.name} couldn't save login settings (HTTP ${initReply.code})",
+                        ?: "${app.name} não conseguiu salvar as configurações de login (HTTP ${initReply.code})",
                     AppAuthCore.ERR_UNEXPECTED,
                 )
             }
@@ -261,7 +261,7 @@ object AppAuth {
             Files.isSymbolicLink(setupDir.toPath()) || Files.isSymbolicLink(sockFile.toPath()) ||
             Files.isDirectory(sockFile.toPath())
         ) {
-            throw IOException("Setup socket unavailable")
+            throw IOException("Socket de configuração indisponível")
         }
         val reqBytes = AppAuthCore.formatSocketHttpRequest(method, path, jsonBody)
         LocalSocket().use { socket ->
@@ -278,12 +278,12 @@ object AppAuth {
                 val n = input.read(buffer)
                 if (n < 0) break
                 if (baos.size() + n > MAX_SOCKET_REPLY_BYTES) {
-                    throw IOException("Setup socket response too large")
+                    throw IOException("Resposta do socket de configuração grande demais")
                 }
                 baos.write(buffer, 0, n)
             }
             AppAuthCore.parseSocketHttpReply(baos.toByteArray())
-                ?: throw IOException("Malformed HTTP reply from setup socket")
+                ?: throw IOException("Resposta HTTP malformada do socket de configuração")
         }
     }
 

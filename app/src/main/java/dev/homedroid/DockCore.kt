@@ -148,13 +148,13 @@ object DockCore {
     data class Palette(val id: String, val name: String, val primary: Int, val secondary: Int)
 
     val PALETTES = listOf(
-        Palette("mint", "Mint", 0xFF78E0C5.toInt(), 0xFF3E9C8A.toInt()),
-        Palette("ember", "Ember", 0xFFFF9466.toInt(), 0xFFC4553A.toInt()),
-        Palette("iris", "Iris", 0xFFB3A6FF.toInt(), 0xFF7466D6.toInt()),
-        Palette("tide", "Tide", 0xFF7FCBFF.toInt(), 0xFF3F86C4.toInt()),
-        Palette("citrus", "Citrus", 0xFFE3EE73.toInt(), 0xFF9AA83A.toInt()),
-        Palette("bloom", "Bloom", 0xFFFF9EBE.toInt(), 0xFFC95D86.toInt()),
-        Palette("paper", "Paper", 0xFFECE6DA.toInt(), 0xFF9C958A.toInt()),
+        Palette("mint", "Hortelã", 0xFF78E0C5.toInt(), 0xFF3E9C8A.toInt()),
+        Palette("ember", "Brasa", 0xFFFF9466.toInt(), 0xFFC4553A.toInt()),
+        Palette("iris", "Íris", 0xFFB3A6FF.toInt(), 0xFF7466D6.toInt()),
+        Palette("tide", "Maré", 0xFF7FCBFF.toInt(), 0xFF3F86C4.toInt()),
+        Palette("citrus", "Cítrico", 0xFFE3EE73.toInt(), 0xFF9AA83A.toInt()),
+        Palette("bloom", "Flor", 0xFFFF9EBE.toInt(), 0xFFC95D86.toInt()),
+        Palette("paper", "Papel", 0xFFECE6DA.toInt(), 0xFF9C958A.toInt()),
     )
     const val DYNAMIC = "dynamic"
 
@@ -186,10 +186,10 @@ object DockCore {
     // ---- Tiles -----------------------------------------------------------------------------
 
     enum class Tile(val id: String, val title: String) {
-        SERVER("server", "Server"), BATTERY("battery", "Battery"), CPU("cpu", "CPU"), RAM("ram", "Memory"),
-        STORAGE("storage", "Storage"), NETWORK("network", "Network"), UPTIME("uptime", "Uptime"),
-        ADDRESS("address", "Dashboard"), TAILSCALE("tailscale", "Tailscale"), ALARM("alarm", "Next alarm"),
-        DATE("date", "Date");
+        SERVER("server", "Servidor"), BATTERY("battery", "Bateria"), CPU("cpu", "CPU"), RAM("ram", "Memória"),
+        STORAGE("storage", "Armazenamento"), NETWORK("network", "Rede"), UPTIME("uptime", "Tempo ligado"),
+        ADDRESS("address", "Painel"), TAILSCALE("tailscale", "Tailscale"), ALARM("alarm", "Próximo alarme"),
+        DATE("date", "Data");
 
         companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
     }
@@ -258,53 +258,53 @@ object DockCore {
 
     fun tile(t: Tile, s: Snapshot): TileText = when (t) {
         Tile.SERVER -> when {
-            s.serverRunning && s.attention > 0 -> TileText("SERVER", "Online", "${s.attention} need${if (s.attention == 1) "s" else ""} attention", Tone.WARN)
-            s.serverRunning -> TileText("SERVER", "Online",
-                if (s.servicesTotal == 0) "No services on" else "${s.servicesRunning} of ${s.servicesTotal} running", Tone.OK)
-            s.serverActive -> TileText("SERVER", "Starting", "Bringing services up", Tone.WARN)
-            else -> TileText("SERVER", "Stopped", "Open the app to start", Tone.NEUTRAL)
+            s.serverRunning && s.attention > 0 -> TileText("SERVIDOR", "Online", "${s.attention} ${if (s.attention == 1) "precisa" else "precisam"} de atenção", Tone.WARN)
+            s.serverRunning -> TileText("SERVIDOR", "Online",
+                if (s.servicesTotal == 0) "Nenhum serviço ligado" else "${s.servicesRunning} de ${s.servicesTotal} em execução", Tone.OK)
+            s.serverActive -> TileText("SERVIDOR", "Iniciando", "Subindo os serviços", Tone.WARN)
+            else -> TileText("SERVIDOR", "Parado", "Abra o app para iniciar", Tone.NEUTRAL)
         }
-        Tile.BATTERY -> if (s.battery < 0) TileText("BATTERY", "—", "Unavailable", Tone.NEUTRAL) else {
+        Tile.BATTERY -> if (s.battery < 0) TileText("BATERIA", "—", "Indisponível", Tone.NEUTRAL) else {
             val temp = if (s.batteryTempC.isNaN() || s.batteryTempC <= 0f) "" else " · ${s.batteryTempC.roundToInt()} °C"
-            val state = when { s.charging && s.battery >= 100 -> "Full"; s.charging -> "Charging"; else -> "On battery" }
+            val state = when { s.charging && s.battery >= 100 -> "Cheia"; s.charging -> "Carregando"; else -> "Na bateria" }
             val tone = when {
                 !s.batteryTempC.isNaN() && s.batteryTempC >= 45f -> Tone.BAD
                 s.battery <= 15 && !s.charging -> Tone.WARN
                 else -> Tone.OK
             }
-            TileText("BATTERY", "${s.battery}%", state + temp, tone, s.battery / 100f)
+            TileText("BATERIA", "${s.battery}%", state + temp, tone, s.battery / 100f)
         }
-        Tile.CPU -> if (s.cpuPercent < 0) TileText("CPU", "—", "Measuring…", Tone.NEUTRAL) else {
+        Tile.CPU -> if (s.cpuPercent < 0) TileText("CPU", "—", "Medindo…", Tone.NEUTRAL) else {
             val temp = s.cpuTempC?.let { " · ${it.roundToInt()} °C" }.orEmpty()
-            TileText("CPU", "${s.cpuPercent.roundToInt()}%", "${s.cores} cores$temp",
+            TileText("CPU", "${s.cpuPercent.roundToInt()}%", "${s.cores} núcleos$temp",
                 if (s.cpuPercent >= 85 || (s.cpuTempC ?: 0.0) >= 70) Tone.WARN else Tone.OK, (s.cpuPercent / 100).toFloat())
         }
-        Tile.RAM -> if (s.ramTotalMb <= 0) TileText("MEMORY", "—", "Unavailable", Tone.NEUTRAL) else {
+        Tile.RAM -> if (s.ramTotalMb <= 0) TileText("MEMÓRIA", "—", "Indisponível", Tone.NEUTRAL) else {
             val used = (s.ramTotalMb - s.ramFreeMb).coerceAtLeast(0)
             val pct = used * 100 / s.ramTotalMb
-            TileText("MEMORY", "$pct%", "${size(used)} of ${size(s.ramTotalMb)}", if (pct >= 90) Tone.WARN else Tone.OK, pct / 100f)
+            TileText("MEMÓRIA", "$pct%", "${size(used)} de ${size(s.ramTotalMb)}", if (pct >= 90) Tone.WARN else Tone.OK, pct / 100f)
         }
-        Tile.STORAGE -> if (s.storageTotalMb <= 0) TileText("STORAGE", "—", "Unavailable", Tone.NEUTRAL) else {
+        Tile.STORAGE -> if (s.storageTotalMb <= 0) TileText("ARMAZENAMENTO", "—", "Indisponível", Tone.NEUTRAL) else {
             val used = 1f - s.storageFreeMb.toFloat() / s.storageTotalMb
-            TileText("STORAGE", size(s.storageFreeMb), "free of ${size(s.storageTotalMb)}",
+            TileText("ARMAZENAMENTO", size(s.storageFreeMb), "livres de ${size(s.storageTotalMb)}",
                 if (s.storageFreeMb < 2048) Tone.WARN else Tone.OK, used)
         }
-        Tile.NETWORK -> if (s.rxBps < 0) TileText("NETWORK", "—", "Measuring…", Tone.NEUTRAL)
-            else TileText("NETWORK", "↓ ${rate(s.rxBps)}", "↑ ${rate(s.txBps)}", Tone.NEUTRAL)
-        Tile.UPTIME -> if (s.uptimeS < 0) TileText("UPTIME", "—", "", Tone.NEUTRAL) else TileText("UPTIME", uptime(s.uptimeS), "since last boot", Tone.NEUTRAL)
-        Tile.ADDRESS -> if (s.ip == null) TileText("DASHBOARD", "Offline", "No network connection", Tone.WARN)
-            else TileText("DASHBOARD", s.ip, "port ${s.port}", if (s.serverRunning) Tone.OK else Tone.NEUTRAL)
+        Tile.NETWORK -> if (s.rxBps < 0) TileText("REDE", "—", "Medindo…", Tone.NEUTRAL)
+            else TileText("REDE", "↓ ${rate(s.rxBps)}", "↑ ${rate(s.txBps)}", Tone.NEUTRAL)
+        Tile.UPTIME -> if (s.uptimeS < 0) TileText("TEMPO LIGADO", "—", "", Tone.NEUTRAL) else TileText("TEMPO LIGADO", uptime(s.uptimeS), "desde a última inicialização", Tone.NEUTRAL)
+        Tile.ADDRESS -> if (s.ip == null) TileText("PAINEL", "Offline", "Sem conexão de rede", Tone.WARN)
+            else TileText("PAINEL", s.ip, "porta ${s.port}", if (s.serverRunning) Tone.OK else Tone.NEUTRAL)
         Tile.TAILSCALE -> when {
-            !s.tailscaleEnabled -> TileText("TAILSCALE", "Off", "Not set up", Tone.NEUTRAL)
-            s.tailscaleState == "Running" -> TileText("TAILSCALE", "Connected",
-                "${s.tailscalePeersOnline} peer${if (s.tailscalePeersOnline == 1) "" else "s"} online", Tone.OK)
-            s.tailscaleState == "NeedsLogin" || s.tailscaleState == "NeedsMachineAuth" -> TileText("TAILSCALE", "Sign in", "Approve this phone", Tone.WARN)
-            s.tailscaleState == null -> TileText("TAILSCALE", "—", "Checking…", Tone.NEUTRAL)
-            else -> TileText("TAILSCALE", s.tailscaleState.ifEmpty { "Stopped" }, if (s.serverRunning) "Starting" else "Server stopped", Tone.NEUTRAL)
+            !s.tailscaleEnabled -> TileText("TAILSCALE", "Desligado", "Não configurado", Tone.NEUTRAL)
+            s.tailscaleState == "Running" -> TileText("TAILSCALE", "Conectado",
+                "${s.tailscalePeersOnline} ${if (s.tailscalePeersOnline == 1) "par online" else "pares online"}", Tone.OK)
+            s.tailscaleState == "NeedsLogin" || s.tailscaleState == "NeedsMachineAuth" -> TileText("TAILSCALE", "Entrar", "Aprovar este celular", Tone.WARN)
+            s.tailscaleState == null -> TileText("TAILSCALE", "—", "Verificando…", Tone.NEUTRAL)
+            else -> TileText("TAILSCALE", s.tailscaleState.ifEmpty { "Parado" }, if (s.serverRunning) "Iniciando" else "Servidor parado", Tone.NEUTRAL)
         }
-        Tile.ALARM -> if (s.alarmLabel == null) TileText("NEXT ALARM", "None", "No alarm set", Tone.NEUTRAL)
-            else TileText("NEXT ALARM", s.alarmLabel, s.alarmDetail.orEmpty(), Tone.NEUTRAL)
-        Tile.DATE -> TileText("TODAY", s.dateValue, s.dateDetail, Tone.NEUTRAL)
+        Tile.ALARM -> if (s.alarmLabel == null) TileText("PRÓXIMO ALARME", "Nenhum", "Nenhum alarme definido", Tone.NEUTRAL)
+            else TileText("PRÓXIMO ALARME", s.alarmLabel, s.alarmDetail.orEmpty(), Tone.NEUTRAL)
+        Tile.DATE -> TileText("HOJE", s.dateValue, s.dateDetail, Tone.NEUTRAL)
     }
 
     /** "512 MB", "3.4 GB", "1.2 TB". */

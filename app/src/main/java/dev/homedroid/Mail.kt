@@ -44,12 +44,12 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
                 r.method == "POST" && seg.size == 3 && seg[0] == "accounts" && seg[2] == "password" -> resetPassword(seg[1], r.json())
                 r.method == "DELETE" && seg.size == 2 && seg[0] == "accounts" -> deleteAccount(seg[1])
                 r.method == "POST" && seg == listOf("certificate") -> certificate(r.json())
-                else -> Response.error(404, "No such mail endpoint")
+                else -> Response.error(404, "Endpoint de e-mail não encontrado")
             }
         } catch (e: IllegalArgumentException) {
-            Response.error(400, e.message ?: "Invalid input")
+            Response.error(400, e.message ?: "Entrada inválida")
         } catch (e: IllegalStateException) {
-            Response.error(409, e.message ?: "The mail server isn't ready")
+            Response.error(409, e.message ?: "O servidor de e-mail não está pronto")
         }
     }
 
@@ -85,11 +85,11 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             else -> "starting"
         }
         val ports = listOf(
-            Triple("SMTP: mail from other servers", MailCore.Ports.SMTP, "smtp"),
-            Triple("Submission (STARTTLS): sending from mail apps", MailCore.Ports.SUBMISSION, "smtp"),
-            Triple("Submission over TLS: sending from mail apps", MailCore.Ports.SUBMISSIONS, "smtp"),
-            Triple("IMAP over TLS: reading mail in apps", MailCore.Ports.IMAPS, "imap"),
-            Triple("Web admin, JMAP and auto-setup (plain HTTP)", MailCore.Ports.HTTP, "http"),
+            Triple("SMTP: e-mail de outros servidores", MailCore.Ports.SMTP, "smtp"),
+            Triple("Submission (STARTTLS): enviar dos apps de e-mail", MailCore.Ports.SUBMISSION, "smtp"),
+            Triple("Submission sobre TLS: enviar dos apps de e-mail", MailCore.Ports.SUBMISSIONS, "smtp"),
+            Triple("IMAP sobre TLS: ler e-mail nos apps", MailCore.Ports.IMAPS, "imap"),
+            Triple("Administração web, JMAP e configuração automática (HTTP simples)", MailCore.Ports.HTTP, "http"),
         ).map { (name, port, proto) ->
             JSONObject().put("name", name).put("protocol", proto).put("local", port)
                 .put("public", MailCore.Ports.PUBLIC.getValue(port)).put("listening", installed && listening(port))
@@ -112,44 +112,44 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     }
 
     private fun modes() = JSONArray(listOf(
-        JSONObject().put("id", MailCore.MODE_DIRECT).put("title", "Directly from my home internet")
-            .put("summary", "Other mail servers connect to your phone through your router. You forward ports to the phone and your internet provider must allow it.")
+        JSONObject().put("id", MailCore.MODE_DIRECT).put("title", "Direto da internet da minha casa")
+            .put("summary", "Os outros servidores de e-mail conectam ao seu celular pelo roteador. Você redireciona as portas para o celular e sua operadora precisa permitir.")
             .put("needs", JSONArray(listOf(
-                "Router port forwarding: 25 to ${MailCore.Ports.SMTP}, 465 to ${MailCore.Ports.SUBMISSIONS}, 587 to ${MailCore.Ports.SUBMISSION}, 993 to ${MailCore.Ports.IMAPS}",
-                "A public IP address (not behind carrier-grade NAT), fixed or kept up to date with dynamic DNS",
-                "Port 25 open in both directions. Most home providers block it.",
+                "Redirecionamento de portas do roteador: 25 para ${MailCore.Ports.SMTP}, 465 para ${MailCore.Ports.SUBMISSIONS}, 587 para ${MailCore.Ports.SUBMISSION}, 993 para ${MailCore.Ports.IMAPS}",
+                "Um endereço IP público (sem NAT de operadora), fixo ou mantido atualizado com DNS dinâmico",
+                "Porta 25 aberta nos dois sentidos. A maioria das operadoras domésticas a bloqueia.",
             ))),
-        JSONObject().put("id", MailCore.MODE_RELAY).put("title", "Send through a relay (smarthost)")
-            .put("summary", "Incoming mail still needs your router, but all outgoing mail goes through a provider's SMTP server, which avoids blocked port 25 and most spam-filter trouble.")
+        JSONObject().put("id", MailCore.MODE_RELAY).put("title", "Enviar por um relay (smarthost)")
+            .put("summary", "O e-mail recebido ainda precisa do seu roteador, mas todo o e-mail enviado passa pelo servidor SMTP de um provedor, o que evita a porta 25 bloqueada e a maioria dos problemas com filtro de spam.")
             .put("needs", JSONArray(listOf(
-                "An account with an SMTP service: server, port, user name and password",
-                "The SPF include value the provider tells you (like spf.provider.com)",
-                "Port forwarding for incoming mail, as for direct delivery",
+                "Uma conta em um serviço SMTP: servidor, porta, nome de usuário e senha",
+                "O valor de include do SPF que o provedor informar (como spf.provider.com)",
+                "Redirecionamento de portas para o e-mail recebido, como na entrega direta",
             ))),
-        JSONObject().put("id", MailCore.MODE_RECEIVE_ONLY).put("title", "Receive only, through a small server (VPS)")
-            .put("summary", "A cheap server with a public address accepts mail on port 25 and forwards it to the phone over a private link such as Tailscale or an SSH tunnel. Nothing needs to be opened at home.")
+        JSONObject().put("id", MailCore.MODE_RECEIVE_ONLY).put("title", "Só receber, por um servidor pequeno (VPS)")
+            .put("summary", "Um servidor barato com endereço público recebe e-mail na porta 25 e encaminha para o celular por um link privado, como Tailscale ou um túnel SSH. Nada precisa ser aberto em casa.")
             .put("needs", JSONArray(listOf(
-                "A VPS (or any machine with a public address) that forwards its port 25 to the phone's port ${MailCore.Ports.SMTP}",
-                "The VPS's public address as the mail server's address, and its name as the hostname",
-                "A relay as well if you also want to send mail",
+                "Uma VPS (ou qualquer máquina com endereço público) que encaminha a porta 25 dela para a porta ${MailCore.Ports.SMTP} do celular",
+                "O endereço público da VPS como endereço do servidor de e-mail, e o nome dela como nome do host",
+                "Um relay também, se você quiser enviar e-mail",
             ))),
     ))
 
     private fun limits() = JSONArray(listOf(
-        "Most home internet providers block port 25. If they do, direct delivery cannot work: use a relay for sending and a VPS for receiving.",
-        "Phones behind carrier-grade NAT (many mobile and some home connections) have no public address. Nothing can reach them from outside without a VPS or a tunnel.",
-        "Reverse DNS (the PTR record for your IP) is set by your internet provider, not by you. Without one that matches your mail hostname, big providers often send your mail to spam.",
-        "A home IP address is often on spam lists. Even with perfect setup, mail to Gmail, Outlook and others may land in spam. A relay is the reliable fix.",
-        "Mail is only received while the phone is on, charged and connected. Other servers retry for a few days, then give up and bounce the mail.",
-        "Nothing here is backed up by itself. Copy the mail data off the phone regularly (see the guide).",
-        "The certificate is self-signed until you install a real one. Mail apps ask you to accept it once.",
+        "A maioria das operadoras de internet doméstica bloqueia a porta 25. Se bloquearem, a entrega direta não funciona: use um relay para enviar e uma VPS para receber.",
+        "Celulares atrás de NAT de operadora (muitas conexões móveis e algumas domésticas) não têm endereço público. Nada consegue alcançá-los de fora sem uma VPS ou um túnel.",
+        "O DNS reverso (o registro PTR do seu IP) é definido pela sua operadora, não por você. Sem um que combine com o nome do seu servidor de e-mail, os grandes provedores costumam mandar seu e-mail para o spam.",
+        "Um IP doméstico costuma estar em listas de spam. Mesmo com tudo perfeito, e-mails para Gmail, Outlook e outros podem cair no spam. Um relay é a solução confiável.",
+        "O e-mail só é recebido enquanto o celular está ligado, carregado e conectado. Os outros servidores tentam por alguns dias, depois desistem e devolvem o e-mail.",
+        "Nada aqui tem backup por conta própria. Copie os dados de e-mail para fora do celular com regularidade (veja o guia).",
+        "O certificado é autoassinado até você instalar um de verdade. Os apps de e-mail pedem para aceitar uma vez.",
     ).map { JSONObject().put("text", it) })
 
     // --- setup -----------------------------------------------------------------------------------
 
     private fun saveSetup(body: JSONObject): Response {
-        if (!installed()) return Response.error(409, "Install the Mail server (Stalwart) from Modules first")
-        val s = MailCore.setup(body, savedSetup()).getOrElse { return Response.error(400, it.message ?: "Invalid setup") }
+        if (!installed()) return Response.error(409, "Instale primeiro o servidor de e-mail (Stalwart) em Módulos")
+        val s = MailCore.setup(body, savedSetup()).getOrElse { return Response.error(400, it.message ?: "Configuração inválida") }
         synchronized(cliLock) {
             setupDir.mkdirs()
             val first = !File(dir, "etc/config.json").exists()
@@ -157,7 +157,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             write(File(setupDir, "plan.ndjson"), MailCore.plan(s))
             // The first start reads this; once the server has its database it is ignored.
             write(File(setupDir, "bootstrap.json"), MailCore.bootstrap(s).toString())
-            Jobs.line("Mail: settings saved for ${s.domain}" + if (first) "; the mail server is creating its database" else "; applying them")
+            Jobs.line("E-mail: configurações salvas para ${s.domain}" + if (first) "; o servidor de e-mail está criando o banco de dados dele" else "; aplicando")
             // On the very first setup the launcher is waiting for the files; later it needs a restart.
             if (!first) daemon()?.restart()
         }
@@ -183,7 +183,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     }
 
     private fun dns(): Response {
-        val s = savedSetup() ?: return Response.error(409, "Answer the setup questions first")
+        val s = savedSetup() ?: return Response.error(409, "Responda às perguntas de configuração primeiro")
         val keys = dkimKeys(s)
         val records = MailCore.dnsRecords(s, keys)
         return Response.json(JSONObject()
@@ -192,9 +192,9 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             .put("records", JSONArray(records.map { it.toJson() }))
             .put("zone", records.filter { !it.pending && it.group != "optional" }.joinToString("\n") { it.zoneLine() })
             .put("groups", JSONArray(listOf(
-                JSONObject().put("id", "essential").put("title", "Needed to receive mail"),
-                JSONObject().put("id", "authentication").put("title", "Needed so your mail isn't treated as spam"),
-                JSONObject().put("id", "optional").put("title", "Optional"),
+                JSONObject().put("id", "essential").put("title", "Necessário para receber e-mail"),
+                JSONObject().put("id", "authentication").put("title", "Necessário para seu e-mail não ser tratado como spam"),
+                JSONObject().put("id", "optional").put("title", "Opcional"),
             ))))
     }
 
@@ -205,18 +205,18 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     }
 
     private fun check(): Response {
-        val s = savedSetup() ?: return Response.error(409, "Answer the setup questions first")
+        val s = savedSetup() ?: return Response.error(409, "Responda às perguntas de configuração primeiro")
         val out = mutableListOf<Check>()
         val d = daemon()
         val running = listening(MailCore.Ports.HTTP)
-        out += if (running) Check("server", "server", "Mail server is running", "ok", "Stalwart answers on port ${MailCore.Ports.HTTP}.")
-        else Check("server", "server", "Mail server is running", "fail",
-            if (d == null) "The server isn't running." else "Stalwart isn't answering yet (${d.state.name.lowercase()}). The first start takes a minute or two.",
-            "Make sure the server is started in the Homedroid app and the Mail server module is on. Look at its log for errors.")
-        for ((port, name) in listOf(MailCore.Ports.SMTP to "SMTP", MailCore.Ports.SUBMISSION to "Submission", MailCore.Ports.SUBMISSIONS to "Submission over TLS", MailCore.Ports.IMAPS to "IMAP over TLS")) {
+        out += if (running) Check("server", "server", "O servidor de e-mail está em execução", "ok", "O Stalwart responde na porta ${MailCore.Ports.HTTP}.")
+        else Check("server", "server", "O servidor de e-mail está em execução", "fail",
+            if (d == null) "O servidor não está em execução." else "O Stalwart ainda não está respondendo (${d.state.name.lowercase()}). A primeira inicialização leva um ou dois minutos.",
+            "Confira se o servidor foi iniciado no app Nuvora e se o módulo do servidor de e-mail está ligado. Veja o registro dele para achar erros.")
+        for ((port, name) in listOf(MailCore.Ports.SMTP to "SMTP", MailCore.Ports.SUBMISSION to "Submission", MailCore.Ports.SUBMISSIONS to "Submission sobre TLS", MailCore.Ports.IMAPS to "IMAP sobre TLS")) {
             val up = listening(port)
-            out += Check("port-$port", "ports", "$name on port $port (public ${MailCore.Ports.PUBLIC.getValue(port)})", if (up) "ok" else "fail",
-                if (up) "Listening on the phone." else "Nothing is listening.", if (up) "" else "Wait for the server to finish starting, or check its log.")
+            out += Check("port-$port", "ports", "$name na porta $port (pública ${MailCore.Ports.PUBLIC.getValue(port)})", if (up) "ok" else "fail",
+                if (up) "Escutando no celular." else "Nada está escutando.", if (up) "" else "Aguarde o servidor terminar de iniciar, ou veja o registro dele.")
         }
         val tasks = mutableListOf<Callable<List<Check>>>()
         tasks += Callable { tlsCheck(s) }
@@ -229,14 +229,14 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
         return Response.json(JSONObject()
             .put("checks", JSONArray(out.map { it.json() }))
             .put("summary", JSONObject().put("ok", counts["ok"] ?: 0).put("warn", counts["warn"] ?: 0).put("fail", counts["fail"] ?: 0))
-            .put("note", "These checks run from the phone. Whether the internet can reach it can only be tested from outside: send a message to this domain from another provider's mailbox."))
+            .put("note", "Estas verificações rodam a partir do celular. Se a internet consegue alcançá-lo só dá para testar de fora: envie uma mensagem para este domínio da caixa de outro provedor."))
     }
 
     // Trusting every certificate is deliberate: only the certificate is read, to show its details; no data is sent.
     @android.annotation.SuppressLint("TrustAllX509TrustManager", "CustomX509TrustManager")
     private fun tlsCheck(s: MailCore.Setup): List<Check> {
-        val title = "TLS certificate"
-        if (!listening(MailCore.Ports.IMAPS)) return listOf(Check("tls", "tls", title, "fail", "The server isn't answering, so the certificate can't be read."))
+        val title = "Certificado TLS"
+        if (!listening(MailCore.Ports.IMAPS)) return listOf(Check("tls", "tls", title, "fail", "O servidor não está respondendo, então o certificado não pode ser lido."))
         return try {
             val trustAll = object : X509TrustManager {
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
@@ -259,11 +259,11 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             val matches = names.any { n -> n.equals(s.hostname, true) || n.startsWith("*.") && s.hostname.endsWith(n.drop(1)) }
             val until = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(cert.notAfter)
             listOf(when {
-                expired -> Check("tls", "tls", title, "fail", "The certificate expired on $until.", "Install a new certificate with the Mail page's certificate form.")
-                self -> Check("tls", "tls", title, "warn", "Self-signed. Mail apps will ask you to trust it, and other mail servers can't verify it (most accept that).",
-                    "For a trusted certificate, get one for ${s.hostname} elsewhere (for example with a DNS challenge) and install it from the certificate form.")
-                !matches -> Check("tls", "tls", title, "warn", "The certificate isn't issued for ${s.hostname} (it covers ${names.joinToString().ifEmpty { "other names" }}).", "Install one for ${s.hostname}.")
-                else -> Check("tls", "tls", title, "ok", "Issued for ${s.hostname}, valid until $until.")
+                expired -> Check("tls", "tls", title, "fail", "O certificado venceu em $until.", "Instale um certificado novo pelo formulário de certificado da página de E-mail.")
+                self -> Check("tls", "tls", title, "warn", "Autoassinado. Os apps de e-mail vão pedir para você confiar nele, e os outros servidores de e-mail não conseguem verificá-lo (a maioria aceita).",
+                    "Para um certificado confiável, obtenha um para ${s.hostname} em outro lugar (por exemplo, com um desafio DNS) e instale pelo formulário de certificado.")
+                !matches -> Check("tls", "tls", title, "warn", "O certificado não é emitido para ${s.hostname} (ele cobre ${names.joinToString().ifEmpty { "outros nomes" }}).", "Instale um para ${s.hostname}.")
+                else -> Check("tls", "tls", title, "ok", "Emitido para ${s.hostname}, válido até $until.")
             })
         } catch (e: Exception) {
             listOf(Check("tls", "tls", title, "fail", "Couldn't read the certificate: ${e.message}"))
@@ -275,35 +275,35 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
         // Outbound port 25: needed to send directly to other servers.
         if (s.mode == MailCore.MODE_DIRECT) {
             val open = try { Socket().use { it.connect(InetSocketAddress("gmail-smtp-in.l.google.com", 25), 5000); true } } catch (_: Exception) { false }
-            out += if (open) Check("out25", "network", "Sending directly (outbound port 25)", "ok", "This connection can reach other mail servers on port 25.")
-            else Check("out25", "network", "Sending directly (outbound port 25)", "fail", "Port 25 is blocked or unreachable from here. Most home providers do this.",
-                "Use \"Send through a relay\" in the setup. Receiving mail can still work.")
+            out += if (open) Check("out25", "network", "Enviando direto (porta 25 de saída)", "ok", "Esta conexão consegue alcançar outros servidores de e-mail na porta 25.")
+            else Check("out25", "network", "Enviando direto (porta 25 de saída)", "fail", "A porta 25 está bloqueada ou inalcançável daqui. A maioria das operadoras domésticas faz isso.",
+                "Use \"Enviar por um relay\" na configuração. Receber e-mail ainda pode funcionar.")
         }
         s.relay?.let { r ->
             val up = try { Socket().use { it.connect(InetSocketAddress(r.host, r.port), 5000); true } } catch (_: Exception) { false }
-            out += if (up) Check("relay", "network", "Relay ${r.host}:${r.port}", "ok", "The relay's server answers.")
-            else Check("relay", "network", "Relay ${r.host}:${r.port}", "fail", "Can't connect to the relay.", "Check the server name and port. Some networks block port 587; try 2525 or 465 if your provider offers it.")
+            out += if (up) Check("relay", "network", "Relay ${r.host}:${r.port}", "ok", "O servidor do relay responde.")
+            else Check("relay", "network", "Relay ${r.host}:${r.port}", "fail", "Não foi possível conectar ao relay.", "Confira o nome e a porta do servidor. Algumas redes bloqueiam a porta 587; tente 2525 ou 465, se seu provedor oferecer.")
         }
         val ip = publicIp()
         if (ip == null) {
-            out += Check("public-ip", "network", "Public address", "warn", "Couldn't find out your public IP address (no internet?).")
+            out += Check("public-ip", "network", "Endereço público", "warn", "Não foi possível descobrir seu endereço IP público (sem internet?).")
             return out
         }
-        out += Check("public-ip", "network", "Public address", "info", "The internet sees this phone's connection as $ip.",
-            "If your router's own WAN address differs from $ip (or starts with 100.64 to 100.127), your provider shares addresses between customers (CGNAT) and incoming mail can't reach you.")
+        out += Check("public-ip", "network", "Endereço público", "info", "A internet vê a conexão deste celular como $ip.",
+            "Se o endereço WAN do seu roteador for diferente de $ip (ou começar com 100.64 a 100.127), sua operadora compartilha endereços entre clientes (CGNAT) e o e-mail recebido não consegue chegar até você.")
         val hostIps = dohAnswers(s.hostname, "A").orEmpty().map { it.trim() }.filter(MailCore::isIpv4)
         out += when {
-            hostIps.isEmpty() && s.mode != MailCore.MODE_RECEIVE_ONLY -> Check("host-ip", "network", "${s.hostname} points to this connection", "fail", "${s.hostname} has no address in DNS yet.", "Add the address record from the DNS list.")
-            s.mode == MailCore.MODE_RECEIVE_ONLY -> Check("host-ip", "network", "${s.hostname} address", "info", "In receive-only mode ${s.hostname} should lead to your VPS: ${hostIps.joinToString().ifEmpty { "not found yet" }}.")
-            ip in hostIps -> Check("host-ip", "network", "${s.hostname} points to this connection", "ok", "${s.hostname} leads to $ip.")
-            else -> Check("host-ip", "network", "${s.hostname} points to this connection", "fail", "${s.hostname} leads to ${hostIps.joinToString()}, but this connection is $ip.", "Update the address record, or your dynamic DNS service, to $ip.")
+            hostIps.isEmpty() && s.mode != MailCore.MODE_RECEIVE_ONLY -> Check("host-ip", "network", "${s.hostname} aponta para esta conexão", "fail", "${s.hostname} ainda não tem endereço no DNS.", "Adicione o registro de endereço da lista de DNS.")
+            s.mode == MailCore.MODE_RECEIVE_ONLY -> Check("host-ip", "network", "Endereço de ${s.hostname}", "info", "No modo só receber, ${s.hostname} deve levar à sua VPS: ${hostIps.joinToString().ifEmpty { "ainda não encontrado" }}.")
+            ip in hostIps -> Check("host-ip", "network", "${s.hostname} aponta para esta conexão", "ok", "${s.hostname} leva a $ip.")
+            else -> Check("host-ip", "network", "${s.hostname} aponta para esta conexão", "fail", "${s.hostname} leva a ${hostIps.joinToString()}, mas esta conexão é $ip.", "Atualize o registro de endereço, ou seu serviço de DNS dinâmico, para $ip.")
         }
         if (s.mode == MailCore.MODE_DIRECT) {
             val ptr = dohAnswers(ip.split('.').reversed().joinToString(".") + ".in-addr.arpa", "PTR").orEmpty().map { it.trim().removeSuffix(".").lowercase() }
             out += when {
-                ptr.isEmpty() -> Check("ptr", "network", "Reverse DNS (PTR) of $ip", "warn", "No reverse DNS is set. Big mail providers may reject or junk your mail.", "Ask your internet provider to set the PTR record of $ip to ${s.hostname}. Only they can.")
-                s.hostname in ptr -> Check("ptr", "network", "Reverse DNS (PTR) of $ip", "ok", "$ip is named ${s.hostname}.")
-                else -> Check("ptr", "network", "Reverse DNS (PTR) of $ip", "warn", "$ip is named ${ptr.joinToString()}, not ${s.hostname}.", "Ask your internet provider to set it to ${s.hostname}.")
+                ptr.isEmpty() -> Check("ptr", "network", "DNS reverso (PTR) de $ip", "warn", "Nenhum DNS reverso está definido. Grandes provedores de e-mail podem rejeitar seu e-mail ou jogá-lo no spam.", "Peça à sua operadora para definir o registro PTR de $ip como ${s.hostname}. Só ela pode.")
+                s.hostname in ptr -> Check("ptr", "network", "DNS reverso (PTR) de $ip", "ok", "$ip se chama ${s.hostname}.")
+                else -> Check("ptr", "network", "DNS reverso (PTR) de $ip", "warn", "$ip se chama ${ptr.joinToString()}, não ${s.hostname}.", "Peça à sua operadora para defini-lo como ${s.hostname}.")
             }
         }
         return out
@@ -318,13 +318,13 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             val group = "dns"
             val title = "${rec.type} ${rec.name}"
             val optional = rec.group == "optional"
-            if (rec.pending) return@map Check("dns-${rec.id}", group, title, if (optional) "info" else "warn", "Not ready yet: ${rec.note}")
+            if (rec.pending) return@map Check("dns-${rec.id}", group, title, if (optional) "info" else "warn", "Ainda não está pronto: ${rec.note}")
             val answers = try { f.get(15, TimeUnit.SECONDS) } catch (_: Exception) { null }
-                ?: return@map Check("dns-${rec.id}", group, title, "warn", "Couldn't look this up (no internet, or the DNS service didn't answer).")
+                ?: return@map Check("dns-${rec.id}", group, title, "warn", "Não foi possível consultar isto (sem internet, ou o serviço de DNS não respondeu).")
             when (val state = MailCore.compare(rec, answers)) {
-                "ok" -> Check("dns-${rec.id}", group, title, "ok", "Found, and it matches.")
-                "missing" -> Check("dns-${rec.id}", group, title, if (optional) "info" else "fail", MailCore.hintFor(rec, state), if (optional) "" else "Add the record from the DNS list.")
-                else -> Check("dns-${rec.id}", group, title, "warn", MailCore.hintFor(rec, state), "Compare it with the suggested record.")
+                "ok" -> Check("dns-${rec.id}", group, title, "ok", "Encontrado, e confere.")
+                "missing" -> Check("dns-${rec.id}", group, title, if (optional) "info" else "fail", MailCore.hintFor(rec, state), if (optional) "" else "Adicione o registro da lista de DNS.")
+                else -> Check("dns-${rec.id}", group, title, "warn", MailCore.hintFor(rec, state), "Compare com o registro sugerido.")
             }
         }
     }
@@ -364,7 +364,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     // --- mail app settings -------------------------------------------------------------------------------
 
     private fun clients(user: String): Response {
-        val s = savedSetup() ?: return Response.error(409, "Answer the setup questions first")
+        val s = savedSetup() ?: return Response.error(409, "Responda às perguntas de configuração primeiro")
         val name = if ('@' in user) user.substringBefore('@') else user
         val email = (MailCore.accountName(name) ?: "you") + "@" + s.domain
         return Response.json(MailCore.clientSettings(s, email, lan().firstOrNull()))
@@ -374,15 +374,15 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
 
     /** Runs stalwart-cli against the local server as the admin; the output lines. */
     private fun cli(args: List<String>): List<String> {
-        val pw = adminPassword() ?: throw IllegalStateException("The mail server hasn't finished its first start yet")
+        val pw = adminPassword() ?: throw IllegalStateException("O servidor de e-mail ainda não terminou a primeira inicialização")
         val user = adminUser().orEmpty()
-        if (!listening(MailCore.Ports.HTTP)) throw IllegalStateException("The mail server isn't running")
+        if (!listening(MailCore.Ports.HTTP)) throw IllegalStateException("O servidor de e-mail não está em execução")
         val out = mutableListOf<String>()
         val script = "exec stalwart-cli --no-color " + args.joinToString(" ", transform = MailCore::shellQuote)
         val rc = synchronized(cliLock) {
             alpine.run(script, { out += it }, mapOf("STALWART_URL" to "http://127.0.0.1:${MailCore.Ports.HTTP}", "STALWART_USER" to user, "STALWART_PASSWORD" to pw))
         }
-        if (rc != 0) throw IllegalStateException(out.lastOrNull { it.isNotBlank() }?.removePrefix("error: ") ?: "The mail server refused the request")
+        if (rc != 0) throw IllegalStateException(out.lastOrNull { it.isNotBlank() }?.removePrefix("error: ") ?: "O servidor de e-mail recusou a solicitação")
         return out
     }
 
@@ -391,7 +391,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     private fun accountRows(): List<JSONObject> = jsonLines(cli(listOf("query", "Account", "--json", "--fields", "name,emailAddress")))
 
     private fun accounts(): Response {
-        if (!listening(MailCore.Ports.HTTP)) return Response.error(409, "The mail server isn't running")
+        if (!listening(MailCore.Ports.HTTP)) return Response.error(409, "O servidor de e-mail não está em execução")
         val admin = adminUser()
         val rows = accountRows().map {
             JSONObject().put("id", it.optString("id")).put("name", it.optString("name")).put("email", it.optString("emailAddress"))
@@ -401,13 +401,13 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     }
 
     private fun createAccount(body: JSONObject): Response {
-        val s = savedSetup() ?: return Response.error(409, "Answer the setup questions first")
-        val name = MailCore.accountName(body.optString("name")) ?: return Response.error(400, "Use letters, digits, dots, dashes or underscores for the name, like alice")
+        val s = savedSetup() ?: return Response.error(409, "Responda às perguntas de configuração primeiro")
+        val name = MailCore.accountName(body.optString("name")) ?: return Response.error(400, "Use letras, dígitos, pontos, hífens ou sublinhados no nome, como alice")
         val given = body.optString("password")
-        if (given.isNotEmpty() && !MailCore.validPassword(given)) return Response.error(400, "The password needs 8 to 128 characters")
+        if (given.isNotEmpty() && !MailCore.validPassword(given)) return Response.error(400, "A senha precisa ter de 8 a 128 caracteres")
         val password = given.ifEmpty { MailCore.generatePassword() }
         val domainId = jsonLines(cli(listOf("query", "Domain", "--json", "--fields", "name"))).firstOrNull { it.optString("name") == s.domain }?.optString("id")
-            ?: return Response.error(409, "The domain ${s.domain} isn't in the mail server yet; wait for it to finish starting")
+            ?: return Response.error(409, "O domínio ${s.domain} ainda não está no servidor de e-mail; aguarde ele terminar de iniciar")
         val account = JSONObject().put("@type", "User").put("name", name).put("domainId", domainId)
             .put("credentials", JSONObject().put("0", JSONObject().put("@type", "Password").put("secret", password)))
         val out = cli(listOf("create", "Account", "--json", account.toString()))
@@ -417,18 +417,18 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     }
 
     private fun resetPassword(id: String, body: JSONObject): Response {
-        if (!Regex("[A-Za-z0-9]{1,32}").matches(id)) return Response.error(400, "Invalid account")
+        if (!Regex("[A-Za-z0-9]{1,32}").matches(id)) return Response.error(400, "Conta inválida")
         val given = body.optString("password")
-        if (given.isNotEmpty() && !MailCore.validPassword(given)) return Response.error(400, "The password needs 8 to 128 characters")
+        if (given.isNotEmpty() && !MailCore.validPassword(given)) return Response.error(400, "A senha precisa ter de 8 a 128 caracteres")
         val password = given.ifEmpty { MailCore.generatePassword() }
         cli(listOf("update", "Account", id, "--json", JSONObject().put("credentials", JSONObject().put("0", JSONObject().put("@type", "Password").put("secret", password))).toString()))
         return Response.json(JSONObject().put("password", password).put("generated", given.isEmpty()))
     }
 
     private fun deleteAccount(id: String): Response {
-        if (!Regex("[A-Za-z0-9]{1,32}").matches(id)) return Response.error(400, "Invalid account")
-        val row = accountRows().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such account")
-        if (row.optString("emailAddress") == adminUser()) return Response.error(409, "The admin account can't be deleted here")
+        if (!Regex("[A-Za-z0-9]{1,32}").matches(id)) return Response.error(400, "Conta inválida")
+        val row = accountRows().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "Conta não encontrada")
+        if (row.optString("emailAddress") == adminUser()) return Response.error(409, "A conta de administrador não pode ser apagada aqui")
         cli(listOf("delete", "Account", "--ids", id))
         return Response.ok()
     }
@@ -436,7 +436,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     // --- certificate -----------------------------------------------------------------------------------------------
 
     private fun certificate(body: JSONObject): Response {
-        val (cert, key) = MailCore.certificate(body).getOrElse { return Response.error(400, it.message ?: "Invalid certificate") }
+        val (cert, key) = MailCore.certificate(body).getOrElse { return Response.error(400, it.message ?: "Certificado inválido") }
         val f = File(setupDir, "certificate.json")
         try {
             setupDir.mkdirs()
@@ -445,7 +445,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             val before = jsonLines(cli(listOf("query", "Certificate", "--json"))).map { it.optString("id") }
             val out = cli(listOf("create", "Certificate", "--file", "/var/lib/stalwart/setup/certificate.json"))
             val id = out.firstNotNullOfOrNull { Regex("Created Certificate (\\S+)").find(it)?.groupValues?.get(1) }
-                ?: return Response.error(502, "The mail server didn't report the new certificate")
+                ?: return Response.error(502, "O servidor de e-mail não informou o certificado novo")
             cli(listOf("update", "SystemSettings", "--json", JSONObject().put("defaultCertificateId", id).toString()))
             if (before.isNotEmpty()) runCatching { cli(listOf("delete", "Certificate", "--ids", before.joinToString(","))) }
         } finally { f.delete() }

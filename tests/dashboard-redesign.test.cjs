@@ -28,7 +28,7 @@ test('SSH command and setup guides use the selected phone port', async () => {
   const guides = script.slice(script.indexOf('const GUIDES ='), script.indexOf('/** The address this dashboard'));
   vm.runInContext(guides, context);
   const tunnel = vm.runInContext('GUIDES.tunnel.steps.at(-1).html()', context); // ext is needed by this step
-  assert.match(tunnel, /port 2222/);
+  assert.match(tunnel, /porta 2222/);
 });
 test('the Mosquitto card localizes connection details and reads them on demand', async () => {
   const start = script.indexOf('// ---- Modules');
@@ -46,7 +46,7 @@ test('the Mosquitto card localizes connection details and reads them on demand',
     kind: 'app', installed: true, enabled: true, port: 18830, openable: false, hasConnection: true})`, ctx);
   assert.match(card, /Broker MQTT.*automação residencial/);
   assert.match(card, /Dados de conexão/);
-  assert.doesNotMatch(card, />Open</);
+  assert.doesNotMatch(card, />Abrir</);
   assert.deepEqual(requests, []);
   const action = script.slice(script.indexOf('  modConnection: b =>'), script.indexOf('  async updateMod(b)'));
   await vm.runInContext(`const testActions = {${action}}; testActions.modConnection({dataset: {id: 'mosquitto'}})`, ctx);
@@ -59,7 +59,7 @@ test('the Mosquitto card localizes connection details and reads them on demand',
   dialog.onclose();
   assert.equal(form.innerHTML, '');
 });
-test('module cards render all five update states and header Update all controls', () => {
+test('module cards render all five update states and header Atualizar todos controls', () => {
   const start = script.indexOf('// ---- Modules');
   const end = script.indexOf('const findMod =', start);
   assert.ok(start > 0 && end > start);
@@ -87,11 +87,11 @@ test('module cards render all five update states and header Update all controls'
   assert.match(outBtn, /10\.10\.6 → 10\.10\.7/);
 
   const curBtn = modUpdateBtn(app('qbittorrent', 'qBittorrent', {status: 'current', installedVersion: '5.1.0'}), false);
-  assert.match(curBtn, /Up to date/);
+  assert.match(curBtn, /Atualizado/);
   assert.match(curBtn, / disabled>/);
 
   const chkBtn = modUpdateBtn(app('adguard', 'AdGuard', {status: 'checking'}), false);
-  assert.match(chkBtn, /Checking…/);
+  assert.match(chkBtn, /Verificando…/);
   assert.match(chkBtn, / disabled>/);
 
   const errApp = app('homeassistant', 'Home Assistant', {status: 'error', error: '<timeout>'});
@@ -100,7 +100,7 @@ test('module cards render all five update states and header Update all controls'
   assert.doesNotMatch(errBtn, / disabled/);
   setModules({job: {running: false}, core: [], apps: [errApp]});
   const errCard = modCard(errApp);
-  assert.match(errCard, /Couldn't check for updates: &lt;timeout&gt;/);
+  assert.match(errCard, /Não foi possível verificar atualizações: &lt;timeout&gt;/);
 
   const unkBtn = modUpdateBtn(app('immich', 'Immich', {status: 'unknown'}), false);
   assert.match(unkBtn, /class="btn sm"/);
@@ -116,7 +116,7 @@ test('module cards render all five update states and header Update all controls'
       errApp,
     ],
   });
-  assert.match(actsOut, /Update all \(2\)/);
+  assert.match(actsOut, /Atualizar todos \(2\)/);
   assert.match(actsOut, /data-act="updateAllMods" >/);
 
   const actsCur = renderModAppsActsMarkup({
@@ -124,7 +124,7 @@ test('module cards render all five update states and header Update all controls'
     updateChecking: false,
     apps: [app('qbittorrent', 'qBittorrent', {status: 'current'})],
   });
-  assert.match(actsCur, /All up to date/);
+  assert.match(actsCur, /Tudo atualizado/);
   assert.match(actsCur, /data-act="updateAllMods" disabled>/);
 });
 test('the module catalog uses bundled app logos and meaningful fallback glyphs', () => {
@@ -233,7 +233,7 @@ test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and r
   assert.equal(calls[0].options.method, 'POST');
   assert.equal(chkBtn.disabled, false);
   assert.equal(refreshed, 1);
-  assert.equal(toasts[0].msg, 'Checked for updates');
+  assert.equal(toasts[0].msg, 'Atualizações verificadas');
 
   failNext = true;
   await ctx.ACT.checkModUpdates(chkBtn);
@@ -262,7 +262,7 @@ test('deleting a library takes a typed word on top of the checkbox, for remove a
   const start = script.indexOf('function libraryCheck(x)');
   const slice = script.slice(start, script.indexOf('async function toggleMod', start));
   assert.ok(start > 0);
-  const media = {id: 'jellyfin', name: 'Jellyfin', storageLabel: 'Media library', storageDir: '/storage/emulated/0/Homedroid/Media', sharedWith: ['qBittorrent', 'Radarr']};
+  const media = {id: 'jellyfin', name: 'Jellyfin', storageLabel: 'Biblioteca de mídia', storageDir: '/storage/emulated/0/Homedroid/Media', sharedWith: ['qBittorrent', 'Radarr']};
   const setup = answers => {
     const asked = [], calls = [], toasts = [];
     const ctx = vm.createContext({
@@ -275,26 +275,26 @@ test('deleting a library takes a typed word on top of the checkbox, for remove a
   };
 
   // Library ticked, word typed: the second dialog names the folder and the other apps, and the word is sent.
-  let s = setup([{checks: [false, true], value: ''}, {checks: [], value: 'DELETE'}]);
+  let s = setup([{checks: [false, true], value: ''}, {checks: [], value: 'APAGAR'}]);
   await s.removeMod(media);
   assert.equal(s.asked.length, 2);
   assert.match(s.asked[1].text, /\/storage\/emulated\/0\/Homedroid\/Media/);
-  assert.match(s.asked[1].text, /qBittorrent and Radarr use it too/);
-  assert.equal(s.asked[1].input.placeholder, 'delete');
-  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/remove', body: {deleteData: true, deleteLibrary: true, confirmLibrary: 'DELETE'}}]);
+  assert.match(s.asked[1].text, /qBittorrent e Radarr também usam/);
+  assert.equal(s.asked[1].input.placeholder, 'apagar');
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/remove', body: {deleteData: true, deleteLibrary: true, confirmLibrary: 'APAGAR'}}]);
 
   // Wrong word or cancel: nothing is sent.
   s = setup([{checks: [true, true], value: ''}, {checks: [], value: 'yes'}]);
   await s.removeMod(media);
-  assert.equal(s.calls.length, 0); assert.equal(s.toasts[0].bad, true); assert.match(s.toasts[0].m, /Nothing was deleted/);
+  assert.equal(s.calls.length, 0); assert.equal(s.toasts[0].bad, true); assert.match(s.toasts[0].m, /Nada foi apagado/);
   s = setup([{checks: [true], value: ''}, null]);
   await s.clearMod(media);
   assert.equal(s.calls.length, 0);
 
   // Clear with the library and the word.
-  s = setup([{checks: [true], value: ''}, {checks: [], value: 'delete'}]);
+  s = setup([{checks: [true], value: ''}, {checks: [], value: 'apagar'}]);
   await s.clearMod(media);
-  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/clear', body: {deleteLibrary: true, confirmLibrary: 'delete'}}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/clear', body: {deleteLibrary: true, confirmLibrary: 'apagar'}}]);
 
   // Without the library ticked there is no second step.
   s = setup([{checks: [true, false], value: ''}]);
@@ -326,9 +326,9 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   // its "re-run after a restart" workaround are gone (issue #120).
   assert.doesNotMatch(combined, /tailscale serve --bg/);
   assert.doesNotMatch(combined, /After a restart, re-run/);
-  assert.match(combined, /App HTTPS addresses/);
-  assert.match(combined, /<b>Tailnet<\/b> \(or <b>Public<\/b>/);
-  assert.match(combined, /re-applies it after every restart, update and settings change/);
+  assert.match(combined, /Endereços HTTPS dos apps/);
+  assert.match(combined, /<b>Tailnet<\/b> \(ou <b>Público<\/b>/);
+  assert.match(combined, /reaplica após cada reinício, atualização e mudança de ajustes/);
   assert.match(combined, /caddy reverse-proxy --from https:\/\/127\.0\.0\.1:8443 --to http:\/\/127\.0\.0\.1:8000 --internal-certs --disable-redirects/);
   assert.match(combined, /ssh -L 8443:127\.0\.0\.1:8443/);
   assert.match(combined, /ws:\/\//);
@@ -357,9 +357,9 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   modCtx.exports.setModules({job: {running: false}, core: [], apps: [vwApp, jfApp]});
   const card = modCtx.exports.modCard(vwApp);
   assert.match(card, /data-act="guide" data-id="vaultwarden"/);
-  assert.match(card, /Setup guide/);
-  assert.doesNotMatch(card, />.*Open</);
-  assert.match(modCtx.exports.modCard(jfApp), />.*Open</);
+  assert.match(card, /Guia de configuração/);
+  assert.doesNotMatch(card, />.*Abrir</);
+  assert.match(modCtx.exports.modCard(jfApp), />.*Abrir</);
 });
 test('pending loginSetup shows Set up login, hides Open on both LAN and loopback, localizes copy, and submits setup-login', async () => {
   const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
@@ -372,6 +372,7 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
       icon: name => `<i-${name}/>`,
       badge: st => `<badge>${st}</badge>`,
       appUrl: p => `${hostBase}:${p}`,
+      STATE_LABELS: {running: 'rodando'},
       GUIDES: {},
       tailscaleInfo: () => '',
       setHTML(el, markup) { htmlCalls.set(el, markup); },
@@ -392,7 +393,7 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   const absPending = {
     id: 'audiobookshelf', name: 'Audiobookshelf', description: 'desc', port: 13378, openable: true,
     kind: 'app', installed: true, enabled: true, state: 'running', services: ['audiobookshelf-server'],
-    notice: 'First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.',
+    notice: 'Configuração inicial necessária — a porta 13378 fica fechada até você configurar o login de administrador no Nuvora.',
     resources: {ram: '115–125 MB', cpu: 'low', note: 'Direct playback uses little CPU.'},
     loginSetup: {pending: true, localOnly: true}, update: {status: 'current'},
   };
@@ -402,7 +403,7 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   const remoteCard = ctx.exports.modCard(absPending);
   assert.match(remoteCard, /data-act="setupAppLogin" data-id="audiobookshelf"/);
   assert.match(remoteCard, /Set up login/);
-  assert.doesNotMatch(remoteCard, /target="_blank"[^>]*>.*Open<\/a>/);
+  assert.doesNotMatch(remoteCard, /target="_blank"[^>]*>.*Abrir<\/a>/);
   ctx.exports.paintServices('#ov', {
     modules: {core: [], apps: [absPending]},
     deploys: [],
@@ -415,7 +416,7 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   const localCard = ctx.exports.modCard(absPending);
   assert.match(localCard, /data-act="setupAppLogin" data-id="audiobookshelf"/);
   assert.doesNotMatch(localCard, /http:\/\/127\.0\.0\.1:13378/);
-  assert.doesNotMatch(localCard, /target="_blank"[^>]*>.*Open<\/a>/);
+  assert.doesNotMatch(localCard, /target="_blank"[^>]*>.*Abrir<\/a>/);
   ctx.exports.paintServices('#ov', {
     modules: {core: [], apps: [absPending]},
     deploys: [],
@@ -430,7 +431,7 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   const lanCard = ctx.exports.modCard(absConfigured);
   assert.doesNotMatch(lanCard, /data-act="setupAppLogin"/);
   assert.match(lanCard, /http:\/\/192\.168\.1\.50:13378/);
-  assert.match(lanCard, /Open<\/a>/);
+  assert.match(lanCard, /Abrir<\/a>/);
   ctx.exports.paintServices('#ov', {
     modules: {core: [], apps: [absConfigured]},
     deploys: [],
@@ -584,7 +585,7 @@ test('Tailscale settings list every installed app and save each app route', asyn
   assert.match(form.innerHTML, /<select name="route_jellyfin"><option value="off" selected>Off<\/option>/);
   assert.doesNotMatch(form.innerHTML, /route_immich/, 'a route needs an installed app');
   assert.doesNotMatch(form.innerHTML, /route_camera/, 'a route needs an app with a port');
-  assert.match(form.innerHTML, /Homedroid restores these routes after every restart and update/);
+  assert.match(form.innerHTML, /Nuvora restores these routes after every restart and update/);
   dialog.returnValue = 'ok';
   dialog.onclose();
   // "off" is sent too, so switching a route off is saved like switching one on.
@@ -842,6 +843,7 @@ test('aria2 omits the Open button in Modules and Overview Services while keeping
     icon: name => `<i-${name}/>`,
     badge: st => `<badge>${st}</badge>`,
     appUrl: p => `http://host:${p}`,
+    STATE_LABELS: {running: 'rodando'},
     GUIDES: {},
     tailscaleInfo: () => '',
     setHTML: (el, markup) => { rendered[el] = markup; },
@@ -855,7 +857,7 @@ test('aria2 omits the Open button in Modules and Overview Services while keeping
     ctx,
   );
   const aria2App = {
-    id: 'aria2', name: 'aria2', description: 'Lightweight torrent client', port: 6800, openable: false,
+    id: 'aria2', name: 'aria2', description: 'Cliente torrent leve', port: 6800, openable: false,
     kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'},
   };
   const jfApp = {
@@ -864,8 +866,8 @@ test('aria2 omits the Open button in Modules and Overview Services while keeping
   };
   ctx.exports.setModules({job: {running: false}, core: [], apps: [aria2App, jfApp]});
   const card = ctx.exports.modCard(aria2App);
-  assert.match(card, /Port 6800/);
-  assert.doesNotMatch(card, />.*Open</);
+  assert.match(card, /Porta 6800/);
+  assert.doesNotMatch(card, />.*Abrir</);
   assert.doesNotMatch(card, /http:\/\/host:6800/);
 
   ctx.exports.paintServices('#overview', {
@@ -879,7 +881,7 @@ test('aria2 omits the Open button in Modules and Overview Services while keeping
   const svcHtml = rendered['#ovServices'];
   assert.match(svcHtml, /data-act="logs" data-svc="aria2"/);
   assert.match(svcHtml, /data-act="restartSvc" data-svc="aria2"/);
-  assert.doesNotMatch(svcHtml, /title="Open :6800"/);
+  assert.doesNotMatch(svcHtml, /title="Abrir :6800"/);
   assert.doesNotMatch(svcHtml, /http:\/\/host:6800/);
-  assert.match(svcHtml, /title="Open :8096"/);
+  assert.match(svcHtml, /title="Abrir :8096"/);
 });

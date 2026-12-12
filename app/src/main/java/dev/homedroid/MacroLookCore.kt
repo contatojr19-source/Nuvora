@@ -27,28 +27,28 @@ object MacroLookCore {
     /** v1 decks have no look; they only need the version bump. Idempotent. */
     fun migrate(model: JSONObject): JSONObject {
         val v = model.opt("version")
-        require(v is Number && v.toInt() in 1..VERSION && v.toDouble() == v.toInt().toDouble()) { "version must be 1–$VERSION" }
+        require(v is Number && v.toInt() in 1..VERSION && v.toDouble() == v.toInt().toDouble()) { "version deve ser de 1 a $VERSION" }
         if (v.toInt() < VERSION) model.put("version", VERSION)
         return model
     }
 
     private fun color(o: JSONObject, k: String) {
-        if (o.has(k) && !o.isNull(k)) require(o.opt(k).let { it is String && hex.matches(it) }) { "$k must be #RRGGBB" }
+        if (o.has(k) && !o.isNull(k)) require(o.opt(k).let { it is String && hex.matches(it) }) { "$k deve ser #RRGGBB" }
     }
     private fun int(o: JSONObject, k: String, range: IntRange) {
         if (!o.has(k) || o.isNull(k)) return
         val n = o.opt(k)
-        require(n is Number && n.toDouble() == n.toInt().toDouble() && n.toInt() in range) { "$k must be ${range.first}–${range.last}" }
+        require(n is Number && n.toDouble() == n.toInt().toDouble() && n.toInt() in range) { "$k deve ser de ${range.first} a ${range.last}" }
     }
     private fun choice(o: JSONObject, k: String, values: List<String>) {
-        if (o.has(k) && !o.isNull(k)) require(o.opt(k).let { it is String && it in values }) { "$k must be one of ${values.joinToString(", ")}" }
+        if (o.has(k) && !o.isNull(k)) require(o.opt(k).let { it is String && it in values }) { "$k deve ser um de ${values.joinToString(", ")}" }
     }
-    private fun flag(o: JSONObject, k: String) { if (o.has(k) && !o.isNull(k)) require(o.opt(k) is Boolean) { "$k must be true or false" } }
+    private fun flag(o: JSONObject, k: String) { if (o.has(k) && !o.isNull(k)) require(o.opt(k) is Boolean) { "$k deve ser true ou false" } }
     private fun asset(o: JSONObject, k: String, kind: String, exists: (String, String) -> Boolean) {
         if (!o.has(k) || o.isNull(k)) return
         val id = o.opt(k)
-        require(id is String && MacroAssetsCore.isId(id)) { "$k must be an asset id" }
-        require(exists(id, kind)) { "Unknown $kind asset $id" }
+        require(id is String && MacroAssetsCore.isId(id)) { "$k deve ser um ID de recurso" }
+        require(exists(id, kind)) { "Recurso $kind desconhecido $id" }
     }
     fun assetRef(o: JSONObject, k: String, kind: String, exists: (String, String) -> Boolean) = asset(o, k, kind, exists)
     fun optionalColor(o: JSONObject, k: String) = color(o, k)
@@ -57,34 +57,34 @@ object MacroLookCore {
 
     /** Validates one (possibly partial) look object. [exists] answers "does this asset id of this kind exist". */
     fun validate(look: JSONObject, exists: (String, String) -> Boolean = { _, _ -> true }) {
-        look.keys().forEach { require(it == "theme" || it in groups) { "Unknown look section: $it" } }
-        if (look.has("theme") && !look.isNull("theme")) require(look.opt("theme").let { it is String && it.length in 1..24 }) { "theme must be 1–24 characters" }
+        look.keys().forEach { require(it == "theme" || it in groups) { "Seção de visual desconhecida: $it" } }
+        if (look.has("theme") && !look.isNull("theme")) require(look.opt("theme").let { it is String && it.length in 1..24 }) { "theme deve ter de 1 a 24 caracteres" }
         for ((name, allowed) in groups) {
             if (!look.has(name) || look.isNull(name)) continue
-            val g = look.optJSONObject(name) ?: throw IllegalArgumentException("$name must be an object")
-            g.keys().forEach { require(it in allowed) { "Unknown $name option: $it" } }
+            val g = look.optJSONObject(name) ?: throw IllegalArgumentException("$name deve ser um objeto")
+            g.keys().forEach { require(it in allowed) { "Opção $name desconhecida: $it" } }
         }
         look.optJSONObject("bg")?.let { g ->
             choice(g, "type", backgrounds); color(g, "color"); int(g, "blur", 0..25); int(g, "dim", 0..90)
             int(g, "angle", 0..315)
-            if (g.has("angle") && !g.isNull("angle")) require(g.getInt("angle") % 45 == 0) { "angle must be a multiple of 45" }
+            if (g.has("angle") && !g.isNull("angle")) require(g.getInt("angle") % 45 == 0) { "angle deve ser múltiplo de 45" }
             if (g.has("colors") && !g.isNull("colors")) {
-                val c = g.optJSONArray("colors") ?: throw IllegalArgumentException("colors must be a list")
-                require(c.length() in 2..3) { "Use 2–3 gradient colors" }
-                for (i in 0 until c.length()) require(c.opt(i).let { it is String && hex.matches(it) }) { "Gradient colors must be #RRGGBB" }
+                val c = g.optJSONArray("colors") ?: throw IllegalArgumentException("colors deve ser uma lista")
+                require(c.length() in 2..3) { "Use de 2 a 3 cores no degradê" }
+                for (i in 0 until c.length()) require(c.opt(i).let { it is String && hex.matches(it) }) { "As cores do degradê devem ser #RRGGBB" }
             }
             asset(g, "image", "image", exists)
             when (g.optString("type")) {
-                "gradient" -> require(g.optJSONArray("colors") != null) { "A gradient needs 2–3 colors" }
-                "image" -> require(g.has("image") && !g.isNull("image")) { "Choose an image for the background" }
+                "gradient" -> require(g.optJSONArray("colors") != null) { "Um degradê precisa de 2 a 3 cores" }
+                "image" -> require(g.has("image") && !g.isNull("image")) { "Escolha uma imagem para o fundo" }
             }
         }
         look.optJSONObject("font")?.let { g ->
             choice(g, "family", families); color(g, "color"); flag(g, "upper"); choice(g, "position", positions)
             int(g, "weight", 100..900); int(g, "scale", 50..200)
-            if (g.has("weight") && !g.isNull("weight")) require(g.getInt("weight") % 100 == 0) { "weight must be 100, 200 … 900" }
+            if (g.has("weight") && !g.isNull("weight")) require(g.getInt("weight") % 100 == 0) { "weight deve ser 100, 200 … 900" }
             asset(g, "custom", "font", exists)
-            if (g.optString("family") == "custom") require(g.has("custom") && !g.isNull("custom")) { "Import a font file to use a custom font" }
+            if (g.optString("family") == "custom") require(g.has("custom") && !g.isNull("custom")) { "Importe um arquivo de fonte para usar uma fonte personalizada" }
         }
         look.optJSONObject("key")?.let { g ->
             int(g, "radius", 0..40); int(g, "gap", 0..24); int(g, "border", 0..6); int(g, "glow", 0..100); int(g, "shadow", 0..100)
@@ -152,11 +152,11 @@ object MacroLookCore {
     val themes: List<Theme> = listOf(
         theme("studio", "Studio", """{"bg":{"type":"gradient","colors":["#1B2230","#0E121A"],"angle":180},"font":{"family":"system","weight":500},"key":{"radius":20,"gap":6,"border":1,"gradient":true,"shadow":30},"icon":{"size":30}}"""),
         theme("neon", "Neon", """{"bg":{"type":"color","color":"#07040F"},"font":{"family":"mono","weight":700,"color":"#E0FFFF","upper":true,"scale":90},"key":{"radius":14,"gap":8,"border":2,"borderColor":"#00F0FF","glow":70,"gradient":false,"color":"#120B22"},"icon":{"size":32,"tint":"#00F0FF"}}"""),
-        theme("minimal", "Minimal", """{"bg":{"type":"color","color":"#F4F4F2"},"font":{"family":"sans","weight":400,"color":"#222222"},"key":{"radius":12,"gap":10,"border":1,"borderColor":"#DDDDDD","gradient":false,"shadow":20,"color":"#FFFFFF"},"icon":{"size":28,"tint":"#222222"}}"""),
-        theme("paper", "Paper", """{"bg":{"type":"color","color":"#F1E7D0"},"font":{"family":"serif","weight":500,"color":"#4A3B22"},"key":{"radius":8,"gap":8,"border":2,"borderColor":"#C9B48A","gradient":false,"shadow":15,"color":"#FBF4E4"},"icon":{"size":28,"tint":"#6B5330"}}"""),
+        theme("minimal", "Mínimo", """{"bg":{"type":"color","color":"#F4F4F2"},"font":{"family":"sans","weight":400,"color":"#222222"},"key":{"radius":12,"gap":10,"border":1,"borderColor":"#DDDDDD","gradient":false,"shadow":20,"color":"#FFFFFF"},"icon":{"size":28,"tint":"#222222"}}"""),
+        theme("paper", "Papel", """{"bg":{"type":"color","color":"#F1E7D0"},"font":{"family":"serif","weight":500,"color":"#4A3B22"},"key":{"radius":8,"gap":8,"border":2,"borderColor":"#C9B48A","gradient":false,"shadow":15,"color":"#FBF4E4"},"icon":{"size":28,"tint":"#6B5330"}}"""),
         theme("oled", "OLED", """{"bg":{"type":"oled"},"font":{"family":"system","weight":500,"color":"#EDEDED"},"key":{"radius":28,"gap":8,"border":1,"borderColor":"#262626","gradient":false,"color":"#0B0B0B"},"icon":{"size":30}}"""),
-        theme("sunset", "Sunset", """{"bg":{"type":"gradient","colors":["#FF7E5F","#FEB47B","#6A3093"],"angle":135},"font":{"family":"rounded","weight":600,"color":"#FFFFFF"},"key":{"radius":26,"gap":8,"border":0,"gradient":false,"shadow":40,"color":"#2B1630"},"icon":{"size":32}}"""),
-        theme("ocean", "Ocean", """{"bg":{"type":"gradient","colors":["#0F2027","#203A43","#2C5364"],"angle":90},"font":{"family":"condensed","weight":500,"color":"#E6F6FF"},"key":{"radius":18,"gap":6,"border":1,"borderColor":"#4FA3C7","gradient":true,"glow":20,"color":"#16384A"},"icon":{"size":30,"tint":"#9BDCF5"}}"""),
+        theme("sunset", "Pôr do sol", """{"bg":{"type":"gradient","colors":["#FF7E5F","#FEB47B","#6A3093"],"angle":135},"font":{"family":"rounded","weight":600,"color":"#FFFFFF"},"key":{"radius":26,"gap":8,"border":0,"gradient":false,"shadow":40,"color":"#2B1630"},"icon":{"size":32}}"""),
+        theme("ocean", "Oceano", """{"bg":{"type":"gradient","colors":["#0F2027","#203A43","#2C5364"],"angle":90},"font":{"family":"condensed","weight":500,"color":"#E6F6FF"},"key":{"radius":18,"gap":6,"border":1,"borderColor":"#4FA3C7","gradient":true,"glow":20,"color":"#16384A"},"icon":{"size":30,"tint":"#9BDCF5"}}"""),
     )
     fun theme(id: String): Theme? = themes.firstOrNull { it.id == id }
     fun themeJson(): JSONArray = JSONArray().apply { themes.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("look", JSONObject(it.look.toString()))) } }

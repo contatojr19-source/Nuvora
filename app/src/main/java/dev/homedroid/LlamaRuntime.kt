@@ -48,14 +48,14 @@ class LlamaRuntime(context: Context) {
 
     /** Downloads this version's bundle from GitHub; returns an error, or null. */
     fun download(): String? {
-        val b = bundle ?: return "This build has no on-phone AI runtime for this phone's CPU"
+        val b = bundle ?: return "Esta versão não tem runtime de IA no celular para a CPU deste aparelho"
         val version = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
         val url = "https://github.com/$REPO/releases/download/v$version/${b.getString("file")}"
         val tmp = File(ctx.cacheDir, "llama-runtime.tar.gz")
         try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000 }
             try {
-                if (conn.responseCode != 200) return "Couldn't download the runtime (HTTP ${conn.responseCode}) from $url"
+                if (conn.responseCode != 200) return "Não foi possível baixar o runtime (HTTP ${conn.responseCode}) de $url"
                 val total = conn.contentLengthLong
                 conn.inputStream.use { input -> tmp.outputStream().use { out -> copy(input, out, total) } }
             } finally { conn.disconnect() }
@@ -67,10 +67,10 @@ class LlamaRuntime(context: Context) {
 
     /** Installs a bundle uploaded from the dashboard (for testing before a release exists). */
     fun upload(r: Request): String? {
-        if (r.length !in 1..(400L shl 20)) return "Upload the llama-runtime-$abi.tar.gz file"
+        if (r.length !in 1..(400L shl 20)) return "Envie o arquivo llama-runtime-$abi.tar.gz"
         val tmp = File(ctx.cacheDir, "llama-runtime.tar.gz")
         try {
-            tmp.outputStream().use { if (!r.bodyTo(it)) return "The upload was cut off" }
+            tmp.outputStream().use { if (!r.bodyTo(it)) return "O upload foi cortado" }
             return install(tmp)
         } finally { tmp.delete() }
     }
@@ -89,21 +89,21 @@ class LlamaRuntime(context: Context) {
 
     /** Checks [tgz] against the hash this APK was built with and unpacks it into [dir]. */
     @Synchronized private fun install(tgz: File): String? {
-        val want = bundle?.optString("sha256") ?: return "This build has no runtime hash to check against"
+        val want = bundle?.optString("sha256") ?: return "Esta versão não tem hash de runtime para conferir"
         val got = MessageDigest.getInstance("SHA-256").let { md ->
             tgz.inputStream().use { s -> val buf = ByteArray(1 shl 16); while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
             md.digest().joinToString("") { "%02x".format(it) }
         }
-        if (got != want) return "That runtime doesn't belong to this version of Homedroid (checksum mismatch)"
+        if (got != want) return "Esse runtime não pertence a esta versão do Nuvora (checksum não confere)"
         val next = File(dir.parentFile, "runtime.new")
         next.deleteRecursively()
         GZIPInputStream(tgz.inputStream().buffered(), 1 shl 16).use { Tar(next).extract(it) }
-        if (!File(next, "llama-server").isFile) { next.deleteRecursively(); return "The runtime archive has no llama-server" }
+        if (!File(next, "llama-server").isFile) { next.deleteRecursively(); return "O arquivo do runtime não tem o llama-server" }
         File(next, ".sha256").writeText(want)
         val old = File(dir.parentFile, "runtime.old")
         old.deleteRecursively()
-        if (dir.exists() && !dir.renameTo(old)) return "Couldn't replace the old runtime"
-        if (!next.renameTo(dir)) return "Couldn't install the runtime"
+        if (dir.exists() && !dir.renameTo(old)) return "Não foi possível substituir o runtime antigo"
+        if (!next.renameTo(dir)) return "Não foi possível instalar o runtime"
         old.deleteRecursively()
         devices = null
         return null
@@ -192,15 +192,15 @@ class LlamaRuntime(context: Context) {
     fun bench(model: File, log: (String) -> Unit): JSONObject {
         val result = JSONObject().put("model", model.name).put("bytes", model.length()).put("at", System.currentTimeMillis())
         fun one(label: String, args: List<String>): JSONObject? {
-            log("Benchmarking on $label…")
+            log("Medindo o desempenho em $label…")
             val (rc, out) = run("llama-bench", listOf("-m", model.path, "-p", "128", "-n", "48", "-r", "2", "-o", "json") + args, 900)
             if (rc != 0) {
                 // The cause is rarely on the last line (backend loading is logged after it).
-                log("  $label failed (exit $rc):")
+                log("  $label falhou (código $rc):")
                 out.lines().filter { it.isNotBlank() && !it.startsWith("load_backend:") }.takeLast(8).forEach { log("    $it") }
                 return null
             }
-            val rows = try { JSONArray(out.substring(out.indexOf('['))) } catch (_: Exception) { log("  couldn't read the results"); return null }
+            val rows = try { JSONArray(out.substring(out.indexOf('['))) } catch (_: Exception) { log("  não foi possível ler os resultados"); return null }
             var pp = 0.0; var tg = 0.0
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONObject(i)
@@ -209,7 +209,7 @@ class LlamaRuntime(context: Context) {
             log("  %s: reads %.1f tokens/s, writes %.1f tokens/s".format(label, pp, tg))
             return JSONObject().put("pp", pp).put("tg", tg)
         }
-        one("the CPU", listOf("-ngl", "0", "-dev", "none"))?.let { result.put("cpu", it) }
+        one("a CPU", listOf("-ngl", "0", "-dev", "none"))?.let { result.put("cpu", it) }
         var best: JSONObject? = null
         for ((id, name) in devices()) {
             val r = one("$name ($id)", listOf("-ngl", "999", "-dev", id))
@@ -222,7 +222,7 @@ class LlamaRuntime(context: Context) {
             if (best == null || r.optDouble("tg") > best.optDouble("tg")) best = r
         }
         best?.let { result.put("gpu", it) }
-        if (devices().isEmpty()) log("No GPU that llama.cpp can use was found on this phone.")
+        if (devices().isEmpty()) log("Nenhuma GPU que o llama.cpp possa usar foi encontrada neste celular.")
         return result
     }
 

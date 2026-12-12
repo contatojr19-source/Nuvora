@@ -25,7 +25,7 @@ phone before release:
 5. Announce a message; verify speaker output at the phone’s media volume, Bluetooth
    routing, and feedback while listening. Check an unavailable TTS engine and messages
    of 0, 500, and 501 characters (the API must reject 0 and 501).
-6. Stop IPCam from the notification, disable its module, and stop the server during
+6. Parar a IPCam from the notification, disable its module, and stop the server during
    recordings. Verify flash, camera and microphone release and playable saved files.
    Rebooting must require enabling access on the phone again.
 7. Unauthenticated camera, audio, announcement and file requests must return 401.
@@ -39,7 +39,7 @@ phone before release:
    15 seconds. Stillness should create no files; move in view and verify a playable silent MP4
    beginning at a keyframe, followed by a stop after the quiet period. Continuous movement
    should split into clips at the saved limit without reopening the camera. Check watch-only
-   mode, permission revocation, unsupported encoder surfaces and Stop IPCam notification.
+   mode, permission revocation, unsupported encoder surfaces and Parar a IPCam notification.
 10. Use a small capture quota and generate videos/photos/WAV files until full. Verify oldest
     completed captures disappear first, active files are protected, usage remains bounded and
     recording stops cleanly when active recordings consume all available space. Lower the

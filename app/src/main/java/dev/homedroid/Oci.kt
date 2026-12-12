@@ -41,7 +41,7 @@ class Oci(
     /** Pulls [ref] (like ghcr.io/org/app:tag) into [dest], replacing what is there. */
     fun pull(ref: String, dest: File, log: (String) -> Unit) {
         val image = parse(ref)
-        log("Pulling $ref")
+        log("Baixando $ref")
         var manifest = fetchJson(image, "manifests/${image.reference}", MANIFEST_TYPES)
         var resolvedDigest: String? = null
         if (manifest.has("manifests")) {
@@ -75,8 +75,8 @@ class Oci(
         File(partial, CONFIG_FILE).writeText(config.getJSONObject("config").toString())
         writeMeta(partial, ref, resolvedDigest ?: configDigest)
         dest.deleteRecursivelyNoFollow()
-        if (!partial.renameTo(dest)) throw IOException("could not move image into place")
-        log("  done")
+        if (!partial.renameTo(dest)) throw IOException("não foi possível mover a imagem para o lugar")
+        log("  concluído")
     }
 
     private class ImageRef(val registry: String, val repo: String, val reference: String) {
@@ -133,13 +133,13 @@ class Oci(
                     c.disconnect()
                 }
                 401 -> {
-                    if (image.token != null || !withAuth) throw IOException("${image.repo}: not authorized")
-                    image.token = token(c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge"), image)
+                    if (image.token != null || !withAuth) throw IOException("${image.repo}: não autorizado")
+                    image.token = token(c.getHeaderField("WWW-Authenticate") ?: throw IOException("sem desafio de autenticação"), image)
                     c.disconnect()
                 }
                 429, 500, 502, 503, 504 -> {
                     // Rate limited or briefly unavailable: wait as asked, then retry.
-                    if (++retries > 5) throw IOException("${image.repo} $path: HTTP $code, try again later")
+                    if (++retries > 5) throw IOException("${image.repo} $path: HTTP $code, tente de novo mais tarde")
                     val wait = c.getHeaderField("Retry-After")?.toLongOrNull()?.coerceIn(1, 300) ?: (15L * retries)
                     c.disconnect()
                     Thread.sleep(wait * 1000)
@@ -147,7 +147,7 @@ class Oci(
                 else -> throw IOException("${image.repo} $path: HTTP $code")
             }
         }
-        throw IOException("too many redirects or retries for ${image.repo}")
+        throw IOException("redirecionamentos ou tentativas demais para ${image.repo}")
     }
 
     private fun token(challenge: String, image: ImageRef): String {
@@ -156,7 +156,7 @@ class Oci(
         val service = params["service"]?.let { "&service=$it" }.orEmpty()
         val scope = params["scope"] ?: "repository:${image.repo}:pull"
         val c = URL("$realm?scope=$scope$service").openConnection() as HttpURLConnection
-        if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
+        if (c.responseCode != 200) throw IOException("a solicitação de token falhou: HTTP ${c.responseCode}")
         val o = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
         return o.optString("token").ifEmpty { o.getString("access_token") }
     }
@@ -200,7 +200,7 @@ class Oci(
             val md = MessageDigest.getInstance("SHA-256")
             val counted = DigestInputStream(raw.buffered(1 shl 16), md)
             if (mediaType.endsWith("zstd")) {
-                val decompressor = zstd ?: throw IOException("zstd layer requires a zstd decompressor")
+                val decompressor = zstd ?: throw IOException("a camada zstd precisa de um descompressor zstd")
                 val decoded = decompressor(counted)
                 try {
                     extractTar(decoded)
@@ -218,7 +218,7 @@ class Oci(
             val buf = ByteArray(1 shl 16)
             while (counted.read(buf) >= 0) Unit
             val actual = "sha256:" + md.digest().joinToString("") { "%02x".format(it) }
-            if (actual != expectedDigest) throw IOException("layer $expectedDigest is corrupt")
+            if (actual != expectedDigest) throw IOException("a camada $expectedDigest está corrompida")
         }
 
         private val MANIFEST_TYPES = listOf(

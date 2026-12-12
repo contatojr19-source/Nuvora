@@ -59,7 +59,7 @@ class Paths(ctx: Context) {
      * ~/.mkshrc.
      */
     fun writeShellRc(alpineShell: String?, alpineRun: String?) {
-        val missing = "echo \"Alpine is not installed yet: install an app from the Apps screen.\""
+        val missing = "echo \"O Alpine ainda não está instalado: instale um app na tela Apps.\""
         trimHistory()
         shellRc.writeText(
             "alias alpine='${alpineShell ?: missing}'\n" +
@@ -113,7 +113,7 @@ class Paths(ctx: Context) {
             ("tailscale" to "tailscaled")
 
         private const val DEFAULT_INDEX =
-            "<!doctype html><title>Homedroid</title><h1>It works!</h1>" +
-                "<p>Served by Caddy from an Android phone. Edit ~/www over SFTP.</p>\n"
+            "<!doctype html><title>Nuvora</title><h1>Funcionou!</h1>" +
+                "<p>Servido pelo Caddy a partir de um celular Android. Edite ~/www por SFTP.</p>\n"
     }
 }

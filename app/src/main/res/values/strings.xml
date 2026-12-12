@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Homedroid</string>
+    <string name="app_name">Nuvora</string>
     <!-- Kept for older layouts; the live screens use the keys below. -->
     <string name="start">Start server</string>
     <string name="stop">Stop server</string>
@@ -51,7 +51,7 @@
     <string name="label_apps">Apps</string>
     <string name="label_settings">Settings</string>
     <string name="label_dashboard">Control panel</string>
-    <string name="label_lock">Homedroid</string>
+    <string name="label_lock">Nuvora</string>
     <string name="label_dock">Dock</string>
 
     <!-- Overview (landing screen). -->
@@ -103,7 +103,7 @@
     <string name="home_connect_wifi_share">Connect to Wi-Fi to share an address</string>
     <string name="home_dashboard_address">Dashboard address</string>
     <string name="home_share">Share</string>
-    <string name="home_share_text">Homedroid dashboard: %1$s</string>
+    <string name="home_share_text">Nuvora dashboard: %1$s</string>
     <string name="home_share_title">Share dashboard</string>
     <string name="home_dashboard_login">Dashboard login</string>
     <string name="home_dashboard_login_body">Sign in with this password when you open the dashboard from another device.</string>
@@ -118,7 +118,7 @@
     <string name="home_restarting">Restarting %1$s…</string>
     <string name="home_camera_permission">Allow camera and microphone to use the camera from the control panel</string>
     <string name="home_camera_error">Camera couldn\'t start: %1$s</string>
-    <string name="home_standby_description">Standby screen. Tap to return to Homedroid.</string>
+    <string name="home_standby_description">Standby screen. Tap to return to Nuvora.</string>
     <string name="home_server_online">Server online · %1$d running</string>
     <string name="home_server_starting">Server starting</string>
     <string name="home_server_off">Server off</string>
@@ -162,14 +162,14 @@
     <string name="service_ai">AI (llama.cpp)</string>
 
     <!-- App lock screen. -->
-    <string name="lock_title">Homedroid is locked</string>
+    <string name="lock_title">Nuvora is locked</string>
     <string name="lock_subtitle">Enter your PIN to continue.</string>
     <string name="lock_pin">PIN</string>
     <string name="lock_wrong_pin">Wrong PIN</string>
     <string name="lock_wait">Too many wrong PINs. Try again in %1$d s.</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_biometric">Use fingerprint or face</string>
-    <string name="lock_biometric_title">Unlock Homedroid</string>
+    <string name="lock_biometric_title">Unlock Nuvora</string>
     <string name="lock_use_pin">Use PIN</string>
 
     <string name="settings_language">Language</string>
@@ -222,7 +222,7 @@
     <string name="settings_mcp_token_body">Copy it into your MCP client</string>
     <string name="settings_mcp_token">Access token</string>
     <string name="settings_app_lock">App lock</string>
-    <string name="settings_app_lock_body">Ask for a PIN before anyone can open Homedroid on this phone.</string>
+    <string name="settings_app_lock_body">Ask for a PIN before anyone can open Nuvora on this phone.</string>
     <string name="settings_pin_lock">PIN lock</string>
     <string name="settings_pin_lock_body">4 to 8 digits</string>
     <string name="settings_change_pin">Change PIN</string>
@@ -256,7 +256,8 @@
     <string name="settings_about">About</string>
     <string name="settings_updates">App updates</string>
     <string name="settings_updates_body">Check for an update or install an APK</string>
-    <string name="settings_version">Homedroid %1$s\nYour old phone, now a home server.</string>
+    <string name="settings_version">Nuvora %1$s\nYour family\'s private cloud.</string>
+    <string name="settings_credits">Based on Homedroid (GPL-3.0).</string>
     <string name="settings_burn_in_on_body">An untouched Overview turns into a dim clock that moves every minute</string>
     <string name="settings_burn_in_off_body">Off: the Overview stays as it is while the screen is on</string>
     <string name="settings_minutes_short">%1$d min</string>
@@ -272,7 +273,7 @@
     <string name="settings_mcp_no_ip">On · connect to Wi-Fi to use it</string>
     <string name="settings_mcp_write_body">Assistants can restart services, redeploy and wake devices</string>
     <string name="settings_mcp_readonly_body">Read-only: assistants can look but not change anything</string>
-    <string name="settings_battery_ok">Battery optimization is off for Homedroid</string>
+    <string name="settings_battery_ok">Battery optimization is off for Nuvora</string>
     <string name="settings_battery_action">Allow it so your server keeps running with the screen off</string>
     <string name="settings_allowed">Allowed</string>
     <string name="settings_action_needed">Action needed</string>
@@ -283,8 +284,8 @@
     <string name="settings_repeater_details">Network: %1$s\nPassphrase: %2$s\nProxy: %3$s\nSOCKS5: %4$s\nAuto-config: %5$s\n\nThe web dashboard (Modules, Wi-Fi repeater) has a QR code and step-by-step help for each device.</string>
     <string name="settings_ssh_port_sheet_body">Another SSH server on the phone (Termux\'s, for one) may already use %1$d.</string>
     <string name="settings_port">Port</string>
-    <string name="settings_port_support">1024–65535. Homedroid uses 8080, 8800 and 8801.</string>
-    <string name="settings_port_error">Choose a port between 1024 and 65535 that Homedroid doesn\'t use</string>
+    <string name="settings_port_support">1024–65535. Nuvora uses 8080, 8800 and 8801.</string>
+    <string name="settings_port_error">Choose a port between 1024 and 65535 that Nuvora doesn\'t use</string>
     <string name="settings_port_taken">Another app on the phone is already using port %1$d</string>
     <string name="settings_ssh_port_changed">SSH now uses port %1$d</string>
     <string name="settings_restarting_suffix">. Restarting services.</string>
@@ -313,7 +314,7 @@
     <string name="settings_new_token_body">Assistants using the current token stop working until you give them the new one.</string>
     <string name="settings_new_token_made">New token made</string>
     <string name="settings_set_pin">Set a PIN</string>
-    <string name="settings_pin_sheet_body">Use 4 to 8 digits. You\'ll need it to open Homedroid on this phone.</string>
+    <string name="settings_pin_sheet_body">Use 4 to 8 digits. You\'ll need it to open Nuvora on this phone.</string>
     <string name="settings_current_pin">Current PIN</string>
     <string name="settings_new_pin">New PIN</string>
     <string name="settings_confirm_pin">Confirm new PIN</string>
@@ -325,7 +326,7 @@
     <string name="settings_pin_changed">PIN changed</string>
     <string name="settings_app_lock_on">App lock is on</string>
     <string name="settings_lock_off_title">Turn off app lock?</string>
-    <string name="settings_lock_off_body">Enter your PIN to confirm. Anyone with this phone can then open Homedroid.</string>
+    <string name="settings_lock_off_body">Enter your PIN to confirm. Anyone with this phone can then open Nuvora.</string>
     <string name="settings_pin">PIN</string>
     <string name="settings_turn_off">Turn off</string>
     <string name="settings_app_lock_off">App lock is off</string>
@@ -386,7 +387,7 @@
     <string name="minecraft_version_fetch_failed">Could not load Paper versions (%1$s)</string>
     <string name="minecraft_version_switching">Switching server to Paper %1$s…</string>
     <string name="minecraft_version_confirm_title">Switch server to Paper %1$s?</string>
-    <string name="minecraft_version_confirm_message">Homedroid will download Paper %1$s and its required Java runtime while keeping your existing world and settings.</string>
+    <string name="minecraft_version_confirm_message">Nuvora will download Paper %1$s and its required Java runtime while keeping your existing world and settings.</string>
     <string name="minecraft_version_downgrade_title">Downgrade to Paper %1$s?</string>
     <string name="minecraft_version_downgrade_message">An existing world was found in your Minecraft folder. Worlds saved on %1$s may not load cleanly after downgrading to %2$s.</string>
     <string name="minecraft_version_confirm_action">Switch version</string>
@@ -481,7 +482,7 @@
     <string name="module_audiobookshelf_description">Stream audiobooks and podcasts and sync your listening progress across devices.</string>
     <string name="module_audiobookshelf_library">Audiobook library</string>
     <string name="module_audiobookshelf_resources">Direct playback uses little CPU. Scans and audio conversion can use more.</string>
-    <string name="module_audiobookshelf_notice_local_setup">First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.</string>
+    <string name="module_audiobookshelf_notice_local_setup">First-run setup required — port 13378 stays closed until you set up the admin login in Nuvora.</string>
     <string name="module_audiobookshelf_notice_lan_ready">Admin account created; Audiobookshelf is now reachable on your network.</string>
     <string name="apps_setup_login">Set up login</string>
     <string name="apps_setup_notice">Finish setup now: the first person to open %1$s becomes its administrator. Open it and create your account before anyone else on your network does.</string>

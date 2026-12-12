@@ -99,7 +99,7 @@ object NuvoraUploadCore {
 
     /** Nome do temporário de uma sessão: `<uploadId>.part`. */
     fun tempFileName(uploadId: String): String {
-        require(uploadId.isNotEmpty() && '/' !in uploadId && '\u0000' !in uploadId) { "Invalid upload id" }
+        require(uploadId.isNotEmpty() && '/' !in uploadId && '\u0000' !in uploadId) { "ID de upload inválido" }
         return uploadId + TEMP_SUFFIX
     }
 

@@ -31,7 +31,7 @@ class Tar(private val root: File, private val oci: Boolean = false) {
             if (!readFully(input, header)) return
             if (header.all { it == 0.toByte() }) return
             val size = octal(header, 124, 12)
-            if (size < 0) throw IOException("invalid tar size")
+            if (size < 0) throw IOException("tamanho tar inválido")
             val type = header[156].toInt().toChar()
             when (type) {
                 'L' -> { longName = String(readData(input, size)).trimEnd('\u0000'); continue }
@@ -118,7 +118,7 @@ class Tar(private val root: File, private val oci: Boolean = false) {
                 null
             }
             if (stat != null && OsConstants.S_ISLNK(stat.st_mode) && (!last || followLast)) {
-                if (++hops > 40) throw IOException("too many symlinks at $rel")
+                if (++hops > 40) throw IOException("links simbólicos demais em $rel")
                 val dest = Os.readlink(next)
                 if (dest.startsWith("/")) current = rootPath
                 dest.split('/').filter { it.isNotEmpty() && it != "." }.asReversed().forEach(pending::addFirst)
@@ -209,7 +209,7 @@ class Tar(private val root: File, private val oci: Boolean = false) {
             while (i < data.size) {
                 val sp = (i until data.size).firstOrNull { data[it] == ' '.code.toByte() } ?: break
                 val len = String(data, i, sp - i).toIntOrNull() ?: break
-                if (len <= sp - i + 2 || len > data.size - i) throw IOException("invalid pax record")
+                if (len <= sp - i + 2 || len > data.size - i) throw IOException("registro pax inválido")
                 val record = String(data, sp + 1, len - (sp - i) - 2, Charsets.UTF_8)
                 val eq = record.indexOf('=')
                 if (eq > 0) out[record.substring(0, eq)] = record.substring(eq + 1)

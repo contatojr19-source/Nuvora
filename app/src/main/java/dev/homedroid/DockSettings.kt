@@ -42,7 +42,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     init {
         scrim.setBackgroundColor(0x99000000.toInt())
         scrim.setOnClickListener { hide() }
-        scrim.contentDescription = "Close settings"
+        scrim.contentDescription = "Fechar as configurações"
         content.orientation = LinearLayout.VERTICAL
         content.setPadding(dp(24), dp(20), dp(24), dp(32))
         scroll.addView(content)
@@ -105,17 +105,17 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         content.removeAllViews()
         val header = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(text("Dock", 24f, c.ink, 700), LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(pill("Done", true) { hide() })
+        header.addView(pill("Pronto", true) { hide() })
         content.addView(header)
-        content.addView(text("Your server, as a bedside clock.", 14f, c.muted, 400).apply { setPadding(0, dp(4), 0, 0) })
+        content.addView(text("Seu servidor, como relógio de cabeceira.", 14f, c.muted, 400).apply { setPadding(0, dp(4), 0, 0) })
 
-        section("Clock face")
+        section("Mostrador do relógio")
         chips(DockFaces.IDS.map { it to DockFaces.NAMES.getValue(it) }, prefs.face) { prefs.face = it; changed() }
 
-        section("Accent")
+        section("Cor de destaque")
         val swatches = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
         val options = DockCore.PALETTES.map { Triple(it.id, it.name, it.primary) }.toMutableList()
-        if (Build.VERSION.SDK_INT >= 31) options.add(0, Triple(DockCore.DYNAMIC, "Wallpaper", ctx.getColor(android.R.color.system_accent1_200)))
+        if (Build.VERSION.SDK_INT >= 31) options.add(0, Triple(DockCore.DYNAMIC, "Papel de parede", ctx.getColor(android.R.color.system_accent1_200)))
         for ((id, name, color) in options) {
             swatches.addView(Swatch(ctx, color, id == prefs.palette, c.ink, id == DockCore.DYNAMIC).apply {
                 contentDescription = "$name accent"
@@ -123,59 +123,59 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
         }
         content.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(swatches) })
-        val current = options.firstOrNull { it.first == prefs.palette }?.second ?: "Mint"
-        content.addView(text(if (prefs.palette == DockCore.DYNAMIC) "Wallpaper colours (Android 12+)" else current, 13f, c.muted, 500).apply { setPadding(dp(2), dp(8), 0, 0) })
+        val current = options.firstOrNull { it.first == prefs.palette }?.second ?: "Hortelã"
+        content.addView(text(if (prefs.palette == DockCore.DYNAMIC) "Cores do papel de parede (Android 12+)" else current, 13f, c.muted, 500).apply { setPadding(dp(2), dp(8), 0, 0) })
 
-        section("Time")
+        section("Horário")
         toggle("24-hour clock", null, prefs.use24h) { prefs.use24h = it; changed() }
-        toggle("Show seconds", "Redraws every second instead of every minute", prefs.showSeconds) { prefs.showSeconds = it; changed() }
+        toggle("Mostrar os segundos", "Redesenha a cada segundo, em vez de a cada minuto", prefs.showSeconds) { prefs.showSeconds = it; changed() }
 
-        section("Tiles")
-        content.addView(text("Up to ${DockCore.MAX_TILES}, in this order.", 13f, c.muted, 400).apply { setPadding(0, 0, 0, dp(6)) })
+        section("Blocos")
+        content.addView(text("Até ${DockCore.MAX_TILES}, nesta ordem.", 13f, c.muted, 400).apply { setPadding(0, 0, 0, dp(6)) })
         val on = prefs.tiles
         for (t in on + DockCore.Tile.entries.filter { it !in on }) tileRow(t, on)
 
-        section("Night")
-        chips(listOf(DockCore.NIGHT_OFF to "Off", DockCore.NIGHT_AUTO to "Scheduled", DockCore.NIGHT_ALWAYS to "Always"), prefs.night) { prefs.night = it; changed() }
+        section("Noite")
+        chips(listOf(DockCore.NIGHT_OFF to "Desligado", DockCore.NIGHT_AUTO to "Agendado", DockCore.NIGHT_ALWAYS to "Sempre"), prefs.night) { prefs.night = it; changed() }
         if (prefs.night == DockCore.NIGHT_AUTO) {
-            action("Dim from", DockCore.clockLabel(prefs.nightStart, prefs.use24h)) { pickTime(prefs.nightStart) { prefs.nightStart = it; changed() } }
-            action("Until", DockCore.clockLabel(prefs.nightEnd, prefs.use24h)) { pickTime(prefs.nightEnd) { prefs.nightEnd = it; changed() } }
+            action("Escurecer a partir de", DockCore.clockLabel(prefs.nightStart, prefs.use24h)) { pickTime(prefs.nightStart) { prefs.nightStart = it; changed() } }
+            action("Até", DockCore.clockLabel(prefs.nightEnd, prefs.use24h)) { pickTime(prefs.nightEnd) { prefs.nightEnd = it; changed() } }
         }
-        content.addView(text("Night mode switches to deep red and turns the backlight right down.", 13f, c.muted, 400).apply { setPadding(0, dp(8), 0, 0) })
+        content.addView(text("O modo noturno muda para vermelho intenso e baixa bem a luz de fundo.", 13f, c.muted, 400).apply { setPadding(0, dp(8), 0, 0) })
 
-        section("OLED care")
-        toggle("OLED care", "Guards OLED screens against burn-in. Harmless on LCD screens.", prefs.oledCare) { prefs.oledCare = it; changed() }
+        section("Cuidado com OLED")
+        toggle("Cuidado com OLED", "Protege telas OLED contra burn-in. Inofensivo em telas LCD.", prefs.oledCare) { prefs.oledCare = it; changed() }
         if (prefs.oledCare) {
-            toggle("Pixel shift", "Everything drifts a few pixels each minute", prefs.burnIn) { prefs.burnIn = it; changed() }
-            toggle("Swap layout", "Clock and tiles trade places every ${DockCore.SWAP_MINUTES} minutes", prefs.layoutSwap) { prefs.layoutSwap = it; changed() }
-            toggle("Dim text", "Lower brightness for the clock and tiles", prefs.dimText) { prefs.dimText = it; changed() }
-            toggle("Fade labels when idle", "Tile backgrounds and labels fade after a few seconds", prefs.fadeChrome) { prefs.fadeChrome = it; changed() }
-            content.addView(text("Dim when nobody touches it for", 14f, c.ink, 500).apply { setPadding(dp(2), dp(14), 0, dp(8)) })
-            chips(listOf("0" to "Never", "5" to "5 min", "10" to "10 min", "30" to "30 min"), prefs.autoDim.toString()) { prefs.autoDim = it.toInt(); changed() }
-            content.addView(text("Thin strokes and dimmer colours on every face; true black everywhere else.", 13f, c.muted, 400).apply { setPadding(0, dp(10), 0, 0) })
+            toggle("Deslocamento de pixels", "Tudo se desloca alguns pixels a cada minuto", prefs.burnIn) { prefs.burnIn = it; changed() }
+            toggle("Trocar o layout", "O relógio e os blocos trocam de lugar a cada ${DockCore.SWAP_MINUTES} minutos", prefs.layoutSwap) { prefs.layoutSwap = it; changed() }
+            toggle("Escurecer o texto", "Brilho menor para o relógio e os blocos", prefs.dimText) { prefs.dimText = it; changed() }
+            toggle("Esmaecer os rótulos quando ocioso", "Os fundos e rótulos dos blocos esmaecem depois de alguns segundos", prefs.fadeChrome) { prefs.fadeChrome = it; changed() }
+            content.addView(text("Escurecer quando ninguém tocar por", 14f, c.ink, 500).apply { setPadding(dp(2), dp(14), 0, dp(8)) })
+            chips(listOf("0" to "Nunca", "5" to "5 min", "10" to "10 min", "30" to "30 min"), prefs.autoDim.toString()) { prefs.autoDim = it.toInt(); changed() }
+            content.addView(text("Traços finos e cores mais escuras em cada mostrador; preto de verdade no resto.", 13f, c.muted, 400).apply { setPadding(0, dp(10), 0, 0) })
         }
 
-        section("Screen off hours")
-        chips(listOf(DockCore.SCREEN_OFF_NONE to "Off", DockCore.SCREEN_OFF_BLANK to "Go black", DockCore.SCREEN_OFF_SLEEP to "Let it sleep"), prefs.screenOff) { prefs.screenOff = it; changed() }
+        section("Horário de tela desligada")
+        chips(listOf(DockCore.SCREEN_OFF_NONE to "Desligado", DockCore.SCREEN_OFF_BLANK to "Ficar preto", DockCore.SCREEN_OFF_SLEEP to "Deixar dormir"), prefs.screenOff) { prefs.screenOff = it; changed() }
         if (prefs.screenOff != DockCore.SCREEN_OFF_NONE) {
-            action("From", DockCore.clockLabel(prefs.offStart, prefs.use24h)) { pickTime(prefs.offStart) { prefs.offStart = it; changed() } }
-            action("Until", DockCore.clockLabel(prefs.offEnd, prefs.use24h)) { pickTime(prefs.offEnd) { prefs.offEnd = it; changed() } }
-            content.addView(text(if (prefs.screenOff == DockCore.SCREEN_OFF_BLANK) "The screen shows pure black; tap to see the clock for a minute."
-                else "The phone's normal screen timeout applies, then the screen turns off.", 13f, c.muted, 400).apply { setPadding(0, dp(8), 0, 0) })
+            action("De", DockCore.clockLabel(prefs.offStart, prefs.use24h)) { pickTime(prefs.offStart) { prefs.offStart = it; changed() } }
+            action("Até", DockCore.clockLabel(prefs.offEnd, prefs.use24h)) { pickTime(prefs.offEnd) { prefs.offEnd = it; changed() } }
+            content.addView(text(if (prefs.screenOff == DockCore.SCREEN_OFF_BLANK) "A tela mostra preto puro; toque para ver o relógio por um minuto."
+                else "Vale o tempo normal de tela do celular, depois a tela apaga.", 13f, c.muted, 400).apply { setPadding(0, dp(8), 0, 0) })
         }
 
-        section("Charging")
-        toggle("Open when charging", "While the server runs, plugging in offers Dock mode", prefs.openOnCharge) {
+        section("Carregamento")
+        toggle("Abrir ao carregar", "Enquanto o servidor roda, plugar na tomada oferece o modo Dock", prefs.openOnCharge) {
             prefs.openOnCharge = it
             if (it) host.requestNotificationPermission()
             changed()
         }
         if (prefs.openOnCharge && Build.VERSION.SDK_INT >= 34 && !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
-            action("Allow full-screen", "Needed to open over the lock screen") {
+            action("Permitir tela cheia", "Necessário para abrir sobre a tela de bloqueio") {
                 launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}")))
             }
         }
-        action("Use as screen saver", "Most reliable: shows whenever the phone charges") { launch(Intent(Settings.ACTION_DREAM_SETTINGS)) }
+        action("Usar como proteção de tela", "Mais confiável: aparece sempre que o celular carrega") { launch(Intent(Settings.ACTION_DREAM_SETTINGS)) }
     }
 
     private fun launch(i: Intent) {
@@ -258,7 +258,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     private fun tileRow(t: DockCore.Tile, on: List<DockCore.Tile>) {
         val enabled = t in on
         val full = on.size >= DockCore.MAX_TILES
-        val (row, words) = rowBase(t.title, if (enabled) "#${on.indexOf(t) + 1}" else if (full) "Turn another off first" else null)
+        val (row, words) = rowBase(t.title, if (enabled) "#${on.indexOf(t) + 1}" else if (full) "Desligue outro primeiro" else null)
         if (!enabled && full) words.alpha = 0.5f
         if (enabled) {
             fun arrow(glyph: String, label: String, delta: Int, active: Boolean) = text(glyph, 20f, c.ink, 500).apply {
@@ -270,8 +270,8 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
                 setOnClickListener { prefs.tiles = DockCore.move(prefs.tiles, t, delta); changed() }
                 row.addView(this, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
-            arrow("↑", "Move up", -1, on.indexOf(t) > 0)
-            arrow("↓", "Move down", 1, on.indexOf(t) < on.size - 1)
+            arrow("↑", "Mover para cima", -1, on.indexOf(t) > 0)
+            arrow("↓", "Mover para baixo", 1, on.indexOf(t) < on.size - 1)
         }
         row.addView(switchView(enabled), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
         row.contentDescription = "${t.title} tile"

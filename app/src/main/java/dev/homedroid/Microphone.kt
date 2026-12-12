@@ -25,14 +25,14 @@ class Microphone(private val dir: File, private val store: CaptureStore) {
 
     @Suppress("MissingPermission")
     fun start(save: Boolean) {
-        check(!running && worker?.isAlive != true) { "Stop the microphone before starting another session" }
-        check(dir.usableSpace > 128L * 1024 * 1024) { "At least 128 MB free storage is required" }
+        check(!running && worker?.isAlive != true) { "Pare o microfone antes de iniciar outra sessão" }
+        check(dir.usableSpace > 128L * 1024 * 1024) { "São necessários pelo menos 128 MB de armazenamento livre" }
         val source = AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(8192, AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)))
         try {
-            check(source.state == AudioRecord.STATE_INITIALIZED) { "Microphone is unavailable" }
+            check(source.state == AudioRecord.STATE_INITIALIZED) { "O microfone está indisponível" }
             source.startRecording()
-            check(source.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone could not start" }
+            check(source.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "O microfone não conseguiu iniciar" }
         } catch (e: Exception) { source.release(); throw e }
         synchronized(chunks) { chunks.clear() }
         error = null
@@ -50,7 +50,7 @@ class Microphone(private val dir: File, private val store: CaptureStore) {
                 while (running && System.nanoTime() - started < 30L * 60 * 1_000_000_000) {
                     val n = source.read(buffer, 0, buffer.size)
                     if (!running) break
-                    check(n > 0) { "Microphone read failed ($n)" }
+                    check(n > 0) { "A leitura do microfone falhou ($n)" }
                     if (out != null && !store.reserve(n.toLong() + 44)) break
                     out?.write(buffer, 0, n)
                     count += n
@@ -71,10 +71,10 @@ class Microphone(private val dir: File, private val store: CaptureStore) {
                     it.writeShort(java.lang.Short.reverseBytes(16.toShort()).toInt())
                     it.writeBytes("data"); it.writeInt(Integer.reverseBytes(count.toInt()))
                     it.close(); out = null
-                    check(file!!.renameTo(File(dir, file.name.removeSuffix(".partial")))) { "Could not save audio" }
+                    check(file!!.renameTo(File(dir, file.name.removeSuffix(".partial")))) { "Não foi possível salvar o áudio" }
                 }
             } catch (e: Exception) {
-                error = e.message ?: "Microphone failed"
+                error = e.message ?: "O microfone falhou"
             } finally {
                 runCatching { out?.close() }
                 file?.delete()
@@ -94,7 +94,7 @@ class Microphone(private val dir: File, private val store: CaptureStore) {
             input = null
             worker = null
         } else {
-            error = "Microphone is still stopping; try again shortly"
+            error = "O microfone ainda está parando; tente de novo em instantes"
         }
         recording = false
         synchronized(chunks) { chunks.clear() }

@@ -40,7 +40,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         fun exit()
         /** Night mode or auto-dim changed: lower the backlight while [low] is true. */
         fun setDim(low: Boolean)
-        /** "Screen off" hours with the sleep option: let the system turn the screen off. */
+        /** "Tela desligada" hours with the sleep option: let the system turn the screen off. */
         fun setKeepScreenOn(on: Boolean) {}
         /** Runs [then] once the phone is unlocked (immediately if it isn't locked). */
         fun requestUnlock(then: () -> Unit) = then()
@@ -305,15 +305,15 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             setOnClickListener { action(); scheduleHide() }
             controls.addView(this, LinearLayout.LayoutParams(dp(52f), dp(52f)).apply { marginStart = dp(8f) })
         }
-        button(IconButton.MOON, "Night mode") {
+        button(IconButton.MOON, "Modo noturno") {
             prefs.night = if (night) DockCore.NIGHT_OFF else DockCore.NIGHT_ALWAYS
             applyPrefs()
         }
-        button(IconButton.TUNE, "Customize dock") { openSettings() }
-        button(IconButton.CLOSE, "Close dock") { host.exit() }
+        button(IconButton.TUNE, "Personalizar o Dock") { openSettings() }
+        button(IconButton.CLOSE, "Fechar o Dock") { host.exit() }
         root.addView(controls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
 
-        hint.text = "Tap for controls  ·  long-press to customize  ·  swipe down to close"
+        hint.text = "Toque para os controles  ·  pressione e segure para personalizar  ·  deslize para baixo para fechar"
         hint.textSize = 13f
         hint.setTextColor(colors.muted)
         hint.gravity = Gravity.CENTER
@@ -591,7 +591,7 @@ object DockData {
     private var tailscaleAt = 0L
     private var tailscale: Pair<String, Int>? = null
 
-    fun host(ctx: Context): String = (Cluster.instance?.name ?: Build.MODEL).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9-]+"), "-").trim('-').ifEmpty { "homedroid" }
+    fun host(ctx: Context): String = (Cluster.instance?.name ?: Build.MODEL).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9-]+"), "-").trim('-').ifEmpty { "nuvora" }
 
     fun sample(ctx: Context, use24h: Boolean): DockCore.Snapshot {
         val dev = Device(ctx)
@@ -611,9 +611,9 @@ object DockData {
             val a = Calendar.getInstance().apply { timeInMillis = alarm }
             alarmLabel = DockCore.clockLabel(a.get(Calendar.HOUR_OF_DAY) * 60 + a.get(Calendar.MINUTE), use24h)
             val days = a.get(Calendar.DAY_OF_YEAR) - cal.get(Calendar.DAY_OF_YEAR) + if (a.get(Calendar.YEAR) != cal.get(Calendar.YEAR)) cal.getActualMaximum(Calendar.DAY_OF_YEAR) else 0
-            val day = when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.format("EEEE", a).toString() }
+            val day = when (days) { 0 -> "Hoje"; 1 -> "Amanhã"; else -> DateFormat.format("EEEE", a).toString() }
             val inMin = ((alarm - now) / 60_000).coerceAtLeast(0)
-            alarmDetail = if (inMin < 24 * 60) "$day · in ${DockCore.uptime(inMin * 60)}" else day
+            alarmDetail = if (inMin < 24 * 60) "$day · em ${DockCore.uptime(inMin * 60)}" else day
         }
         return DockCore.Snapshot(
             serverActive = ServerService.active,

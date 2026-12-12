@@ -59,7 +59,7 @@ class Dashboard(private val ctx: Context) {
         try {
             cluster.start()
         } catch (e: java.io.IOException) {
-            Jobs.line("cluster port could not open: ${e.message}")
+            Jobs.line("a porta do cluster não conseguiu abrir: ${e.message}")
         }
     }
 
@@ -97,7 +97,7 @@ class Dashboard(private val ctx: Context) {
 
     private fun handle(r: Request): Response {
         // Only the phone's own control panel is exempt from the firewall; see FirewallCore.allows.
-        if (!firewall.allows(r)) return Response.error(403, "This address is blocked by the dashboard firewall")
+        if (!firewall.allows(r)) return Response.error(403, "Este endereço está bloqueado pelo firewall do painel")
         if (r.path == DirectShare.API || r.path.startsWith("${DirectShare.API}/")) {
             return directShare.handle(r) { authorized(r) }
         }
@@ -126,10 +126,10 @@ class Dashboard(private val ctx: Context) {
         if (r.path.startsWith("/api/nuvora/")) return nuvora.handle(r)
         // A dashboard menu can be bookmarked on its own: /ai, /files, … (same page, same login).
         if (r.method == "GET") DirectLinksCore.tabForPath(r.path)?.let { return page(r) }
-        if (!r.path.startsWith("/api/")) return Response.error(404, "not found")
+        if (!r.path.startsWith("/api/")) return Response.error(404, "não encontrado")
         val terminal = r.path == "/api/terminal" || r.path.startsWith("/api/nodes/") && r.path.endsWith("/terminal")
         if (!AuthSecurity.browserAllowed(r.method, r.headers, terminal)) {
-            return Response.error(403, "Use the dashboard from its own address")
+            return Response.error(403, "Use o painel pelo endereço dele mesmo")
         }
         if (r.path == "/api/login" && r.method == "POST") return login(r)
         authorized(r)?.let { return it }
@@ -148,29 +148,29 @@ class Dashboard(private val ctx: Context) {
         val body = if (r.method == "POST") r.json() else JSONObject()
         return when {
             r.method == "GET" && seg.isEmpty() -> Response.json(cluster.json())
-            r.method != "POST" -> Response.error(404, "No such cluster endpoint")
+            r.method != "POST" -> Response.error(404, "Endpoint de cluster não encontrado")
             seg == listOf("discover") -> { cluster.discovery.discover(); Response.ok() }
             seg == listOf("pair") -> {
                 val target = body.optString("address").trim()
                 // "host", "host:port" or "[v6]:port"
                 val m = Regex("""^\[?([0-9A-Za-z.:%-]+?)]?(?::(\d{1,5}))?$""").matchEntire(target)
-                    ?: return Response.error(400, "Enter the other phone's address, like 192.168.1.20")
+                    ?: return Response.error(400, "Digite o endereço do outro celular, como 192.168.1.20")
                 cluster.pair(m.groupValues[1], m.groupValues[2].toIntOrNull() ?: ClusterState.PORT)
             }
             seg == listOf("pair", "cancel") -> { cluster.cancelPairing(); Response.ok() }
             seg.size == 3 && seg[0] == "requests" && seg[2] in setOf("approve", "reject") ->
                 if (if (seg[2] == "approve") cluster.approve(seg[1]) else cluster.reject(seg[1])) Response.ok()
-                else Response.error(404, "That request expired; ask again from the other phone")
+                else Response.error(404, "Essa solicitação expirou; peça de novo do outro celular")
             seg.size == 3 && seg[0] == "members" && seg[2] == "remove" ->
-                if (cluster.remove(seg[1])) Response.ok() else Response.error(404, "No such phone in the cluster")
+                if (cluster.remove(seg[1])) Response.ok() else Response.error(404, "Celular não encontrado no cluster")
             seg == listOf("leave") -> { cluster.leave(); Response.ok() }
             seg == listOf("name") -> {
                 val name = Peer.cleanName(body.optString("name"))
-                if (name.isEmpty()) return Response.error(400, "Enter a name")
+                if (name.isEmpty()) return Response.error(400, "Digite um nome")
                 cluster.state.rename(name)
                 Response.ok()
             }
-            else -> Response.error(404, "No such cluster endpoint")
+            else -> Response.error(404, "Endpoint de cluster não encontrado")
         }
     }
 
@@ -194,7 +194,7 @@ class Dashboard(private val ctx: Context) {
 
     private fun vendor(r: Request): Response {
         val name = r.path.removePrefix("/vendor/")
-        if (name !in VENDOR) return Response.error(404, "not found")
+        if (name !in VENDOR) return Response.error(404, "não encontrado")
         val gz = vendorCache.getOrPut(name) {
             java.io.ByteArrayOutputStream().also { out ->
                 java.util.zip.GZIPOutputStream(out).use { z -> ctx.assets.open("vendor/$name").use { it.copyTo(z) } }
@@ -208,11 +208,11 @@ class Dashboard(private val ctx: Context) {
 
     /** Bundled guide screenshots and module logos change only with the app. */
     private fun pngAsset(directory: String, name: String): Response {
-        if (!Regex("[a-z0-9-]+\\.png").matches(name)) return Response.error(404, "not found")
+        if (!Regex("[a-z0-9-]+\\.png").matches(name)) return Response.error(404, "não encontrado")
         val bytes = try {
             ctx.assets.open("$directory/$name").use { it.readBytes() }
         } catch (_: java.io.IOException) {
-            return Response.error(404, "not found")
+            return Response.error(404, "não encontrado")
         }
         return Response(200, bytes, "image/png", mapOf("Cache-Control" to "max-age=86400"))
     }
@@ -274,7 +274,7 @@ class Dashboard(private val ctx: Context) {
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
                 // The full config includes secrets (env, repo token): only for a phone taking it over.
-                if (peer == null) return Response.error(403, "Only other phones in the cluster can read this")
+                if (peer == null) return Response.error(403, "Só outros celulares do cluster podem ler isto")
                 deploys.get(seg[1])?.let { Response.json(it.toStored()) } ?: Response.error(404, "no deployment ${seg[1]}")
             }
             r.method == "POST" && seg.size == 3 && seg[0] == "modules" -> moduleAction(seg[1], seg[2], r)
@@ -304,7 +304,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()
-            else -> Response.error(404, "no such endpoint")
+            else -> Response.error(404, "endpoint não encontrado")
         }
     }
 
@@ -327,15 +327,15 @@ class Dashboard(private val ctx: Context) {
 
     private fun authorized(r: Request): Response? = synchronized(auth) {
         if (auth.session(r.cookie(COOKIE))) return null
-        val bearer = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "log in first")
+        val bearer = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "faça login primeiro")
         val result = auth.password(r.client) { passwordMatches(bearer) }
         if (result.accepted) null else authError(result)
     }
 
     private fun authError(result: AuthSecurity.Result, status: Int = 401): Response = if (result.retrySeconds > 0) {
-        Response.json(JSONObject().put("error", "Too many password attempts. Try again in ${result.retrySeconds} seconds.")
+        Response.json(JSONObject().put("error", "Tentativas de senha demais. Tente de novo em ${result.retrySeconds} segundos.")
             .put("retryAfter", result.retrySeconds), 429, mapOf("Retry-After" to result.retrySeconds.toString()))
-    } else Response.error(status, "Incorrect password")
+    } else Response.error(status, "Senha incorreta")
 
     private fun passwordMatches(given: String) = cfg.dashboardPassword.let { pw ->
         pw.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), pw.toByteArray())
@@ -446,28 +446,28 @@ class Dashboard(private val ctx: Context) {
             appState(o, a)
         })
         core.put(JSONObject().put("id", "camera").put("name", "IPCam")
-            .put("description", "Remote photos, video, flash, microphone and speaker announcements. Enable access in the phone app.")
+            .put("description", "Fotos, vídeo, flash, microfone e anúncios pelo alto-falante à distância. Ative o acesso no app do celular.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.cameraEnabled)
-            .put("state", if (CameraService.instance != null) "ready" else "needs phone setup"))
+            .put("state", if (CameraService.instance != null) "ready" else "precisa de configuração no celular"))
         core.put(JSONObject().put("id", "ai").put("name", "AI")
-            .put("description", "Chat and an OpenAI-compatible API for your other apps, with models on this phone or cloud services you connect.")
+            .put("description", "Conversa e uma API compatível com a OpenAI para seus outros apps, com modelos neste celular ou serviços na nuvem que você conectar.")
             .put("port", AiCore.PORT).put("kind", "core").put("installed", true).put("enabled", ai.cfg.enabled)
             .put("state", if (ai.running) "running" else "stopped"))
         core.put(JSONObject().put("id", "wol").put("name", "Wake on LAN")
-            .put("description", "Wake computers at home from anywhere: the phone sends the magic packet on your network.")
+            .put("description", "Acorde computadores em casa de qualquer lugar: o celular envia o pacote mágico na sua rede.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.wolEnabled)
             .put("state", if (cfg.wolEnabled) "ready" else "stopped"))
-        core.put(JSONObject().put("id", "battery").put("name", "Battery guard")
-            .put("description", "For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.")
+        core.put(JSONObject().put("id", "battery").put("name", "Proteção de bateria")
+            .put("description", "Para um celular que fica na tomada: liga e desliga uma tomada inteligente para a bateria ficar entre dois níveis, em vez de parada em 100%.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.batteryGuardEnabled)
             .put("state", if (cfg.batteryGuardEnabled) "ready" else "stopped"))
-        core.put(JSONObject().put("id", "solver").put("name", "Cloudflare solver")
-            .put("description", "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr and its indexers are connected to it for you.")
+        core.put(JSONObject().put("id", "solver").put("name", "Resolvedor da Cloudflare")
+            .put("description", "Passa nas verificações de navegador da Cloudflare para o Prowlarr usando a WebView deste celular, para os indexadores atrás delas funcionarem. Um substituto do FlareSolverr que só este celular alcança; o Prowlarr e os indexadores dele são conectados a ele para você.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.solverEnabled)
             .put("state", if (solver.running) "running" else "stopped")
-            .put("notice", solver.lastError?.let { "The last check failed: $it" }))
-        core.put(JSONObject().put("id", "repeater").put("name", "Wi-Fi repeater")
-            .put("description", "Share this phone's internet over its own Wi-Fi network (Wi-Fi Direct) through built-in HTTP and SOCKS5 proxies. No root; devices set a proxy.")
+            .put("notice", solver.lastError?.let { "A última verificação falhou: $it" }))
+        core.put(JSONObject().put("id", "repeater").put("name", "Repetidor de Wi-Fi")
+            .put("description", "Compartilhe a internet deste celular pela rede Wi-Fi dele mesmo (Wi-Fi Direct), por proxies HTTP e SOCKS5 integrados. Sem root; os aparelhos definem um proxy.")
             .put("port", RepeaterCore.HTTP_PORT).put("kind", "core").put("installed", true).put("enabled", cfg.repeaterEnabled)
             .put("state", repeater.json().getString("state")))
         core.put(network.module())
@@ -532,26 +532,26 @@ class Dashboard(private val ctx: Context) {
 
     private fun logs(name: String): Response {
         if (name == "solver") return Response.json(JSONObject().put("name", name).put("lines", jsonArray(solver.log.tail(200))))
-        val d = daemon(name) ?: return Response.error(404, "$name is not running")
+        val d = daemon(name) ?: return Response.error(404, "$name não está em execução")
         return Response.json(JSONObject().put("name", name).put("lines", jsonArray(d.log.tail(200))))
     }
 
     // --- actions ------------------------------------------------------------------------
 
     private fun restart(name: String): Response {
-        val d = daemon(name) ?: return Response.error(404, "$name is not running")
+        val d = daemon(name) ?: return Response.error(404, "$name não está em execução")
         d.restart()
         return Response.ok()
     }
 
     private fun checkModuleUpdates(): Response {
-        if (Jobs.running) return Response.error(409, "another install is running")
+        if (Jobs.running) return Response.error(409, "outra instalação está em andamento")
         AppUpdates.maybeCheckAsync(ctx, force = true)
         return Response.json(modules())
     }
 
     private fun updateAllModules(r: Request): Response {
-        if (Jobs.running) return Response.error(409, "another install is running")
+        if (Jobs.running) return Response.error(409, "outra instalação está em andamento")
         val requested = r.json().optJSONArray("ids")?.let { arr ->
             (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet()
         }?.takeIf { it.isNotEmpty() }
@@ -559,20 +559,20 @@ class Dashboard(private val ctx: Context) {
             AppUpdates.eligibleApps(ctx, apps, alpine).map { it.id },
             requested,
         )
-        if (ids.isEmpty()) return Response.error(409, "No apps have updates available")
+        if (ids.isEmpty()) return Response.error(409, "Nenhum app tem atualizações disponíveis")
         ServerService.updateAll(ctx, ids)
         return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
     }
 
     /** The Paper server's settings in the Minecraft folder, for the module card's server dialog. */
     private fun minecraftServer(): Response {
-        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val app = minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
         val storageDir = cfg.storageDir(app)
         return Response.json(minecraftServerJson(MinecraftCore.state(alpine.root, storageDir), storageDir))
     }
 
     private fun minecraftServer(r: Request): Response {
-        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val app = minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
         val body = r.json()
         val storageDir = cfg.storageDir(app)
         return try {
@@ -601,7 +601,7 @@ class Dashboard(private val ctx: Context) {
             val running = patch.hasSettingsChange && app.serviceNames.mapNotNull(::daemon).any { it.state == Supervisor.State.RUNNING }
             Response.json(minecraftServerJson(state, storageDir).put("restart", running))
         } catch (e: IllegalArgumentException) {
-            Response.error(400, e.message ?: "Invalid setting")
+            Response.error(400, e.message ?: "Configuração inválida")
         }
     }
 
@@ -615,7 +615,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun minecraftPlugin(r: Request): Response {
-        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val app = minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
         return try {
             val (name, enabled) = MinecraftCore.parsePluginToggle(r.json())
             val storageDir = cfg.storageDir(app)
@@ -630,7 +630,7 @@ class Dashboard(private val ctx: Context) {
                 .put("plugins", jsonArray(plugins.map { it.toJson() }))
                 .put("restart", changed && running))
         } catch (e: IllegalArgumentException) {
-            Response.error(400, e.message ?: "Invalid plugin")
+            Response.error(400, e.message ?: "Plugin inválido")
         }
     }
 
@@ -639,18 +639,18 @@ class Dashboard(private val ctx: Context) {
      * as it arrives with [Request.bodyTo] into a cache file and hands that stream to the core.
      */
     private fun minecraftPluginUpload(r: Request): Response {
-        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val app = minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
         val storageDir = cfg.storageDir(app)
         val name = try {
             MinecraftCore.checkPluginName(r.query["name"].orEmpty())
         } catch (e: IllegalArgumentException) {
-            return Response.error(400, e.message ?: "Bad plugin name")
+            return Response.error(400, e.message ?: "Nome de plugin inválido")
         }
         val temp = File.createTempFile("minecraft-plugin-", ".upload", ctx.cacheDir)
         return try {
             // Refused on its declared length, before a single byte reaches the cache file.
             MinecraftCore.checkPluginSize(r.length)
-            temp.outputStream().use { if (!r.bodyTo(it)) throw java.io.IOException("Upload interrupted") }
+            temp.outputStream().use { if (!r.bodyTo(it)) throw java.io.IOException("Upload interrompido") }
             val plugin = temp.inputStream().use {
                 MinecraftCore.savePlugin(alpine.root, storageDir, name, it, r.length)
             }
@@ -661,16 +661,16 @@ class Dashboard(private val ctx: Context) {
                 .put("plugins", jsonArray(plugins.map { it.toJson() }))
                 .put("restart", running))
         } catch (e: IllegalArgumentException) {
-            Response.error(400, e.message ?: "Invalid plugin")
+            Response.error(400, e.message ?: "Plugin inválido")
         } catch (e: java.io.IOException) {
-            Response.error(400, e.message ?: "Upload failed")
+            Response.error(400, e.message ?: "O upload falhou")
         } finally {
             temp.delete()
         }
     }
 
     private fun minecraftPluginDelete(r: Request): Response {
-        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val app = minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
         return try {
             val name = MinecraftCore.parsePluginDelete(r.json())
             val storageDir = cfg.storageDir(app)
@@ -684,7 +684,7 @@ class Dashboard(private val ctx: Context) {
                 .put("plugins", jsonArray(plugins.map { it.toJson() }))
                 .put("restart", wasEnabled && running))
         } catch (e: IllegalArgumentException) {
-            Response.error(400, e.message ?: "Invalid plugin")
+            Response.error(400, e.message ?: "Plugin inválido")
         }
     }
 
@@ -699,24 +699,24 @@ class Dashboard(private val ctx: Context) {
 
     /** Fetches PaperMC Fill v3 release versions on demand when opening the version picker. */
     private fun minecraftVersions(r: Request): Response {
-        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val app = minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
         return try {
             val state = MinecraftCore.state(alpine.root, cfg.storageDir(app))
             val versions = MinecraftPaper.listVersions(force = r.query["refresh"] == "1")
             Response.json(MinecraftCore.versionListJson(state, versions))
         } catch (e: java.io.IOException) {
-            Response.error(502, e.message ?: "Couldn't reach PaperMC")
+            Response.error(502, e.message ?: "Não foi possível alcançar o PaperMC")
         }
     }
 
     /** Queues a background job to install the chosen Paper release and matching Java runtime. */
     private fun minecraftVersion(r: Request): Response {
-        minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
-        if (Jobs.running) return Response.error(409, "Another job is already running")
+        minecraftApp() ?: return Response.error(404, "O Minecraft não está instalado")
+        if (Jobs.running) return Response.error(409, "Outra tarefa já está em andamento")
         val version = try {
             MinecraftCore.parseVersionRequest(r.json())
         } catch (e: IllegalArgumentException) {
-            return Response.error(400, e.message ?: "Invalid Paper version")
+            return Response.error(400, e.message ?: "Versão do Paper inválida")
         }
         ServerService.switchMinecraftVersion(ctx, version)
         return Response.json(JSONObject().put("ok", true).put("version", version).put("job", true))
@@ -726,47 +726,47 @@ class Dashboard(private val ctx: Context) {
 
     private fun moduleConnection(id: String): Response {
         val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }
-            ?: return Response.error(404, "No module connection details")
+            ?: return Response.error(404, "Sem detalhes de conexão do módulo")
         val connection = checkNotNull(app.connection)
         val password = connection.password(alpine.root, apps.dataDir(app))
-            ?: return Response.error(404, "Default credentials are unavailable")
+            ?: return Response.error(404, "As credenciais padrão estão indisponíveis")
         return Response.json(JSONObject().put("port", app.port).put("username", connection.username).put("password", password),
             headers = mapOf("Cache-Control" to "no-store"))
     }
 
     private fun moduleAction(id: String, action: String, r: Request): Response {
         if (id == "network") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "Network tools can only be turned on or off")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "As ferramentas de rede só podem ser ligadas ou desligadas")
             return network.enable(action == "enable")
         }
         if (id == "camera") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "IPCam can only be enabled or disabled")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "A IPCam só pode ser ativada ou desativada")
             cfg.cameraEnabled = action == "enable"
             if (!cfg.cameraEnabled) CameraService.stop(ctx)
             return Response.ok()
         }
         if (id == "battery") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "Battery guard can only be turned on or off")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "A proteção de bateria só pode ser ligada ou desligada")
             batteryGuard.setEnabled(action == "enable")
             return Response.ok()
         }
         if (id == "wol") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "Wake on LAN can only be turned on or off")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "O Wake on LAN só pode ser ligado ou desligado")
             cfg.wolEnabled = action == "enable"
             return Response.ok()
         }
         if (id == "repeater") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "The Wi-Fi repeater can only be turned on or off")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "O repetidor de Wi-Fi só pode ser ligado ou desligado")
             return repeater.setEnabled(action == "enable")?.let { Response.error(409, it) } ?: Response.ok()
         }
         if (id == "solver") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "The Cloudflare solver can only be turned on or off")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "O resolvedor da Cloudflare só pode ser ligado ou desligado")
             cfg.solverEnabled = action == "enable"
             if (cfg.solverEnabled) solver.start() else solver.stop()
             return Response.ok()
         }
         if (id == "ai") {
-            if (action !in setOf("enable", "disable")) return Response.error(400, "AI can only be turned on or off")
+            if (action !in setOf("enable", "disable")) return Response.error(400, "A IA só pode ser ligada ou desligada")
             ai.cfg.enabled = action == "enable"
             if (ai.cfg.enabled) ai.start() else ai.stop()
             // Starts or stops the on-phone model with the other services.
@@ -776,21 +776,21 @@ class Dashboard(private val ctx: Context) {
         CORE.firstOrNull { it.id == id }?.let { m ->
             when (action) {
                 "enable", "disable" -> setCoreEnabled(m.id, action == "enable", r)?.let { return it }
-                else -> return Response.error(400, "built-in modules can only be enabled or disabled")
+                else -> return Response.error(400, "módulos integrados só podem ser ativados ou desativados")
             }
             ServerService.restart(ctx)
             return Response.ok()
         }
-        val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
-        if (Jobs.running && action in setOf("install", "update", "remove", "clear", "setup-login")) return Response.error(409, "another install is running")
+        val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "módulo $id não encontrado")
+        if (Jobs.running && action in setOf("install", "update", "remove", "clear", "setup-login")) return Response.error(409, "outra instalação está em andamento")
         when (action) {
             "dismiss-setup-notice" -> {
-                if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+                if (!apps.isInstalled(app)) return Response.error(409, "${app.name} não está instalado")
                 SetupNoticeCore.dismiss(apps.dataDir(app))
             }
             "install" -> ServerService.install(ctx, app)
             "update" -> {
-                if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+                if (!apps.isInstalled(app)) return Response.error(409, "${app.name} não está instalado")
                 ServerService.update(ctx, app)
             }
             "remove" -> r.json().let {
@@ -800,7 +800,7 @@ class Dashboard(private val ctx: Context) {
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
-                if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+                if (!apps.isInstalled(app)) return Response.error(409, "${app.name} não está instalado")
                 val body = r.json()
                 val library = body.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(body.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
@@ -817,12 +817,12 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun setupAppLogin(app: AppDef, r: Request): Response {
-        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
-        if (cfg.isDisabled(app.id)) return Response.error(409, "Turn ${app.name} on first")
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} não está instalado")
+        if (cfg.isDisabled(app.id)) return Response.error(409, "Ligue o ${app.name} primeiro")
         val body = try {
             r.json()
         } catch (_: Exception) {
-            return Response.error(400, "Invalid request body")
+            return Response.error(400, "Corpo da solicitação inválido")
         }
         val username = if (body.isNull("username")) "" else body.optString("username")
         val password = if (body.isNull("password")) "" else body.optString("password")
@@ -846,9 +846,9 @@ class Dashboard(private val ctx: Context) {
      * measures it. The app must be off, so its database isn't copied mid-write.
      */
     private fun exportApp(id: String, r: Request, peer: Peer?): Response {
-        if (peer == null) return Response.error(403, "Only other phones in the cluster can copy an app's data")
-        val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
-        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed on ${cluster.name}")
+        if (peer == null) return Response.error(403, "Só outros celulares do cluster podem copiar os dados de um app")
+        val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "módulo $id não encontrado")
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} não está instalado em ${cluster.name}")
         val library = r.query["library"] == "1"
         val roots = apps.archiveRoots(app, cfg, alpine, library)
         if (r.query["size"] == "1") {
@@ -859,7 +859,7 @@ class Dashboard(private val ctx: Context) {
                 .put("sharedWith", jsonArray(apps.sharing(app).map { it.name })))
         }
         if (!cfg.isDisabled(app.id) || app.serviceNames.any { daemon(it) != null }) {
-            return Response.error(409, "Turn ${app.name} off on ${cluster.name} first")
+            return Response.error(409, "Desligue o ${app.name} em ${cluster.name} primeiro")
         }
         return Response(200, ByteArray(0), "application/octet-stream", stream = { AppArchive.write(roots, it) })
     }
@@ -867,15 +867,15 @@ class Dashboard(private val ctx: Context) {
     /** Takes over app or deployment [id] from another phone; runs as a job on this phone. */
     private fun startMove(kind: String, id: String, r: Request): Response {
         val body = r.json()
-        val from = cluster.state.peer(body.optString("from")) ?: return Response.error(404, "Pick a phone in the cluster to move it from")
-        if (Jobs.running) return Response.error(409, "Another job is running on ${cluster.name}; wait for it to finish")
+        val from = cluster.state.peer(body.optString("from")) ?: return Response.error(404, "Escolha um celular do cluster de onde mover")
+        if (Jobs.running) return Response.error(409, "Outra tarefa está em andamento em ${cluster.name}; aguarde ela terminar")
         if (kind == "modules") {
-            val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
+            val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "módulo $id não encontrado")
             val arch = Oci.archFor(paths.libDir)
-            if (app.arches.isNotEmpty() && arch !in app.arches) return Response.error(409, "${app.name} isn't available for ${cluster.name}'s CPU ($arch)")
+            if (app.arches.isNotEmpty() && arch !in app.arches) return Response.error(409, "${app.name} não está disponível para a CPU de ${cluster.name} ($arch)")
         } else {
-            if (!Regex("[a-z0-9-]{1,64}").matches(id)) return Response.error(400, "invalid deployment")
-            if (deploys.get(id) != null) return Response.error(409, "${cluster.name} already has a deployment called $id")
+            if (!Regex("[a-z0-9-]{1,64}").matches(id)) return Response.error(400, "publicação inválida")
+            if (deploys.get(id) != null) return Response.error(409, "${cluster.name} já tem uma publicação chamada $id")
         }
         ServerService.move(ctx, if (kind == "modules") "app" else "deploy", id, from.id, body.optBoolean("library"), body.optBoolean("removeSource"))
         return Response.ok()
@@ -897,7 +897,7 @@ class Dashboard(private val ctx: Context) {
             "tunnel" -> {
                 val token = r.json().optString("token").trim()
                 if (token.isNotEmpty()) cfg.tunnelToken = token
-                if (on && cfg.tunnelToken.isEmpty()) return Response.error(400, "a tunnel token is needed")
+                if (on && cfg.tunnelToken.isEmpty()) return Response.error(400, "é necessário um token de túnel")
                 cfg.setDisabled("tunnel", !on)
             }
             "tailscale" -> {
@@ -939,8 +939,8 @@ class Dashboard(private val ctx: Context) {
 
     private fun tailscaleRoute(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg.isEmpty()) return Response.json(tailscaleJson())
-        if (r.method != "POST") return Response.error(404, "No such Tailscale endpoint")
-        if (!cfg.tailscaleEnabled || daemon("tailscaled") == null) return Response.error(409, "Turn on the Tailscale module first")
+        if (r.method != "POST") return Response.error(404, "Endpoint do Tailscale não encontrado")
+        if (!cfg.tailscaleEnabled || daemon("tailscaled") == null) return Response.error(409, "Ligue o módulo Tailscale primeiro")
         when (seg) {
             emptyList<String>() -> {
                 val proxy = cfg.tailscaleProxy
@@ -951,7 +951,7 @@ class Dashboard(private val ctx: Context) {
             }
             listOf("login") -> background { tailscale.apply() }
             listOf("logout") -> tailscale.logout()?.let { return Response.error(500, it) }
-            else -> return Response.error(404, "No such Tailscale endpoint")
+            else -> return Response.error(404, "Endpoint do Tailscale não encontrado")
         }
         return Response.ok()
     }
@@ -962,15 +962,15 @@ class Dashboard(private val ctx: Context) {
     private fun saveTailscale(body: JSONObject): Response? {
         val host = body.optString("hostname", cfg.tailscaleHostname).trim().lowercase()
         if (!Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?").matches(host)) {
-            return Response.error(400, "Use letters, digits and dashes for the device name")
+            return Response.error(400, "Use letras, dígitos e hífens no nome do aparelho")
         }
         val cidr = Regex("[0-9a-fA-F:.]+/[0-9]{1,3}")
         val routes = body.optString("routes", cfg.tailscaleRoutes).split(',', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-        routes.firstOrNull { !cidr.matches(it) }?.let { return Response.error(400, "$it isn't a subnet like 192.168.1.0/24") }
+        routes.firstOrNull { !cidr.matches(it) }?.let { return Response.error(400, "$it não é uma sub-rede como 192.168.1.0/24") }
         val tags = body.optString("tags", cfg.tailscaleTags).split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
             .map { if (it.startsWith("tag:")) it else "tag:$it" }
         val serve = body.optString("serve", cfg.tailscaleServe)
-        if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
+        if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Modo Serve desconhecido")
         // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
         val appRoutes = if (body.has("appRoutes")) {
             val (appRouteList, error) = TailscaleServeCore.validateAppRoutes(
@@ -1005,22 +1005,22 @@ class Dashboard(private val ctx: Context) {
             val result = auth.password(r.client) { passwordMatches(body.optString("currentPassword")) }
             if (!result.accepted) return authError(result, 403)
             if (password.length !in 12..128 || password.any { it.isISOControl() }) {
-                return Response.error(400, "Use 12–128 characters without control characters")
+                return Response.error(400, "Use de 12 a 128 caracteres, sem caracteres de controle")
             }
         }
-        if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Invalid startup preference")
+        if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Preferência de inicialização inválida")
         if (body.has("autostart")) cfg.autostart = body.getBoolean("autostart")
         if (body.has("appsDns")) {
             val dns = DnsConfig.parseCustom(body.optString("appsDns"))
-                ?: return Response.error(400, "Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9")
+                ?: return Response.error(400, "Digite até três endereços IP, como 1.1.1.1, 9.9.9.9")
             cfg.appsDns = dns.joinToString(", ")
             Thread({ runCatching { Alpine(ctx, paths).refresh() } }, "dns").start()
         }
         if (body.has("sshPort")) {
             val port = body.optInt("sshPort", -1)
-            if (!Config.validPort(port)) return Response.error(400, "Choose a port between 1024 and 65535 that Homedroid doesn't use")
+            if (!Config.validPort(port)) return Response.error(400, "Escolha uma porta entre 1024 e 65535 que o Nuvora não use")
             if (port != cfg.sshPort) {
-                if (!portFree(port) || deploys.usesPort(port)) return Response.error(409, "Another app on the phone is already using port $port")
+                if (!portFree(port) || deploys.usesPort(port)) return Response.error(409, "Outro app no celular já está usando a porta $port")
                 cfg.sshPort = port
                 if (cfg.sshEnabled) ServerService.restart(ctx)
             }
@@ -1043,7 +1043,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun cameraRoute(r: Request, seg: List<String>): Response {
-        if (!cfg.cameraEnabled) return Response.error(409, "Enable the IPCam module first")
+        if (!cfg.cameraEnabled) return Response.error(409, "Ative o módulo IPCam primeiro")
         val service = CameraService.instance
         val dir = CameraService.directory(ctx)
         if (r.method == "GET" && seg.isEmpty()) {
@@ -1063,17 +1063,17 @@ class Dashboard(private val ctx: Context) {
         }
         if (r.method == "GET" && seg == listOf("audio")) {
             return service?.let { Response.json(it.audio(r.query["after"]?.toLongOrNull() ?: 0)) }
-                ?: Response.error(409, "Enable IPCam access in the phone app")
+                ?: Response.error(409, "Ative o acesso à IPCam no app do celular")
         }
         if (r.method == "GET" && seg.size == 2 && seg[0] == "files") {
             val name = seg[1]
-            if (!Regex("[0-9]+-[0-9a-f-]+\\.(jpg|mp4|wav)").matches(name)) return Response.error(404, "No such capture")
+            if (!Regex("[0-9]+-[0-9a-f-]+\\.(jpg|mp4|wav)").matches(name)) return Response.error(404, "Captura não encontrada")
             val file = java.io.File(dir, name)
-            if (!file.isFile) return Response.error(404, "No such capture")
+            if (!file.isFile) return Response.error(404, "Captura não encontrada")
             return files.download(r, file)
         }
         if (r.method == "GET" && seg == listOf("live", "frame")) {
-            val live = service ?: return Response.error(409, "Enable IPCam access in the phone app")
+            val live = service ?: return Response.error(409, "Ative o acesso à IPCam no app do celular")
             val (seq, jpeg) = live.nextFrame(r.query["after"]?.toLongOrNull() ?: -1) ?: return Response(204, byteArrayOf())
             return Response(200, jpeg, "image/jpeg", mapOf("X-Frame" to seq.toString(), "Cache-Control" to "no-store"))
         }
@@ -1081,35 +1081,35 @@ class Dashboard(private val ctx: Context) {
             return try {
                 val body = r.json()
                 val id = body.getString("id")
-                require(id in ctx.getSystemService(android.hardware.camera2.CameraManager::class.java).cameraIdList) { "Unknown camera" }
+                require(id in ctx.getSystemService(android.hardware.camera2.CameraManager::class.java).cameraIdList) { "Câmera desconhecida" }
                 CameraPreferences(ctx).save(id, body)
                 Response.json(JSONObject().put("saved", true))
-            } catch (e: Exception) { Response.error(400, e.message ?: "Invalid camera settings") }
+            } catch (e: Exception) { Response.error(400, e.message ?: "Configurações de câmera inválidas") }
         }
         if (r.method == "POST" && seg == listOf("storage") && service == null) {
             return try {
                 val preferences = CameraPreferences(ctx)
                 val quota = r.json().getInt("quotaMb")
-                require(quota in 128..102400) { "Storage must be between 128 and 102400 MB" }
+                require(quota in 128..102400) { "O armazenamento deve ficar entre 128 e 102400 MB" }
                 val store = CaptureStore(dir) { preferences.quotaMb * 1024L * 1024 }
-                check(store.activeBytes() <= quota * 1024L * 1024) { "Incomplete captures occupy more than the requested quota" }
+                check(store.activeBytes() <= quota * 1024L * 1024) { "As capturas incompletas ocupam mais do que a cota solicitada" }
                 preferences.quotaMb = quota
-                check(store.reserve(0)) { "Could not free enough capture storage" }
+                check(store.reserve(0)) { "Não foi possível liberar armazenamento de captura suficiente" }
                 Response.json(JSONObject().put("saved", true))
-            } catch (e: Exception) { Response.error(400, e.message ?: "Invalid storage settings") }
+            } catch (e: Exception) { Response.error(400, e.message ?: "Configurações de armazenamento inválidas") }
         }
         if (r.method == "POST" && seg.joinToString("/") in setOf("photo", "record", "stop", "torch", "live/start", "live/stop", "microphone/start", "microphone/stop", "announce", "settings", "storage", "monitor/start", "monitor/stop")) {
             return service?.request(seg.joinToString("/"), r.json())
-                ?: Response.error(409, "Enable IPCam camera and microphone access in the phone app first")
+                ?: Response.error(409, "Ative primeiro o acesso à câmera e ao microfone da IPCam no app do celular")
         }
-        return Response.error(404, "No such IPCam endpoint")
+        return Response.error(404, "Endpoint de IPCam não encontrado")
     }
 
     private fun createDeploy(r: Request): Response {
         val d = try {
             deploys.create(r.json())
         } catch (e: IllegalArgumentException) {
-            return Response.error(400, e.message ?: "invalid deployment")
+            return Response.error(400, e.message ?: "publicação inválida")
         }
         // An uploaded project deploys once its archive arrives.
         if (d.source == "git") ServerService.deploy(ctx, d.id)
@@ -1118,7 +1118,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun deployAction(id: String, action: String): Response {
-        deploys.get(id) ?: return Response.error(404, "no deployment $id")
+        deploys.get(id) ?: return Response.error(404, "publicação $id não encontrada")
         when (action) {
             "redeploy" -> ServerService.deploy(ctx, id)
             "restart" -> return restart(Deploys.serviceName(id))
@@ -1128,7 +1128,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun deleteDeploy(id: String): Response {
-        deploys.get(id) ?: return Response.error(404, "no deployment $id")
+        deploys.get(id) ?: return Response.error(404, "publicação $id não encontrada")
         ServerService.undeploy(ctx, id)
         return Response.ok()
     }
@@ -1160,7 +1160,7 @@ class Dashboard(private val ctx: Context) {
 
         /** The private, non-exported phone settings screen is already trusted. */
         fun changePasswordFromPhone(ctx: Context, password: String) {
-            require(PhoneSettings.validPassword(password)) { "Use 12–128 characters without control characters" }
+            require(PhoneSettings.validPassword(password)) { "Use de 12 a 128 caracteres, sem caracteres de controle" }
             val live = phoneInstance
             if (live != null) synchronized(live.auth) {
                 live.cfg.dashboardPassword = password
@@ -1182,10 +1182,10 @@ class Dashboard(private val ctx: Context) {
         )
 
         private val CORE = listOf(
-            Core("ssh", "SSH & SFTP", "Shell and file transfer, public-key login only.", Config.DEFAULT_SSH_PORT, "sshd"),
-            Core("web", "Web hosting", "Caddy web server for ~/www and deployed sites.", 8080, "caddy"),
-            Core("tunnel", "Cloudflare Tunnel", "Publishes services on the internet, no port forwarding.", 0, "cloudflared"),
-            Core("tailscale", "Tailscale", "Private access from your own devices, anywhere. No VPN slot or root needed.", 0, "tailscaled"),
+            Core("ssh", "SSH & SFTP", "Shell e transferência de arquivos, só com login por chave pública.", Config.DEFAULT_SSH_PORT, "sshd"),
+            Core("web", "Hospedagem web", "Servidor web Caddy para ~/www e sites publicados.", 8080, "caddy"),
+            Core("tunnel", "Cloudflare Tunnel", "Publica serviços na internet, sem redirecionamento de portas.", 0, "cloudflared"),
+            Core("tailscale", "Tailscale", "Acesso privado dos seus próprios aparelhos, de qualquer lugar. Sem ocupar o slot de VPN e sem root.", 0, "tailscaled"),
         )
     }
 }

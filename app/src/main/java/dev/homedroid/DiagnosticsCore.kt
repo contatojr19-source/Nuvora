@@ -152,7 +152,7 @@ object DiagnosticsCore {
         val kept = redactAll(lines).takeLast(max).map(::clean)
         val dropped = lines.size - kept.size
         return (if (dropped > 0) listOf("[truncated: $dropped earlier lines omitted]") else emptyList()) +
-            kept.ifEmpty { listOf("(no output)") }
+            kept.ifEmpty { listOf("(sem saída)") }
     }
 
     private fun field(value: String) = clean(redact(value))
@@ -167,7 +167,7 @@ object DiagnosticsCore {
 
     /** A file-name safe form of [stamp] (like 20261210-134501) for the download. */
     fun fileName(stamp: String) =
-        "homedroid-diagnostics-${stamp.filter { (it in 'a'..'z') || (it in 'A'..'Z') || (it in '0'..'9') || it == '-' }.take(32)}.txt"
+        "nuvora-diagnostico-${stamp.filter { (it in 'a'..'z') || (it in 'A'..'Z') || (it in '0'..'9') || it == '-' }.take(32)}.txt"
 
     /** The report as plain text, at most [maxBytes] of UTF-8. Every log line is redacted. */
     fun format(report: Report, maxBytes: Int = MAX_BYTES): String {
@@ -176,43 +176,43 @@ object DiagnosticsCore {
             if (out.isNotEmpty()) out.add("")
             out.add("== $title ==")
         }
-        out.add("Homedroid diagnostics")
+        out.add("Diagnóstico do Nuvora")
         out.add("Generated: ${field(report.generatedAt)}")
-        out.add("Passwords, keys and tokens are removed from the logs. Read the report before you share it.")
+        out.add("Senhas, chaves e tokens são removidos dos registros. Leia o relatório antes de compartilhar.")
         section("App")
         out.add("Version: ${field(report.appVersion)} (${report.versionCode})")
-        section("Device")
+        section("Aparelho")
         out.add("Model: ${field(report.deviceModel)}")
         out.add("Android: ${field(report.androidRelease)} (SDK ${report.sdk})")
         out.add("ABI: ${field(report.abi)}")
-        out.add("RAM: ${report.ramFreeMb} MB free of ${report.ramTotalMb} MB")
-        out.add("Storage: ${report.storageFreeMb} MB free of ${report.storageTotalMb} MB")
+        out.add("RAM: ${report.ramFreeMb} MB livres de ${report.ramTotalMb} MB")
+        out.add("Armazenamento: ${report.storageFreeMb} MB livres de ${report.storageTotalMb} MB")
         val temp = "%.1f".format(java.util.Locale.US, report.batteryTempC)
-        out.add("Battery: ${report.batteryPercent}%, ${if (report.charging) "charging" else "not charging"}, $temp C")
-        section("Server")
-        out.add("Running: ${if (report.serverRunning) "yes" else "no"}")
-        out.add("Uptime: ${duration(report.uptimeS)}")
-        section("Modules")
-        if (report.modules.isEmpty()) out.add("(none installed)")
+        out.add("Bateria: ${report.batteryPercent}%, ${if (report.charging) "carregando" else "não carregando"}, $temp °C")
+        section("Servidor")
+        out.add("Em execução: ${if (report.serverRunning) "sim" else "não"}")
+        out.add("Tempo ligado: ${duration(report.uptimeS)}")
+        section("Módulos")
+        if (report.modules.isEmpty()) out.add("(nenhum instalado)")
         for (m in report.modules) {
-            out.add("${field(m.id)}: ${field(m.state)}${m.update?.let { ", update: ${field(it)}" }.orEmpty()}")
+            out.add("${field(m.id)}: ${field(m.state)}${m.update?.let { , atualização: ${field(it)}" }.orEmpty()}")
         }
-        section("Job")
+        section("Tarefa")
         val job = report.job
-        if (job == null) out.add("(none)") else {
-            out.add("Title: ${job.title?.let(::field) ?: "(none)"}")
-            out.add("Running: ${if (job.running) "yes" else "no"}")
-            out.add("Error: ${job.error?.let(::field) ?: "(none)"}")
-            out.add("Log:")
+        if (job == null) out.add("(nenhuma)") else {
+            out.add("Título: ${job.title?.let(::field) ?: "(nenhum)"}")
+            out.add("Em execução: ${if (job.running) "sim" else "não"}")
+            out.add("Erro: ${job.error?.let(::field) ?: "(nenhum)"}")
+            out.add("Registro:")
             tail(job.log, MAX_JOB_LINES).mapTo(out) { "  $it" }
         }
-        section("Services")
-        if (report.services.isEmpty()) out.add("(none running)")
+        section("Serviços")
+        if (report.services.isEmpty()) out.add("(nenhum em execução)")
         for (svc in report.services) {
             out.add("-- ${field(svc.name)}: ${field(svc.state)}, ${svc.restarts} restarts --")
             tail(svc.log, MAX_SERVICE_LINES).mapTo(out) { "  $it" }
         }
-        section("Cloudflare solver log")
+        section("Registro do resolvedor da Cloudflare")
         tail(report.solverLog, MAX_SERVICE_LINES).mapTo(out) { "  $it" }
         return capBytes(out, maxBytes)
     }
@@ -220,7 +220,7 @@ object DiagnosticsCore {
     private fun capBytes(lines: List<String>, maxBytes: Int): String {
         val sizes = lines.map { it.toByteArray().size + 1 }
         if (sizes.sum() <= maxBytes) return lines.joinToString("\n", postfix = "\n")
-        val marker = "[truncated: the report is limited to ${maxBytes / 1024} KB]"
+        val marker = "[cortado: o relatório é limitado a ${maxBytes / 1024} KB]"
         val budget = maxBytes - marker.toByteArray().size - 1
         var used = 0
         val sb = StringBuilder()

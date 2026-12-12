@@ -29,22 +29,22 @@ const serviceNames = a => a.services?.length ? a.services.map(s => `${a.id}-${s.
 
 // The core modules from Dashboard.CORE, with their supervisor service names.
 const CORE = [
-  {id: 'ssh', name: 'SSH & SFTP', description: 'Shell and file transfer, public-key login only.', port: 8022, service: 'sshd'},
-  {id: 'web', name: 'Web hosting', description: 'Caddy web server for ~/www and deployed sites.', port: 8080, service: 'caddy'},
-  {id: 'tunnel', name: 'Cloudflare Tunnel', description: 'Publishes services on the internet, no port forwarding.', port: 0, service: 'cloudflared'},
-  {id: 'tailscale', name: 'Tailscale', description: 'Private access from your own devices, anywhere. No VPN slot or root needed.', port: 0, service: 'tailscaled'},
+  {id: 'ssh', name: 'SSH & SFTP', description: 'Shell e transferência de arquivos, só com login por chave pública.', port: 8022, service: 'sshd'},
+  {id: 'web', name: 'Hospedagem web', description: 'Servidor web Caddy para ~/www e sites publicados.', port: 8080, service: 'caddy'},
+  {id: 'tunnel', name: 'Cloudflare Tunnel', description: 'Publica serviços na internet, sem redirecionamento de portas.', port: 0, service: 'cloudflared'},
+  {id: 'tailscale', name: 'Tailscale', description: 'Acesso privado dos seus próprios aparelhos, de qualquer lugar. Sem ocupar o slot de VPN e sem root.', port: 0, service: 'tailscaled'},
 ];
 
 // AiCore.CATALOG
 const AI_CATALOG = [
-  ['qwen2.5-0.5b', 'Qwen2.5 0.5B Instruct', 'qwen2.5-0.5b-instruct-q4_k_m.gguf', 491400032, 'Fastest; fine for short summaries'],
-  ['qwen2.5-1.5b', 'Qwen2.5 1.5B Instruct', 'qwen2.5-1.5b-instruct-q4_k_m.gguf', 1117320736, 'Good balance for most phones'],
-  ['qwen2.5-3b', 'Qwen2.5 3B Instruct', 'qwen2.5-3b-instruct-q4_k_m.gguf', 2104932768, 'Better answers; needs 6 GB of RAM or more'],
-  ['llama3.2-1b', 'Llama 3.2 1B Instruct', 'Llama-3.2-1B-Instruct-Q4_K_M.gguf', 807694464, 'Small and quick'],
-  ['llama3.2-3b', 'Llama 3.2 3B Instruct', 'Llama-3.2-3B-Instruct-Q4_K_M.gguf', 2019377696, 'Good writing; needs 6 GB of RAM or more'],
-  ['gemma3-1b', 'Gemma 3 1B', 'gemma-3-1b-it-Q4_K_M.gguf', 806058240, 'Small, multilingual'],
-  ['gemma4-e2b', 'Gemma 4 E2B', 'gemma-4-E2B_q4_0-it.gguf', 3349516256, 'Newest Gemma: smart for its speed, multilingual; runs like a 2B model'],
-  ['gemma3-4b', 'Gemma 3 4B', 'gemma-3-4b-it-Q4_K_M.gguf', 2489757856, 'Best quality here; needs 8 GB of RAM'],
+  ['qwen2.5-0.5b', 'Qwen2.5 0.5B Instruct', 'qwen2.5-0.5b-instruct-q4_k_m.gguf', 491400032, 'O mais rápido; bom para resumos curtos'],
+  ['qwen2.5-1.5b', 'Qwen2.5 1.5B Instruct', 'qwen2.5-1.5b-instruct-q4_k_m.gguf', 1117320736, 'Bom equilíbrio para a maioria dos celulares'],
+  ['qwen2.5-3b', 'Qwen2.5 3B Instruct', 'qwen2.5-3b-instruct-q4_k_m.gguf', 2104932768, 'Respostas melhores; precisa de 6 GB de RAM ou mais'],
+  ['llama3.2-1b', 'Llama 3.2 1B Instruct', 'Llama-3.2-1B-Instruct-Q4_K_M.gguf', 807694464, 'Pequeno e rápido'],
+  ['llama3.2-3b', 'Llama 3.2 3B Instruct', 'Llama-3.2-3B-Instruct-Q4_K_M.gguf', 2019377696, 'Boa escrita; precisa de 6 GB de RAM ou mais'],
+  ['gemma3-1b', 'Gemma 3 1B', 'gemma-3-1b-it-Q4_K_M.gguf', 806058240, 'Pequeno, multilíngue'],
+  ['gemma4-e2b', 'Gemma 4 E2B', 'gemma-4-E2B_q4_0-it.gguf', 3349516256, 'Gemma mais novo: esperto para a velocidade, multilíngue; roda como um modelo 2B'],
+  ['gemma3-4b', 'Gemma 3 4B', 'gemma-3-4b-it-Q4_K_M.gguf', 2489757856, 'Melhor qualidade aqui; precisa de 8 GB de RAM'],
 ].map(([id, name, file, bytes, note]) => ({id, name, file, bytes, note, ramMb: Math.round(bytes / 1048576 * 1.25 + 300)}));
 const aiAlias = file => file.replace(/\.gguf$/, '').toLowerCase();
 
@@ -77,9 +77,9 @@ function fileRoots(variant) {
     {id: 'media', label: 'Media library (Jellyfin, qBittorrent)', free: 98_311_221_248, total: 238_370_684_928, tree: media},
     {id: 'audiobookshelf', label: 'Audiobook library (Audiobookshelf)', free: 98_311_221_248, total: 238_370_684_928,
       tree: d('', [d('Audiobooks'), d('Podcasts')])},
-    {id: 'home', label: 'Home (SSH, web hosting in www)', free: 98_311_221_248, total: 238_370_684_928, tree: home},
-    {id: 'aimodels', label: 'AI models', free: 98_311_221_248, total: 238_370_684_928, tree: models},
-    {id: 'phone', label: 'Phone storage', free: 98_311_221_248, total: 238_370_684_928, tree: phone},
+    {id: 'home', label: 'Início (SSH, hospedagem web em www)', free: 98_311_221_248, total: 238_370_684_928, tree: home},
+    {id: 'aimodels', label: 'Modelos de IA', free: 98_311_221_248, total: 238_370_684_928, tree: models},
+    {id: 'phone', label: 'Armazenamento do celular', free: 98_311_221_248, total: 238_370_684_928, tree: phone},
   ];
   return variant === 'self' ? roots : roots.filter(root => root.id !== 'aimodels');
 }
@@ -157,7 +157,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       {id: 'docs-site', name: 'docs-site', source: 'upload', repo: '', branch: 'main', port: 3200, runtime: 'static', build: '', start: '', env: {}, autoDeploy: false, token: 'hd_demo2', commit: 'upload-3fa91c27d0b4', detected: 'static', error: null},
       {id: 'api-server', name: 'api-server', repo: 'https://***@github.com/example/api-server', branch: 'develop', port: 5000, runtime: 'python',
         build: 'pip install -r requirements.txt', start: 'python app.py', env: {DATABASE_URL: '***', SECRET_KEY: '***'}, autoDeploy: false,
-        commit: null, detected: 'python', error: 'build failed'},
+        commit: null, detected: 'python', error: 'a compilação falhou'},
     ] : [],
     files: fileRoots(variant),
     transfers: [], nextTransfer: 1,
@@ -180,7 +180,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     },
     update: {state: 'idle', error: null, done: 0, total: 0, checkedAt: Math.floor(now() / 1000) - 1200,
       latest: {version: '0.9.5', published: '2026-11-20T10:12:00Z', apk: 'homedroid-0.9.5-arm64-v8a.apk', size: 18_912_331,
-        notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'}},
+        notes: 'Navegador de arquivos mais rápido\nCluster: copiar pastas entre celulares\nIA: Gemma 4 E2B no catálogo\nCorreções para o Tailscale Funnel'}},
     version: VERSION,
     ai: {
       enabled: self, key: 'hd-' + hex(40), localSupported: true, runtimeInstalled: self, runtimeOutdated: false, runtimeBytes: 17_301_504,
@@ -196,27 +196,27 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
         {id: 'ollama-desktop', type: 'compatible', name: 'Ollama desktop', baseUrl: 'http://192.168.1.23:11434/v1', hasKey: false, models: ['llama3.1:8b', 'qwen2.5-coder:14b']}] : [],
     },
     routines: self ? [
-      {id: 'm8k2q1', name: 'Morning brief', enabled: true, schedule: {type: 'weekdays', time: '07:00', hours: 3},
-        sources: [{type: 'weather', place: 'London, England, United Kingdom', lat: 51.50853, lon: -0.12574}, {type: 'rss', url: 'https://feeds.bbci.co.uk/news/world/rss.xml'}, {type: 'email'}, {type: 'phone'}],
-        instruction: 'Give me my morning brief: the weather and what to wear, the five most important news stories in one line each, emails that need a reply today, and anything wrong with my phone server. Keep it under 200 words so it can be read aloud.',
+      {id: 'm8k2q1', name: 'Resumo da manhã', enabled: true, schedule: {type: 'weekdays', time: '07:00', hours: 3},
+        sources: [{type: 'weather', place: 'Joinville, Santa Catarina, Brasil', lat: 51.50853, lon: -0.12574}, {type: 'rss', url: 'https://feeds.bbci.co.uk/news/world/rss.xml'}, {type: 'email'}, {type: 'phone'}],
+        instruction: 'Me passe meu resumo da manhã: o clima e o que vestir, as cinco notícias mais importantes em uma linha cada, e-mails que precisam de resposta hoje e qualquer problema no servidor do meu celular. Mantenha abaixo de 200 palavras para poder ser lido em voz alta.',
         model: 'local/qwen2.5-1.5b-instruct-q4_k_m', cloudEmail: false, speak: 'self', ntfy: true, telegram: false, lastRun: now() - 26 * 3600_000, lastError: null},
-      {id: 'm8k2q2', name: 'Inbox skim', enabled: false, schedule: {type: 'interval', time: '00:00', hours: 3}, sources: [{type: 'email'}],
-        instruction: 'List the unread emails that need my attention, most important first, one line each.',
-        model: 'openai/gpt-4o-mini', cloudEmail: true, speak: '', ntfy: false, telegram: true, lastRun: now() - 3 * DAY, lastError: 'IMAP login failed: authentication failed'},
+      {id: 'm8k2q2', name: 'Passada na caixa de entrada', enabled: false, schedule: {type: 'interval', time: '00:00', hours: 3}, sources: [{type: 'email'}],
+        instruction: 'Liste os e-mails não lidos que precisam da minha atenção, os mais importantes primeiro, um por linha.',
+        model: 'openai/gpt-4o-mini', cloudEmail: true, speak: '', ntfy: false, telegram: true, lastRun: now() - 3 * DAY, lastError: 'O login IMAP falhou: autenticação falhou'},
     ] : [],
     routineRunning: null,
     routineSettings: {email: {host: 'imap.example.com', port: 993, user: 'me@example.com', hasPassword: true, hours: 12},
       ntfy: {server: 'https://ntfy.sh', topic: 'homedroid-demo', hasToken: false}, telegram: {chat: '', hasToken: false}},
     briefs: self ? [
-      {id: String(now() - 26 * 3600_000), routine: 'm8k2q1', name: 'Morning brief', time: now() - 26 * 3600_000, seconds: 38, model: 'local/qwen2.5-1.5b-instruct-q4_k_m', where: 'local',
-        text: '**Weather:** 9 °C and cloudy, light rain after 3 pm. Take a jacket and an umbrella.\n\n**News:**\n- Markets steady ahead of central bank meeting\n- New climate agreement signed by 40 countries\n- Rail strike called off\n\n**Email:** Your landlord asked about the boiler visit; reply today.\n\n**Phone:** All services running, battery 82%, 94 GB free.',
+      {id: String(now() - 26 * 3600_000), routine: 'm8k2q1', name: 'Resumo da manhã', time: now() - 26 * 3600_000, seconds: 38, model: 'local/qwen2.5-1.5b-instruct-q4_k_m', where: 'local',
+        text: '**Clima:** 9 °C e nublado, chuva leve depois das 15h. Leve casaco e guarda-chuva.\n\n**Notícias:**\n- Mercados estáveis antes da reunião do banco central\n- Novo acordo climático assinado por 40 países\n- Greve ferroviária cancelada\n\n**E-mail:** Seu locador perguntou sobre a visita da caldeira; responda hoje.\n\n**Celular:** Todos os serviços em execução, bateria 82%, 94 GB livres.',
         delivery: {speak: 'sent', ntfy: 'sent'}},
-      {id: String(now() - 3 * DAY), routine: 'm8k2q2', name: 'Inbox skim', time: now() - 3 * DAY, seconds: 4, error: 'IMAP login failed: authentication failed'},
+      {id: String(now() - 3 * DAY), routine: 'm8k2q2', name: 'Passada na caixa de entrada', time: now() - 3 * DAY, seconds: 4, error: 'O login IMAP falhou: autenticação falhou'},
     ] : [],
     wol: self ? [
-      {id: 'a1b2c3d4e5f6', name: 'Gaming PC', mac: '3c:7c:3f:12:34:56', host: '192.168.1.40', broadcast: ''},
+      {id: 'a1b2c3d4e5f6', name: 'PC gamer', mac: '3c:7c:3f:12:34:56', host: '192.168.1.40', broadcast: ''},
       {id: 'b2c3d4e5f6a1', name: 'NAS', mac: '00:11:32:aa:bb:cc', host: '192.168.1.10', broadcast: '192.168.1.255'},
-      {id: 'c3d4e5f6a1b2', name: 'Office workstation', mac: 'd8:bb:c1:01:02:03', host: '', broadcast: ''},
+      {id: 'c3d4e5f6a1b2', name: 'Estação de trabalho do escritório', mac: 'd8:bb:c1:01:02:03', host: '', broadcast: ''},
     ] : [],
     network: {enabled: self, installing: false, jobs: {}, discovery: {running: false, devices: [], started: 0}, serverUntil: 0},
     camera: {
@@ -245,7 +245,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
 // ---- Simulated background work ----------------------------------------------------------------
 /** Runs a fake job (the Modules/Deployments log card); returns an error message if one runs already. */
 function startJob(p, title, lines, {stepMs = 450, fail = null, onDone} = {}) {
-  if (p.job.running) return 'another install is running';
+  if (p.job.running) return 'outra instalação está em andamento';
   p.job = {title, running: true, error: null, log: []};
   const job = p.job;
   let i = 0;
@@ -420,7 +420,7 @@ function saveAppRoutes(p, body) {
     if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
   }
   if (Object.values(next).filter(mode => mode === 'funnel').length > FUNNEL_PORTS.length) {
-    return {routes: null, error: 'Only two public app routes fit (ports 8443 and 10000)'};
+    return {routes: null, error: 'Só cabem duas rotas públicas de app (portas 8443 e 10000)'};
   }
   return {routes: next, error: null};
 }
@@ -432,17 +432,17 @@ function modules(p) {
     if (c.id === 'tailscale') o.tailscale = tailscaleJson(p);
     return d ? {...o, state: d.state, restarts: d.restarts} : {...o, state: 'stopped'};
   });
-  core.push({id: 'camera', name: 'IPCam', description: 'Remote photos, video, flash, microphone and speaker announcements. Enable access in the phone app.',
-    port: 0, kind: 'core', installed: true, enabled: p.cameraEnabled, state: p.cameraEnabled ? 'ready' : 'needs phone setup'});
-  core.push({id: 'ai', name: 'AI', description: 'Chat and an OpenAI-compatible API for your other apps, with models on this phone or cloud services you connect.',
+  core.push({id: 'camera', name: 'IPCam', description: 'Fotos, vídeo, flash, microfone e anúncios pelo alto-falante à distância. Ative o acesso no app do celular.',
+    port: 0, kind: 'core', installed: true, enabled: p.cameraEnabled, state: p.cameraEnabled ? 'ready' : 'precisa de configuração no celular'});
+  core.push({id: 'ai', name: 'AI', description: 'Conversa e uma API compatível com a OpenAI para seus outros apps, com modelos neste celular ou serviços na nuvem que você conectar.',
     port: 8090, kind: 'core', installed: true, enabled: p.ai.enabled, state: p.ai.enabled ? 'running' : 'stopped'});
-  core.push({id: 'wol', name: 'Wake on LAN', description: 'Wake computers at home from anywhere: the phone sends the magic packet on your network.',
+  core.push({id: 'wol', name: 'Wake on LAN', description: 'Acorde computadores em casa de qualquer lugar: o celular envia o pacote mágico na sua rede.',
     port: 0, kind: 'core', installed: true, enabled: p.wolEnabled, state: p.wolEnabled ? 'ready' : 'stopped'});
-  core.push({id: 'battery', name: 'Battery guard', description: 'For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.',
+  core.push({id: 'battery', name: 'Proteção de bateria', description: 'Para um celular que fica na tomada: liga e desliga uma tomada inteligente para a bateria ficar entre dois níveis, em vez de parada em 100%.',
     port: 0, kind: 'core', installed: true, enabled: p.batteryGuard.enabled, state: p.batteryGuard.enabled ? 'ready' : 'stopped'});
-  core.push({id: 'solver', name: 'Cloudflare solver', description: "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr and its indexers are connected to it for you.",
+  core.push({id: 'solver', name: 'Resolvedor da Cloudflare', description: "Passa nas verificações de navegador da Cloudflare para o Prowlarr usando a WebView deste celular, para os indexadores atrás delas funcionarem. Um substituto do FlareSolverr que só este celular alcança; o Prowlarr e os indexadores dele são conectados a ele para você.",
     port: 0, kind: 'core', installed: true, enabled: p.solverEnabled, state: p.solverEnabled ? 'running' : 'stopped'});
-  core.push({id: 'network', name: 'Network tools', description: 'Phone network, device discovery, DNS, TCP scans and speed tests.',
+  core.push({id: 'network', name: 'Ferramentas de rede', description: 'Rede do celular, descoberta de aparelhos, DNS, escaneamentos TCP e testes de velocidade.',
     port: 0, kind: 'core', installed: true, enabled: p.network.enabled, state: p.network.installing ? 'installing' : p.network.enabled ? 'ready' : 'stopped'});
   const apps = p.apps.map(a => {
     const def = a.def;
@@ -453,17 +453,17 @@ function modules(p) {
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.authSetup && a.loginPending) {
       o.loginSetup = {pending: true, localOnly: true};
-      o.notice = a.notice || 'First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.';
+      o.notice = a.notice || 'Configuração inicial necessária — a porta 13378 fica fechada até você configurar o login de administrador no Nuvora.';
     } else if (a.installed && a.enabled && a.notice) {
       o.notice = a.notice;
     }
-    if (a.installed && a.enabled && def.id === 'qbittorrent') o.notice = 'Web UI login: admin / Xk3pQ9mZ2vB7nL4tR8cW (also used by the torrent command, Radarr, Sonarr and Prowlarr; if you change it in Tools → Options → Web UI, update those too)';
-    if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
-    if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
-    if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token. New installs have sign-up off: open /admin and invite your own email to create the first account';
+    if (a.installed && a.enabled && def.id === 'qbittorrent') o.notice = 'Login da interface web: admin / Xk3pQ9mZ2vB7nL4tR8cW (também usado pelo comando torrent, Radarr, Sonarr e Prowlarr; se você mudar em Ferramentas → Opções → Interface web, atualize esses também)';
+    if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Login da interface web: admin / hd7Tq2Lw · DNS na porta 1053; abra o guia de configuração para apontar seus aparelhos para ele';
+    if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Login da interface web: admin / st9Km4Px · mostre o ID do aparelho deste celular em Ações → Mostrar ID para parear seus outros aparelhos";
+    if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS obrigatório (Cloudflare Tunnel ou Tailscale). Veja Painel web → Módulos → Vaultwarden → Guia de configuração; token de administrador: /var/lib/vaultwarden/.admin-token. Instalações novas vêm com cadastro desligado: abra /admin e convide seu próprio e-mail para criar a primeira conta';
     if (a.installed && def.id === 'minecraft') {
       o.server = minecraftState(p);
-      if (a.enabled && !p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
+      if (a.enabled && !p.minecraft.eula) o.notice = 'A EULA do Minecraft precisa ser aceita antes de o servidor poder iniciar. Aceite neste cartão, ou defina eula=true na pasta do Minecraft em Arquivos.';
     }
     o.services = serviceNames(def);
     if (a.installed && a.enabled && def.id === 'minecraft' && !p.minecraft.eula) {
@@ -488,7 +488,7 @@ function diagnostics(p, stamp = new Date()) {
   const iso = stamp.toISOString().replace(/\.\d+Z$/, 'Z'), mb = n => `${Math.round(n)} MB`;
   const up = Math.floor((now() - p.bootAt) / 1000), d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60);
   const lines = [
-    'Homedroid diagnostics', `Generated: ${iso}`, 'Passwords, keys and tokens are removed from the logs. Read the report before you share it.', '',
+    'Homedroid diagnostics', `Generated: ${iso}`, 'Senhas, chaves e tokens são removidos dos registros. Leia o relatório antes de compartilhar.', '',
     '== App ==', `Version: ${p.version} (11000)`, '',
     '== Device ==', `Model: ${p.model}`, `Android: ${p.android} (SDK 34)`, 'ABI: arm64-v8a, armeabi-v7a, armeabi',
     `RAM: ${mb(p.ramTotalMb * 0.38)} free of ${mb(p.ramTotalMb)}`, `Storage: ${mb(p.storageFreeMb)} free of ${mb(p.storageTotalMb)}`,
@@ -497,23 +497,23 @@ function diagnostics(p, stamp = new Date()) {
     '== Modules ==',
   ];
   const installed = p.apps.filter(a => a.installed);
-  if (!installed.length) lines.push('(none installed)');
+  if (!installed.length) lines.push('(nenhum instalado)');
   for (const a of installed) {
     const dm = daemon(p, serviceNames(a.def)[0]);
     lines.push(`${a.def.id}: ${dm ? dm.state : 'stopped'}${a.update ? `, update: ${a.update.status}` : ''}`);
   }
-  lines.push('', '== Job ==', `Title: ${p.job.title || '(none)'}`, `Running: ${p.job.running ? 'yes' : 'no'}`, `Error: ${p.job.error || '(none)'}`, 'Log:');
+  lines.push('', '== Job ==', `Title: ${p.job.title || '(none)'}`, `Em execução: ${p.job.running ? 'sim' : 'não'}`, `Erro: ${p.job.error || '(nenhum)'}`, 'Log:');
   const jobLog = p.job.log.slice(-100);
-  (jobLog.length ? jobLog : ['(no output)']).forEach(l => lines.push('  ' + l));
+  (jobLog.length ? jobLog : ['(sem saída)']).forEach(l => lines.push('  ' + l));
   lines.push('', '== Services ==');
   const names = serviceList(p);
-  if (!names.length) lines.push('(none running)');
+  if (!names.length) lines.push('(nenhum em execução)');
   for (const n of names) {
     const dm = daemon(p, n);
     lines.push(`-- ${n}: ${dm.state}, ${dm.restarts} restarts --`);
-    (logs(p, n)?.lines.slice(-60) || ['(no output)']).forEach(l => lines.push('  ' + l));
+    (logs(p, n)?.lines.slice(-60) || ['(sem saída)']).forEach(l => lines.push('  ' + l));
   }
-  lines.push('', '== Cloudflare solver log ==', '  (no output)');
+  lines.push('', '== Registro do resolvedor da Cloudflare ==', '  (sem saída)');
   return lines.join('\n') + '\n';
 }
 
@@ -557,7 +557,7 @@ function aiModels(p) {
   const out = [];
   if (p.ai.localModel && p.ai.files.some(x => x.file === p.ai.localModel)) {
     const a = aiAlias(p.ai.localModel);
-    out.push({id: 'local/' + a, name: a, local: true, label: 'On this phone'});
+    out.push({id: 'local/' + a, name: a, local: true, label: 'Neste celular'});
   }
   for (const pr of p.ai.providers) for (const m of pr.models) out.push({id: `${pr.id}/${m}`, name: m, local: false, label: pr.name});
   return out;
@@ -572,11 +572,11 @@ function aiJson(p) {
     const fit = m.bytes > free ? 'no-space' : m.ramMb < ram * 0.55 ? 'fits' : m.ramMb < ram * 0.75 ? 'tight' : 'too-big';
     const wps = speed ? round1(speed * 1117320736 / m.bytes * 0.75) : null;
     return {id: m.id, name: m.name, bytes: m.bytes, ramMb: m.ramMb, note: m.note, file: m.file, downloaded: a.files.some(x => x.file === m.file),
-      fit, recommended: false, reason: fit === 'fits' ? (wps ? `about ${wps.toFixed(1)} words/s on this phone` : 'fits in memory') : fit === 'tight' ? 'leaves little memory for other apps' : 'needs more memory than this phone has',
+      fit, recommended: false, reason: fit === 'fits' ? (wps ? `cerca de ${wps.toFixed(1)} palavras/s neste celular` : 'fits in memory') : fit === 'tight' ? 'deixa pouca memória para outros apps' : 'precisa de mais memória do que este celular tem',
       wordsPerSecond: wps};
   });
   recommended = cat.filter(c => c.fit === 'fits' && (c.wordsPerSecond ?? 10) >= 8).sort((x, y) => y.bytes - x.bytes)[0];
-  if (recommended) { recommended.recommended = true; recommended.reason = 'The best model this phone runs comfortably and quickly enough'; }
+  if (recommended) { recommended.recommended = true; recommended.reason = 'O melhor modelo que este celular roda com conforto e rapidez suficiente'; }
   return {
     enabled: a.enabled, running: a.enabled, port: 8090, key: a.key, ips: p.ips, ramTotalMb: ram, cores: p.metrics.cores,
     localSupported: a.localSupported, runtimeInstalled: a.runtimeInstalled, runtimeOutdated: a.runtimeOutdated, runtimeBytes: a.runtimeBytes,
@@ -584,7 +584,7 @@ function aiJson(p) {
     localModel: a.localModel, localState, localError: localState === 'loading' ? 'Loading model' : null,
     contextSize: a.contextSize, threads: a.threads, effectiveThreads: a.threads || 4, fallback: a.fallback,
     modelsDir: a.modelsDir, modelsFree: free,
-    modelsDirs: [{path: null, label: 'Inside the app'}, {path: '/storage/7A1B-22F0/Android/data/dev.homedroid/files/models', label: 'SD card'}],
+    modelsDirs: [{path: null, label: 'Dentro do app'}, {path: '/storage/7A1B-22F0/Android/data/dev.homedroid/files/models', label: 'SD card'}],
     files: a.files, catalog: cat, download: a.download, providers: a.providers, models: aiModels(p),
   };
 }

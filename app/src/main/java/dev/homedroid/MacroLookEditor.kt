@@ -43,11 +43,11 @@ internal class MacroLookEditor(
     private fun num(group: String, key: String, default: Int) = (get(group, key) as? Number)?.toInt() ?: default
 
     fun show(onSave: (JSONObject) -> Boolean, onCancel: () -> Unit) {
-        val sheet = ui.sheet("Deck appearance", "Changes preview live behind this sheet")
+        val sheet = ui.sheet("Aparência do deck", "As mudanças aparecem ao vivo atrás desta folha")
         body = sheet.body
         sheet.onClosed = onCancel
         build()
-        sheet.actions("Save look") { onSave(model) }
+        sheet.actions("Salvar o visual") { onSave(model) }
         sheet.show()
     }
 
@@ -108,10 +108,10 @@ internal class MacroLookEditor(
 
     private fun build() {
         body.removeAllViews()
-        body.addView(ui.segmented(listOf("Deck", "Profile", "Page"), scope) { scope = it; build() }.view, ui.lp(top = 8))
-        note(when (scope) { 1 -> "Applies to \"${profile.optString("name")}\" and overrides the deck look."; 2 -> "Applies to the page \"${page.optString("name")}\" only."; else -> "The default look of every profile and page." })
+        body.addView(ui.segmented(listOf("Deck", "Perfil", "Página"), scope) { scope = it; build() }.view, ui.lp(top = 8))
+        note(when (scope) { 1 -> "Vale para \"${profile.optString("name")}\" e substitui o visual do deck."; 2 -> "Vale só para a página \"${page.optString("name")}\"."; else -> "O visual padrão de cada perfil e página." })
 
-        heading("Themes")
+        heading("Temas")
         val themes = ui.row()
         MacroLookCore.themes.forEach { t ->
             themes.addView(ui.chip(t.name) {
@@ -120,13 +120,13 @@ internal class MacroLookEditor(
         }
         body.addView(android.widget.HorizontalScrollView(ui.activity).apply { isHorizontalScrollBarEnabled = false; addView(themes) })
         val tag = owner().optJSONObject("look")?.optString("theme").orEmpty()
-        note(if (tag.isNotEmpty()) "Theme: ${MacroLookCore.theme(tag)?.name ?: tag}. Tweaking any option below makes it a custom look." else "Pick a theme, then tweak anything below.")
-        body.addView(ui.button("Reset to app default", ButtonKind.DangerText, Icon.Refresh) { owner().remove("look"); changed(); build() }, ui.lp(top = 4))
+        note(if (tag.isNotEmpty()) "Tema: ${MacroLookCore.theme(tag)?.name ?: tag}. Mexer em qualquer opção abaixo torna o visual personalizado." else "Escolha um tema e depois ajuste o que quiser abaixo.")
+        body.addView(ui.button("Voltar ao padrão do app", ButtonKind.DangerText, Icon.Refresh) { owner().remove("look"); changed(); build() }, ui.lp(top = 4))
 
-        heading("Background")
+        heading("Fundo")
         val types = listOf("app", "color", "gradient", "image", "oled")
         val type = (get("bg", "type") as? String) ?: "app"
-        body.addView(ui.segmented(listOf("App", "Color", "Gradient", "Image", "OLED"), types.indexOf(type).coerceAtLeast(0)) { i ->
+        body.addView(ui.segmented(listOf("App", "Cor", "Degradê", "Imagem", "OLED"), types.indexOf(type).coerceAtLeast(0)) { i ->
             when (types[i]) {
                 "app" -> { look().remove("bg"); look().remove("theme"); if (look().length() == 0) owner().remove("look"); changed() }
                 "color" -> { set("bg", "type", "color"); if (get("bg", "color") == null) set("bg", "color", "#101418") }
@@ -137,52 +137,52 @@ internal class MacroLookEditor(
             build()
         }.view, ui.lp(top = 8))
         when (type) {
-            "color" -> colorField("Background color", "bg", "color", "#101418")
+            "color" -> colorField("Cor do fundo", "bg", "color", "#101418")
             "gradient" -> {
                 val stops = (get("bg", "colors") as? JSONArray)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: listOf("#1B2230", "#0E121A")
                 fun write(list: List<String?>) { val v = list.filterNotNull(); if (v.size >= 2) set("bg", "colors", JSONArray(v)) }
                 val edit = stops.toMutableList<String?>().also { while (it.size < 3) it.add(null) }
-                for (i in 0 until 3) colorField(if (i < 2) "Color ${i + 1}" else "Color 3 (optional)", "bg", "colors", edit[i]) { v -> edit[i] = v; write(edit) }
-                choiceButton("Angle", (0 until 8).map { (it * 45).toString() to "${it * 45}°" }, "bg", "angle", "135", then = { set("bg", "angle", it.toInt()); build() })
+                for (i in 0 until 3) colorField(if (i < 2) "Color ${i + 1}" else "Cor 3 (opcional)", "bg", "colors", edit[i]) { v -> edit[i] = v; write(edit) }
+                choiceButton("Ângulo", (0 until 8).map { (it * 45).toString() to "${it * 45}°" }, "bg", "angle", "135", then = { set("bg", "angle", it.toInt()); build() })
             }
             "image" -> {
                 val image = get("bg", "image") as? String
-                body.addView(ui.button(if (image == null) "Choose image from gallery" else "Change image", ButtonKind.Tonal, Icon.Image) {
+                body.addView(ui.button(if (image == null) "Escolher imagem da galeria" else "Trocar a imagem", ButtonKind.Tonal, Icon.Image) {
                     pickAsset("image", false) { id -> set("bg", "image", id, rebuild = true) }
                 }, ui.lp(top = 12))
                 if (image != null) {
-                    slider("Blur", "bg", "blur", 0, 25, 0, "")
-                    slider("Dim", "bg", "dim", 0, 90, 0, "%")
-                } else note("The image is scaled to fit and stored on this phone.")
+                    slider("Desfoque", "bg", "blur", 0, 25, 0, "")
+                    slider("Escurecer", "bg", "dim", 0, 90, 0, "%")
+                } else note("A imagem é ajustada para caber e fica guardada neste celular.")
             }
         }
 
-        heading("Font")
-        val families = listOf("system" to "System", "sans" to "Sans", "serif" to "Serif", "mono" to "Monospace", "rounded" to "Rounded", "condensed" to "Condensed", "custom" to "My font file…")
-        choiceButton("Family", families, "font", "family", "system", then = { v ->
+        heading("Fonte")
+        val families = listOf("system" to "Sistema", "sans" to "Sem serifa", "serif" to "Com serifa", "mono" to "Monoespaçada", "rounded" to "Arredondada", "condensed" to "Condensada", "custom" to "Meu arquivo de fonte…")
+        choiceButton("Família", families, "font", "family", "system", then = { v ->
             if (v == "custom") pickAsset("font", false) { id -> look().remove("theme"); group("font").put("family", "custom").put("custom", id); changed(); build() }
             else { group("font").remove("custom"); set("font", "family", v, rebuild = true) }
         })
-        if (get("font", "family") == "custom") note("Custom font file in use. Choose \"My font file…\" again to replace it.")
-        choiceButton("Weight", listOf(300, 400, 500, 600, 700, 800, 900).map { it.toString() to when (it) { 300 -> "Light"; 400 -> "Regular"; 500 -> "Medium"; 600 -> "Semibold"; 700 -> "Bold"; 800 -> "Extra bold"; else -> "Black" } },
+        if (get("font", "family") == "custom") note("Arquivo de fonte personalizado em uso. Escolha \"Meu arquivo de fonte…\" de novo para substituí-lo.")
+        choiceButton("Peso", listOf(300, 400, 500, 600, 700, 800, 900).map { it.toString() to when (it) { 300 -> "Leve"; 400 -> "Regular"; 500 -> "Médio"; 600 -> "Seminegrito"; 700 -> "Negrito"; 800 -> "Extra negrito"; else -> "Preto" } },
             "font", "weight", "500", then = { set("font", "weight", it.toInt(), rebuild = true) })
-        slider("Text size", "font", "scale", 50, 200, 100, "%")
-        choiceButton("Label position", listOf("below" to "Below the icon", "inside" to "Beside the icon", "none" to "Hidden"), "font", "position", "below")
-        colorField("Text color", "font", "color", null, "Leave empty to use each key's own text color.")
-        body.addView(ui.switchRow(null, "Uppercase labels", null, get("font", "upper") == true) { set("font", "upper", if (it) true else null) }.row.view, ui.lp(top = 8))
+        slider("Tamanho do texto", "font", "scale", 50, 200, 100, "%")
+        choiceButton("Posição do rótulo", listOf("below" to "Abaixo do ícone", "inside" to "Ao lado do ícone", "none" to "Oculto"), "font", "position", "below")
+        colorField("Cor do texto", "font", "color", null, "Deixe vazio para usar a cor de texto de cada tecla.")
+        body.addView(ui.switchRow(null, "Rótulos em maiúsculas", null, get("font", "upper") == true) { set("font", "upper", if (it) true else null) }.row.view, ui.lp(top = 8))
 
-        heading("Keys")
-        slider("Corner radius", "key", "radius", 0, 40, 20, " dp")
-        slider("Gap", "key", "gap", 0, 24, 6, " dp")
-        slider("Border", "key", "border", 0, 6, 1, " dp")
-        colorField("Border color", "key", "borderColor", null, "Leave empty for an automatic edge color.")
-        slider("Glow", "key", "glow", 0, 100, 0, "%")
-        slider("Shadow", "key", "shadow", 0, 100, 0, "%")
-        colorField("Key color", "key", "color", null, "Leave empty to use each key's own color.")
-        body.addView(ui.switchRow(null, "Gradient on keys", null, get("key", "gradient") != false) { set("key", "gradient", if (it) null else false) }.row.view, ui.lp(top = 8))
+        heading("Teclas")
+        slider("Raio dos cantos", "key", "radius", 0, 40, 20, " dp")
+        slider("Espaçamento", "key", "gap", 0, 24, 6, " dp")
+        slider("Borda", "key", "border", 0, 6, 1, " dp")
+        colorField("Cor da borda", "key", "borderColor", null, "Deixe vazio para uma cor de borda automática.")
+        slider("Brilho", "key", "glow", 0, 100, 0, "%")
+        slider("Sombra", "key", "shadow", 0, 100, 0, "%")
+        colorField("Cor da tecla", "key", "color", null, "Deixe vazio para usar a cor de cada tecla.")
+        body.addView(ui.switchRow(null, "Degradê nas teclas", null, get("key", "gradient") != false) { set("key", "gradient", if (it) null else false) }.row.view, ui.lp(top = 8))
 
-        heading("Icons")
-        slider("Icon size", "icon", "size", 16, 64, 30, " dp")
-        colorField("Icon tint", "icon", "tint", null, "Leave empty to match the label color. Image icons are never tinted.")
+        heading("Ícones")
+        slider("Tamanho do ícone", "icon", "size", 16, 64, 30, " dp")
+        colorField("Cor do ícone", "icon", "tint", null, "Deixe vazio para acompanhar a cor do rótulo. Ícones de imagem nunca são tingidos.")
     }
 }

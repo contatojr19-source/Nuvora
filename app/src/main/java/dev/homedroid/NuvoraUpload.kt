@@ -62,7 +62,7 @@ class NuvoraUpload(
             r.method == "HEAD" && seg.size == 1 -> head(user, seg[0])
             r.method == "POST" && seg.size == 2 && seg[1] == "complete" -> complete(user, seg[0])
             r.method == "DELETE" && seg.size == 1 -> abort(user, seg[0])
-            else -> throw NuvoraApiError(404, "no such endpoint", NuvoraApi.CODE_NOT_FOUND)
+            else -> throw NuvoraApiError(404, "endpoint não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
     }
 
@@ -89,26 +89,26 @@ class NuvoraUpload(
             throw NuvoraApiError(400, it, NuvoraApi.CODE_INVALID_REQUEST)
         }
         if (sha256 != null && !SHA256_HEX.matches(sha256.lowercase())) {
-            throw NuvoraApiError(400, "Invalid sha256", NuvoraApi.CODE_INVALID_REQUEST)
+            throw NuvoraApiError(400, "sha256 inválido", NuvoraApi.CODE_INVALID_REQUEST)
         }
         val uid = user["id"] as String
         val parent = parentId?.let { id ->
             store.query("SELECT $UPLOAD_PARENT_COLUMNS FROM files WHERE id = ?", id).firstOrNull()
-                ?: throw NuvoraApiError(404, "Parent folder not found", NuvoraApi.CODE_NOT_FOUND)
+                ?: throw NuvoraApiError(404, "Pasta pai não encontrada", NuvoraApi.CODE_NOT_FOUND)
         }
         if (parent != null) {
             if (parent["kind"] != "folder") {
-                throw NuvoraApiError(400, "Parent is not a folder", NuvoraApi.CODE_INVALID_REQUEST)
+                throw NuvoraApiError(400, "O pai não é uma pasta", NuvoraApi.CODE_INVALID_REQUEST)
             }
             if (parent["owner_id"] != uid) {
-                throw NuvoraApiError(403, "Parent folder is not yours", NuvoraApi.CODE_FORBIDDEN)
+                throw NuvoraApiError(403, "A pasta pai não é sua", NuvoraApi.CODE_FORBIDDEN)
             }
             if ((parent["trashed_at"] as? Long) != null) {
-                throw NuvoraApiError(409, "Parent folder is in the trash", NuvoraApi.CODE_CONFLICT)
+                throw NuvoraApiError(409, "A pasta pai está na lixeira", NuvoraApi.CODE_CONFLICT)
             }
         }
         val root = setup.hdRoot()
-            ?: throw NuvoraApiError(507, "Storage drive is not connected", NuvoraApi.CODE_HD_MISSING)
+            ?: throw NuvoraApiError(507, "A unidade de armazenamento não está conectada", NuvoraApi.CODE_HD_MISSING)
         val activeUser = store.scalarLong(
             "SELECT COUNT(*) FROM uploads WHERE owner_id = ? AND status = 'active'", uid,
         ) ?: 0
@@ -116,7 +116,7 @@ class NuvoraUpload(
             "SELECT COUNT(*) FROM uploads WHERE status = 'active'",
         ) ?: 0
         if (!NuvoraUploadCore.canStartUpload(activeUser.toInt(), activeTotal.toInt())) {
-            throw NuvoraApiError(409, "Too many active uploads", NuvoraApi.CODE_TOO_MANY_UPLOADS)
+            throw NuvoraApiError(409, "Uploads ativos demais", NuvoraApi.CODE_TOO_MANY_UPLOADS)
         }
         val quotaBytes = (user["quota_bytes"] as? Long) ?: 0L
         val usedBytes = (user["used_bytes"] as? Long) ?: 0L
@@ -131,13 +131,13 @@ class NuvoraUpload(
         )
         errors.firstOrNull()?.let { throw createError(it) }
         if (duplicateFileNameExists(store, uid, parentId, filename)) {
-            throw NuvoraApiError(409, "An item with this name already exists", NuvoraApi.CODE_ALREADY_EXISTS)
+            throw NuvoraApiError(409, "Já existe um item com este nome", NuvoraApi.CODE_ALREADY_EXISTS)
         }
         val uploadId = auth.newId()
         val uploadsDir = File(root, NuvoraUploadCore.UPLOADS_DIR).apply { mkdirs() }
         val tempFile = File(uploadsDir, NuvoraUploadCore.tempFileName(uploadId))
         if (!runCatching { tempFile.createNewFile() }.getOrDefault(false)) {
-            throw NuvoraApiError(500, "Could not start upload", NuvoraApi.CODE_INTERNAL)
+            throw NuvoraApiError(500, "Não foi possível iniciar o upload", NuvoraApi.CODE_INTERNAL)
         }
         val now = System.currentTimeMillis()
         try {
@@ -176,43 +176,43 @@ class NuvoraUpload(
         if (status != "active") {
             val code = if (status == "expired") NuvoraApi.CODE_UPLOAD_EXPIRED
                 else NuvoraApi.CODE_UPLOAD_NOT_ACTIVE
-            throw NuvoraApiError(409, "Upload is not active", code)
+            throw NuvoraApiError(409, "O upload não está ativo", code)
         }
         val totalBytes = (row["total_bytes"] as? Long) ?: 0L
         val serverOffset = (row["offset"] as? Long) ?: 0L
         val offsetHeader = r.headers["upload-offset"]?.toLongOrNull()
-            ?: throw NuvoraApiError(400, "Missing Upload-Offset header", NuvoraApi.CODE_INVALID_OFFSET)
+            ?: throw NuvoraApiError(400, "Falta o cabeçalho Upload-Offset", NuvoraApi.CODE_INVALID_OFFSET)
         val chunkLength = r.length
         NuvoraUploadCore.validateChunk(offsetHeader, serverOffset, chunkLength, totalBytes)?.let { code ->
             when (code) {
                 NuvoraUploadCore.ERR_OFFSET_MISMATCH -> throw NuvoraApiError(
-                    409, "Offset mismatch", NuvoraApi.CODE_OFFSET_MISMATCH,
+                    409, "O deslocamento não confere", NuvoraApi.CODE_OFFSET_MISMATCH,
                     mapOf("Upload-Offset" to serverOffset.toString(), "Tus-Resumable" to "1.0.0"),
                 )
                 NuvoraUploadCore.ERR_CHUNK_BEYOND_TOTAL -> throw NuvoraApiError(
-                    413, "Chunk goes beyond the total size", NuvoraApi.CODE_CHUNK_BEYOND_TOTAL,
+                    413, "O bloco passa do tamanho total", NuvoraApi.CODE_CHUNK_BEYOND_TOTAL,
                 )
                 NuvoraUploadCore.ERR_INVALID_CHUNK_LENGTH -> throw NuvoraApiError(
-                    400, "Invalid chunk length", NuvoraApi.CODE_INVALID_CHUNK_LENGTH,
+                    400, "Tamanho de bloco inválido", NuvoraApi.CODE_INVALID_CHUNK_LENGTH,
                 )
                 else -> throw NuvoraApiError(
-                    400, "Invalid chunk", NuvoraApi.CODE_INVALID_OFFSET,
+                    400, "Bloco inválido", NuvoraApi.CODE_INVALID_OFFSET,
                 )
             }
         }
         val root = setup.hdRoot()
-            ?: throw NuvoraApiError(507, "Storage drive is not connected", NuvoraApi.CODE_HD_MISSING)
+            ?: throw NuvoraApiError(507, "A unidade de armazenamento não está conectada", NuvoraApi.CODE_HD_MISSING)
         val tempFile = File(row["temp_path"] as String)
         if (!isInsideRoot(root, tempFile)) {
-            throw NuvoraApiError(409, "Upload data is missing", NuvoraApi.CODE_UPLOAD_CORRUPT)
+            throw NuvoraApiError(409, "Faltam os dados do upload", NuvoraApi.CODE_UPLOAD_CORRUPT)
         }
         if (serverOffset == 0L) {
             tempFile.parentFile?.mkdirs()
             if (!tempFile.exists() && !runCatching { tempFile.createNewFile() }.getOrDefault(false)) {
-                throw NuvoraApiError(500, "Could not write upload", NuvoraApi.CODE_INTERNAL)
+                throw NuvoraApiError(500, "Não foi possível escrever o upload", NuvoraApi.CODE_INTERNAL)
             }
         } else if (!tempFile.isFile) {
-            throw NuvoraApiError(409, "Upload data is missing", NuvoraApi.CODE_UPLOAD_CORRUPT)
+            throw NuvoraApiError(409, "Faltam os dados do upload", NuvoraApi.CODE_UPLOAD_CORRUPT)
         }
         val digest = digests.getOrPut(uploadId) { MessageDigest.getInstance("SHA-256") }
         val newOffset = serverOffset + chunkLength
@@ -225,22 +225,22 @@ class NuvoraUpload(
             } catch (e: java.io.IOException) {
                 digests.remove(uploadId)
                 if (setup.hdRoot() == null) {
-                    throw NuvoraApiError(507, "Storage drive is not connected", NuvoraApi.CODE_HD_MISSING)
+                    throw NuvoraApiError(507, "A unidade de armazenamento não está conectada", NuvoraApi.CODE_HD_MISSING)
                 }
-                throw NuvoraApiError(400, "Upload was cut off", NuvoraApi.CODE_INVALID_REQUEST)
+                throw NuvoraApiError(400, "O upload foi cortado", NuvoraApi.CODE_INVALID_REQUEST)
             }
             if (!complete) {
                 // Chunk parcial: o digest já contou bytes que a retomada vai
                 // sobrescrever — descartar e recalcular no `complete`.
                 digests.remove(uploadId)
-                throw NuvoraApiError(400, "Upload was cut off", NuvoraApi.CODE_INVALID_REQUEST)
+                throw NuvoraApiError(400, "O upload foi cortado", NuvoraApi.CODE_INVALID_REQUEST)
             }
             val updated = store.exec(
                 "UPDATE uploads SET offset = ?, updated_at = ? WHERE id = ? AND status = 'active'",
                 newOffset, System.currentTimeMillis(), uploadId,
             )
             if (updated == 0) {
-                throw NuvoraApiError(409, "Upload is not active", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
+                throw NuvoraApiError(409, "O upload não está ativo", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
             }
         }
         return Response(
@@ -257,7 +257,7 @@ class NuvoraUpload(
     private fun head(user: NuvoraRow, uploadId: String): Response {
         val row = loadUpload(uploadId, user)
         if ((row["status"] as? String) != "active") {
-            throw NuvoraApiError(404, "Upload is not active", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
+            throw NuvoraApiError(404, "O upload não está ativo", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
         }
         return Response(
             200, ByteArray(0), "application/json",
@@ -278,18 +278,18 @@ class NuvoraUpload(
     private fun complete(user: NuvoraRow, uploadId: String): Response {
         val row = loadUpload(uploadId, user)
         if ((row["status"] as? String) != "active") {
-            throw NuvoraApiError(409, "Upload is not active", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
+            throw NuvoraApiError(409, "O upload não está ativo", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
         }
         val totalBytes = (row["total_bytes"] as? Long) ?: 0L
         val offset = (row["offset"] as? Long) ?: 0L
         if (offset != totalBytes) {
-            throw NuvoraApiError(409, "Upload is incomplete", NuvoraApi.CODE_UPLOAD_INCOMPLETE)
+            throw NuvoraApiError(409, "O upload está incompleto", NuvoraApi.CODE_UPLOAD_INCOMPLETE)
         }
         val root = setup.hdRoot()
-            ?: throw NuvoraApiError(507, "Storage drive is not connected", NuvoraApi.CODE_HD_MISSING)
+            ?: throw NuvoraApiError(507, "A unidade de armazenamento não está conectada", NuvoraApi.CODE_HD_MISSING)
         val tempFile = File(row["temp_path"] as String)
         if (!isInsideRoot(root, tempFile) || !tempFile.isFile || tempFile.length() != totalBytes) {
-            throw NuvoraApiError(409, "Upload data is missing", NuvoraApi.CODE_UPLOAD_CORRUPT)
+            throw NuvoraApiError(409, "Faltam os dados do upload", NuvoraApi.CODE_UPLOAD_CORRUPT)
         }
         val sha256 = currentSha256(uploadId, tempFile)
         val expected = row["sha256_expected"] as? String
@@ -303,33 +303,33 @@ class NuvoraUpload(
                 System.currentTimeMillis(), uploadId,
             )
             digests.remove(uploadId)
-            throw NuvoraApiError(422, "Checksum mismatch", NuvoraApi.CODE_CHECKSUM_MISMATCH)
+            throw NuvoraApiError(422, "O checksum não confere", NuvoraApi.CODE_CHECKSUM_MISMATCH)
         }
         val uid = user["id"] as String
         val filename = row["filename"] as String
         val parentId = row["parent_id"] as? String
         val parent = parentId?.let { id ->
             store.query("SELECT $UPLOAD_PARENT_COLUMNS FROM files WHERE id = ?", id).firstOrNull()
-                ?: throw NuvoraApiError(404, "Parent folder not found", NuvoraApi.CODE_NOT_FOUND)
+                ?: throw NuvoraApiError(404, "Pasta pai não encontrada", NuvoraApi.CODE_NOT_FOUND)
         }
         if (parent != null) {
             if (parent["kind"] != "folder" || parent["owner_id"] != uid ||
                 (parent["trashed_at"] as? Long) != null
             ) {
-                throw NuvoraApiError(409, "Parent folder is not available", NuvoraApi.CODE_CONFLICT)
+                throw NuvoraApiError(409, "A pasta pai não está disponível", NuvoraApi.CODE_CONFLICT)
             }
         }
         if (duplicateFileNameExists(store, uid, parentId, filename)) {
-            throw NuvoraApiError(409, "An item with this name already exists", NuvoraApi.CODE_ALREADY_EXISTS)
+            throw NuvoraApiError(409, "Já existe um item com este nome", NuvoraApi.CODE_ALREADY_EXISTS)
         }
         val parentPath = (parent?.get("storage_path") as? String) ?: userRootPrefix(uid)
         val storagePath = NuvoraFilesCore.resolveStoragePath(parentPath, filename)
-            ?: throw NuvoraApiError(400, "Invalid name", NuvoraApi.CODE_INVALID_REQUEST)
+            ?: throw NuvoraApiError(400, "Nome inválido", NuvoraApi.CODE_INVALID_REQUEST)
         val dest = resolveInsideRoot(root, storagePath)
-            ?: throw NuvoraApiError(400, "Invalid name", NuvoraApi.CODE_INVALID_REQUEST)
+            ?: throw NuvoraApiError(400, "Nome inválido", NuvoraApi.CODE_INVALID_REQUEST)
         dest.parentFile?.mkdirs()
         if (!tempFile.renameTo(dest)) {
-            throw NuvoraApiError(500, "Could not save file", NuvoraApi.CODE_INTERNAL)
+            throw NuvoraApiError(500, "Não foi possível salvar o arquivo", NuvoraApi.CODE_INTERNAL)
         }
         val duplicateOf = store.query(
             "SELECT id FROM files WHERE owner_id = ? AND sha256 = ? AND size_bytes = ? " +
@@ -370,7 +370,7 @@ class NuvoraUpload(
     private fun abort(user: NuvoraRow, uploadId: String): Response {
         val row = loadUpload(uploadId, user)
         if ((row["status"] as? String) == "complete") {
-            throw NuvoraApiError(409, "Upload is already complete", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
+            throw NuvoraApiError(409, "O upload já está completo", NuvoraApi.CODE_UPLOAD_NOT_ACTIVE)
         }
         runCatching { File(row["temp_path"] as String).delete() }
         store.exec(
@@ -386,9 +386,9 @@ class NuvoraUpload(
     /** A sessão de upload do usuário (404 quando não existe ou é de outro usuário). */
     private fun loadUpload(uploadId: String, user: NuvoraRow): NuvoraRow {
         val row = store.query("SELECT $UPLOAD_COLUMNS FROM uploads WHERE id = ?", uploadId).firstOrNull()
-            ?: throw NuvoraApiError(404, "Upload not found", NuvoraApi.CODE_NOT_FOUND)
+            ?: throw NuvoraApiError(404, "Upload não encontrado", NuvoraApi.CODE_NOT_FOUND)
         if (row["owner_id"] != user["id"]) {
-            throw NuvoraApiError(404, "Upload not found", NuvoraApi.CODE_NOT_FOUND)
+            throw NuvoraApiError(404, "Upload não encontrado", NuvoraApi.CODE_NOT_FOUND)
         }
         return row
     }
@@ -416,14 +416,14 @@ class NuvoraUpload(
     /** O erro de validação do `create`, com o status do desenho §5. */
     private fun createError(code: String): NuvoraApiError = when (code) {
         NuvoraUploadCore.ERR_INVALID_TOTAL ->
-            NuvoraApiError(400, "Invalid total size", NuvoraApi.CODE_INVALID_TOTAL)
+            NuvoraApiError(400, "Tamanho total inválido", NuvoraApi.CODE_INVALID_TOTAL)
         NuvoraUploadCore.ERR_FILE_TOO_LARGE ->
-            NuvoraApiError(413, "File is too large for this drive", NuvoraApi.CODE_FILE_TOO_LARGE)
+            NuvoraApiError(413, "O arquivo é grande demais para esta unidade", NuvoraApi.CODE_FILE_TOO_LARGE)
         NuvoraUploadCore.ERR_QUOTA_EXCEEDED ->
-            NuvoraApiError(413, "Quota exceeded", NuvoraApi.CODE_QUOTA_EXCEEDED)
+            NuvoraApiError(413, "Cota excedida", NuvoraApi.CODE_QUOTA_EXCEEDED)
         NuvoraUploadCore.ERR_NOT_ENOUGH_SPACE ->
-            NuvoraApiError(507, "Not enough space on the drive", NuvoraApi.CODE_NOT_ENOUGH_SPACE)
-        else -> NuvoraApiError(400, "Invalid upload", NuvoraApi.CODE_INVALID_REQUEST)
+            NuvoraApiError(507, "Espaço insuficiente na unidade", NuvoraApi.CODE_NOT_ENOUGH_SPACE)
+        else -> NuvoraApiError(400, "Upload inválido", NuvoraApi.CODE_INVALID_REQUEST)
     }
 
     /**

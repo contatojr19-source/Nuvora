@@ -1,5 +1,5 @@
 'use strict';
-// Mail and Wi-Fi repeater pages: the wizard's checks, the PEM checks, the QR code encoder, and the mock endpoints they use.
+// Mail and Repetidor de Wi-Fi pages: the wizard's checks, the PEM checks, the QR code encoder, and the mock endpoints they use.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,7 +16,7 @@ test('domain and hostname checks', () => {
   assert.equal(H.mailDnsName(' Example.COM. '), 'example.com'); assert.equal(H.mailDnsName('localhost'), ''); assert.equal(H.mailDnsName('a b.com'), '');
   assert.equal(H.mailDnsName('-a.com'), ''); assert.equal(H.mailDnsName('1.2.3.4'), ''); assert.equal(H.mailDnsName('x.' + 'a'.repeat(64) + '.com'), '');
   const f = H.mailBlankForm();
-  assert.match(H.mailStepErrors(0, f).domain, /Enter your domain/);
+  assert.match(H.mailStepErrors(0, f).domain, /Informe seu domínio/);
   Object.assign(f, {domain: 'example.com', hostname: ''}); assert.deepEqual(plain(H.mailStepErrors(0, f)), {});
   f.hostname = 'not a host'; assert.match(H.mailStepErrors(0, f).hostname, /mail\.example\.com/);
 });
@@ -60,7 +60,7 @@ test('the setup body: defaults, lists, relay and the saved password', () => {
 test('certificate text checks', () => {
   const cert = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', key = '-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----';
   assert.equal(H.mailPemProblem(cert, key), ''); assert.equal(H.mailPemProblem(cert, key.replace(/PRIVATE KEY/g, 'EC PRIVATE KEY')), '');
-  assert.match(H.mailPemProblem('', key), /certificate/); assert.match(H.mailPemProblem(cert, cert), /private key/); assert.match(H.mailPemProblem(cert + 'x'.repeat(70000), key), /too long/);
+  assert.match(H.mailPemProblem('', key), /certificado/); assert.match(H.mailPemProblem(cert, cert), /chave privada/); assert.match(H.mailPemProblem(cert + 'x'.repeat(70000), key), /longo demais/);
 });
 test('grouping records and checks, and splitting long TXT values', () => {
   const g = H.mailGroupRecords({groups: [{id: 'essential', title: 'E'}, {id: 'optional', title: 'O'}, {id: 'empty', title: 'X'}], records: [{id: 1, group: 'optional'}, {id: 2, group: 'essential'}, {id: 3, group: 'weird'}]});
@@ -163,7 +163,7 @@ test('QR: a real Wi-Fi payload, accents and the size limit', () => {
   assert.equal(d.text, payload); assert.ok(q.version <= 4);
   assert.equal(decode(H.qrEncode('Café ☕').modules.map(r => [...r])).text, 'Café ☕');
   const longest = 'WIFI:T:WPA;S:' + 'DIRECT-hd-' + 'n'.repeat(22) + ';P:' + 'p'.repeat(63) + ';;'; assert.ok(longest.length < 213); assert.equal(decode(H.qrEncode(longest).modules.map(r => [...r])).text, longest);
-  assert.throws(() => H.qrEncode('x'.repeat(214)), /too long/);
+  assert.throws(() => H.qrEncode('x'.repeat(214)), /longo demais/);
 });
 test('QR: the SVG is a black-on-white square with a four-module quiet zone', () => {
   const q = H.qrEncode('WIFI:T:WPA;S:DIRECT-hd-Homedroid;P:abcd-efgh-jkmn;;'), side = q.size + 8;
@@ -236,7 +236,7 @@ test('mock repeater: switch, permission, settings and traffic', async t => {
   assert.equal((await r('repeater', 'POST', {passphrase: 'short'})).status, 400); assert.equal((await r('repeater', 'POST', {band: '6'})).status, 400);
   const set = (await r('repeater', 'POST', {name: 'Guest', band: '5', allowLan: true})).data; assert.equal(set.network.name, 'DIRECT-hd-Guest'); assert.equal(set.network.band, '5'); assert.equal(set.proxy.allowLan, true);
   const regen = (await r('repeater', 'POST', {regenerate: true})).data; assert.notEqual(regen.network.passphrase, s.network.passphrase); assert.ok(H.repeaterPassOk(regen.network.passphrase));
-  await r('repeater/_mock', 'POST', {state: 'needs_permission'}); const denied = await r('repeater', 'POST', {enabled: true}); assert.equal(denied.status, 409); assert.match(denied.data.error, /Nearby devices/);
+  await r('repeater/_mock', 'POST', {state: 'needs_permission'}); const denied = await r('repeater', 'POST', {enabled: true}); assert.equal(denied.status, 409); assert.match(denied.data.error, /Aparelhos próximos/);
   await r('repeater/_mock', 'POST', {state: 'unsupported'}); assert.equal((await r('repeater', 'POST', {enabled: true})).status, 409); assert.equal((await r('repeater')).data.state, 'unsupported');
   const m = await mock(t); assert.equal((await m('repeater', 'POST', {enabled: true})).data.state, 'starting'); await sleep(1700);
   const run = (await m('repeater')).data; assert.equal(run.state, 'running'); assert.equal(run.network.address, '192.168.49.1'); assert.equal(run.clients.count, 2); assert.equal(run.proxy.http, '192.168.49.1:8282'); assert.equal(run.proxy.pac, 'http://192.168.49.1:8283/proxy.pac');

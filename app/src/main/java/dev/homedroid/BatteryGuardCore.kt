@@ -37,12 +37,12 @@ object BatteryGuardCore {
     class Outcome(val ok: Boolean, val code: String, val status: Int = 0) {
         /** English, for the activity log and as the API's fallback text. */
         val text get() = when (code) {
-            "answered" -> "The plug answered HTTP $status"
-            "refused" -> "The plug answered HTTP $status, so it did not switch"
-            "redirect" -> "The plug answered with a redirect (HTTP $status), which is not followed"
-            "timeout" -> "The plug did not answer in time"
-            "tls" -> "The secure connection to the plug failed"
-            else -> "Couldn't reach the plug"
+            "answered" -> "A tomada respondeu HTTP $status"
+            "refused" -> "A tomada respondeu HTTP $status, então ela não comutou"
+            "redirect" -> "A tomada respondeu com um redirecionamento (HTTP $status), que não é seguido"
+            "timeout" -> "A tomada não respondeu a tempo"
+            "tls" -> "A conexão segura com a tomada falhou"
+            else -> "Não foi possível alcançar a tomada"
         }
     }
 
@@ -112,11 +112,11 @@ object BatteryGuardCore {
         fun bad(code: String, message: String) = Result.failure<Settings>(Invalid(code, message))
         val low = if (o.has("low")) o.optInt("low", -1) else current.low
         val high = if (o.has("high")) o.optInt("high", -1) else current.high
-        if (low !in 5..90) return bad("low_range", "Start charging between 5% and 90%")
-        if (high !in 20..100) return bad("high_range", "Stop charging between 20% and 100%")
-        if (high - low < MIN_GAP) return bad("gap", "Leave at least $MIN_GAP% between the two levels, so the plug isn't switched every few minutes")
+        if (low !in 5..90) return bad("low_range", "Começar a carregar entre 5% e 90%")
+        if (high !in 20..100) return bad("high_range", "Parar de carregar entre 20% e 100%")
+        if (high - low < MIN_GAP) return bad("gap", "Deixe pelo menos $MIN_GAP% entre os dois níveis, para a tomada não ficar ligando e desligando a cada poucos minutos")
         val method = if (o.has("method")) o.optString("method").uppercase() else current.method
-        if (method !in METHODS) return bad("method", "The request method must be GET or POST")
+        if (method !in METHODS) return bad("method", "O método da solicitação deve ser GET ou POST")
         fun url(key: String, old: String, what: String): Result<String> {
             if (!o.has(key) || o.isNull(key)) return Result.success(old)
             val raw = o.optString(key).trim()

@@ -6,7 +6,7 @@ import java.security.SecureRandom
 /**
  * Who a loopback connection really is. Tailscale (userspace) forwards every inbound tailnet
  * connection, Serve/Funnel, Caddy and cloudflared all connect from 127.0.0.1, and so does any
- * app on the phone, so "the peer is loopback" says nothing about trust and headers such as
+ * app on the phone, so "o par é loopback" says nothing about trust and headers such as
  * Cf-Connecting-Ip are attacker-controlled there. Only the phone's own control panel (the
  * in-app WebView) is trusted: it holds a per-process secret cookie that nothing remote can know.
  */

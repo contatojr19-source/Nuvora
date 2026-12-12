@@ -109,8 +109,8 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
     fun create(o: JSONObject, imported: Boolean = false): Deploy = synchronized(LOCK) {
         val name = o.optString("name").trim()
         val id = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        require(id.isNotEmpty()) { "give the deployment a name" }
-        require(get(id) == null) { "a deployment called $id already exists" }
+        require(id.isNotEmpty()) { "dê um nome à publicação" }
+        require(get(id) == null) { "já existe uma publicação chamada $id" }
         val d = validate(o, id, name, imported)
         save(all() + d)
         d
@@ -118,8 +118,8 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
 
     /** Changes the settings in [o] that may change after creation. */
     fun update(id: String, o: JSONObject): Deploy = synchronized(LOCK) {
-        val d = get(id) ?: throw IllegalArgumentException("no deployment $id")
-        require(!d.replica) { "this is a copy of another phone's deployment: change it there" }
+        val d = get(id) ?: throw IllegalArgumentException("publicação $id não encontrada")
+        require(!d.replica) { "esta é uma cópia da publicação de outro celular: altere lá" }
         val merged = d.toStored()
         for (k in EDITABLE) if (o.has(k)) merged.put(k, o.get(k))
         // The API only ever shows env values as "***": sending that back (or nothing) keeps
@@ -143,9 +143,9 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
      */
     fun saveReplica(o: JSONObject): Deploy = synchronized(LOCK) {
         val id = o.optString("id")
-        require(Regex("[a-z0-9-]{1,64}").matches(id)) { "invalid deployment" }
+        require(Regex("[a-z0-9-]{1,64}").matches(id)) { "publicação inválida" }
         val old = get(id)
-        require(old == null || old.replica) { "this phone has its own deployment called $id" }
+        require(old == null || old.replica) { "este celular tem a própria publicação chamada $id" }
         val d = validate(o, id, o.optString("name").trim().ifEmpty { id }, imported = true, replica = true)
         save(all().filterNot { it.id == id } + d)
         d
@@ -153,21 +153,21 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
 
     private fun validate(o: JSONObject, id: String, name: String, imported: Boolean, replica: Boolean = false): Deploy {
         val source = o.optString("source", "git").ifEmpty { "git" }
-        require(source in setOf("git", "upload")) { "source must be git or upload" }
+        require(source in setOf("git", "upload")) { "a origem deve ser git ou upload" }
         val repo = o.optString("repo").trim()
-        if (source == "git") require(repo.startsWith("https://") || repo.startsWith("git@")) { "repo must be an https:// or git@ URL" }
+        if (source == "git") require(repo.startsWith("https://") || repo.startsWith("git@")) { "repo deve ser uma URL https:// ou git@" }
         val port = o.optInt("port", 0)
-        require(port in 1024..65535) { "port must be between 1024 and 65535" }
+        require(port in 1024..65535) { "a porta deve ficar entre 1024 e 65535" }
         // sshd's port is the user's choice (see Config.sshPort), so the fixed 8022 above isn't the whole story.
         val taken = all().filter { it.id != id }.flatMap { listOfNotNull(it.port, it.balance?.port) }.toSet() + RESERVED_PORTS + Config(ctx).sshPort
-        require(port !in taken) { "port $port is already used" }
+        require(port !in taken) { "a porta $port já está em uso" }
         val runtime = o.optString("runtime", "auto").ifEmpty { "auto" }
         require(runtime in Runtimes.CHOICES) { "unknown runtime $runtime" }
         val env = o.optJSONObject("env")?.let { e -> e.keys().asSequence().associateWith { e.getString(it) } }.orEmpty()
-        require(env.keys.all { ENV_NAME.matches(it) }) { "environment variable names must be letters, digits and _" }
+        require(env.keys.all { ENV_NAME.matches(it) }) { "os nomes das variáveis de ambiente devem ser letras, dígitos e _" }
         // Balancing is done by the phone the deployment comes from.
         val balance = if (replica) null else Balance.parse(o.optJSONObject("balanced"))
-        if (balance != null) require(balance.port != port && balance.port !in taken) { "balancer port ${balance.port} is already used" }
+        if (balance != null) require(balance.port != port && balance.port !in taken) { "a porta do balanceador ${balance.port} já está em uso" }
         return Deploy(
             id = id,
             name = name,
@@ -201,8 +201,8 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
 
     private fun change(id: String, edit: (JSONObject) -> JSONObject) = synchronized(LOCK) {
         val list = all()
-        val d = list.firstOrNull { it.id == id } ?: throw IllegalArgumentException("no deployment $id")
-        require(!d.replica) { "this is a copy of another phone's deployment: change it there" }
+        val d = list.firstOrNull { it.id == id } ?: throw IllegalArgumentException("publicação $id não encontrada")
+        require(!d.replica) { "esta é uma cópia da publicação de outro celular: altere lá" }
         save(list.map { if (it.id == id) parse(edit(it.toStored())) else it })
     }
 
@@ -231,7 +231,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
         val f = File(dir, "pipeline.json")
         // Read from outside proot: a link in the project could point anywhere on the phone.
         if (Files.isSymbolicLink(dir.toPath()) || Files.isSymbolicLink(f.toPath()) || !f.isFile) return emptyList()
-        require(f.length() <= 64 * 1024) { ".homedroid/pipeline.json is too large" }
+        require(f.length() <= 64 * 1024) { ".homedroid/pipeline.json é grande demais" }
         return Pipelines.parse(f.readText())
     }
 
@@ -267,7 +267,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
             |dir=/srv/${d.id}
             |mkdir -p "${'$'}meta"
             |rm -f "${'$'}meta/${d.id}.error"
-            |trap 'echo "build failed" > "${'$'}meta/${d.id}.error"' EXIT
+            |trap 'echo "a compilação falhou" > "${'$'}meta/${d.id}.error"' EXIT
             """.trimMargin(),
             fetch,
             "rt=${d.runtime}\nif [ \"${'$'}rt\" = auto ]; then\n${Runtimes.detectScript()}\nfi\necho \"runtime: ${'$'}rt\"",

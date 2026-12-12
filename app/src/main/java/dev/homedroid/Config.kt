@@ -202,7 +202,7 @@ class Config(ctx: Context) {
         set(v) {
             // Persist before accepting a new session or another attempt, including across process death.
             check(prefs.edit().remove("dashboard_sessions").putString("dashboard_auth_v2", v).commit()) {
-                "Could not persist authentication state"
+                "Não foi possível salvar o estado de autenticação"
             }
         }
 
@@ -219,7 +219,7 @@ class Config(ctx: Context) {
         set(v) {
             // Persist before accepting a new attempt, including across process death.
             check(prefs.edit().putString("nuvora_auth_v2", v).commit()) {
-                "Could not persist Nuvora authentication state"
+                "Não foi possível salvar o estado de autenticação do Nuvora"
             }
         }
 
@@ -250,7 +250,7 @@ class Config(ctx: Context) {
     var sshPort: Int
         get() = prefs.getInt("ssh_port", DEFAULT_SSH_PORT).takeIf { validPort(it) } ?: DEFAULT_SSH_PORT
         set(v) {
-            require(validPort(v)) { "port must be between 1024 and 65535" }
+            require(validPort(v)) { "a porta deve ficar entre 1024 e 65535" }
             prefs.edit().putInt("ssh_port", v).apply()
         }
     val webPort: Int get() = 8080

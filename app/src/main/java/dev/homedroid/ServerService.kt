@@ -188,7 +188,7 @@ class ServerService : Service() {
             try {
                 it.start()
             } catch (e: java.io.IOException) {
-                Jobs.line("dashboard could not start: ${e.message}")
+                Jobs.line("o painel não conseguiu iniciar: ${e.message}")
             }
         }
         current = this
@@ -290,7 +290,7 @@ class ServerService : Service() {
                 .map { it.id }
                 .toSet()
             if (blocked.isNotEmpty()) {
-                Jobs.line("Skipping unconfigured apps while domain gate failed: $domainError")
+                Jobs.line("Pulando apps não configurados porque a barreira de domínio falhou: $domainError")
             }
             blocked
         } else emptySet()
@@ -307,16 +307,16 @@ class ServerService : Service() {
     private fun runDeployJob(id: String?, deploy: Boolean): String? {
         val paths = Paths(this)
         val deploys = Deploys(this, paths)
-        val d = deploys.all().firstOrNull { it.id == id } ?: return "no deployment $id"
+        val d = deploys.all().firstOrNull { it.id == id } ?: return "publicação $id não encontrada"
         val alpine = Alpine(this, paths)
         val ops = DeployOps(this, paths)
-        Jobs.begin((if (deploy) "Deploying " else "Deleting ") + d.name)
+        Jobs.begin((if (deploy) "Publicando " else "Apagando ") + d.name)
         var error = try {
             if (deploy) {
                 alpine.ensure(Jobs::line)
                 val rev = if (d.source == "upload") ops.stageUpload(d) else ""
                 val rc = alpine.run(deploys.buildScript(d), Jobs::line, deploys.buildEnv(d, rev))
-                if (rc == 0) ops.runPipeline(d, "deploy") else "build exited with $rc"
+                if (rc == 0) ops.runPipeline(d, "deploy") else "a compilação terminou com código $rc"
             } else {
                 deploys.remove(d.id)
                 worker.submit { shutdown(); launch() }.get()
@@ -366,31 +366,31 @@ class ServerService : Service() {
         val install = action == ACTION_INSTALL
         Jobs.begin(
             when (action) {
-                ACTION_INSTALL -> "Installing "
-                ACTION_CLEAR -> "Clearing data of "
-                ACTION_UPDATE -> "Updating "
-                else -> "Removing "
+                ACTION_INSTALL -> "Instalando "
+                ACTION_CLEAR -> "Limpando os dados de "
+                ACTION_UPDATE -> "Atualizando "
+                else -> "Removendo "
             } + app.name
         )
         val error = try {
             if (action == ACTION_CLEAR) {
-                if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
+                if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} não está instalado")
                 withAppStopped(app) {
                     wipe(app, apps, alpine, deleteLibrary)
                     // Recreates the default settings the install script writes.
                     val rc = alpine.run(app.install, Jobs::line)
-                    if (rc == 0) null else "install script exited with $rc"
+                    if (rc == 0) null else "o script de instalação terminou com código $rc"
                 }
             } else if (action == ACTION_UPDATE) {
-                if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
+                if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} não está instalado")
                 // Stop it first: packages and images are replaced under it. It stays installed
                 // throughout, even if the update fails half way or Android kills the app.
                 withAppStopped(app) {
                     alpine.ensure(Jobs::line)
                     if (app.update.kind == "apk") {
-                        Jobs.line("Upgrading Alpine packages")
+                        Jobs.line("Atualizando os pacotes do Alpine")
                         val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
-                        if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
+                        if (rc != 0) throw java.io.IOException("apk upgrade terminou com código $rc")
                     }
                     installApp(app, apps, alpine, paths)
                 }
@@ -404,7 +404,7 @@ class ServerService : Service() {
                 // Images are just programs; the app's data lives in appdata/ and is kept.
                 for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
                 if (deleteData) wipe(app, apps, alpine, deleteLibrary)
-                if (rc == 0) null else "uninstall script exited with $rc"
+                if (rc == 0) null else "o script de desinstalação terminou com código $rc"
             }
         } catch (e: Exception) {
             e.message ?: e.toString()
@@ -451,16 +451,16 @@ class ServerService : Service() {
         val apps = Apps(this, paths)
         val app = apps.catalog.firstOrNull { it.id == "minecraft" } ?: return
         val alpine = Alpine(this, paths)
-        Jobs.begin("Switching Minecraft to Paper $version")
+        Jobs.begin("Trocando o Minecraft para o Paper $version")
         val error = try {
-            if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-            Jobs.step("Resolving Paper $version")
+            if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} não está instalado")
+            Jobs.step("Resolvendo o Paper $version")
             val build = MinecraftPaper.resolveLatestBuild(version)
             Jobs.line("Resolved Paper ${build.stamp} (Java ${build.javaMajor})")
-            Jobs.step("Installing Java ${build.javaMajor} and Paper ${build.stamp}")
+            Jobs.step("Instalando Java ${build.javaMajor} e Paper ${build.stamp}")
             alpine.ensure(Jobs::line)
             val rc = alpine.run(MinecraftCore.installBuildScript(build), Jobs::line)
-            if (rc != 0) throw java.io.IOException("Paper install exited with $rc")
+            if (rc != 0) throw java.io.IOException("a instalação do Paper terminou com código $rc")
             null
         } catch (e: Exception) {
             e.message ?: e.toString()
@@ -479,7 +479,7 @@ class ServerService : Service() {
         val targets = apps.installed().filter { it.id in requested }
         if (targets.isEmpty()) return
         val alpine = Alpine(this, paths)
-        Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
+        Jobs.begin("Atualizando ${targets.size} ${if (targets.size == 1) "app" else "apps"}")
         val succeeded = mutableListOf<String>()
         val failed = mutableListOf<Pair<String, String>>()
         // They stay installed throughout; only their services are held stopped.
@@ -488,11 +488,11 @@ class ServerService : Service() {
                 worker.submit { shutdown(); launch() }.get()
                 var apkUpgradeError: String? = null
                 if (targets.any { it.update.kind == "apk" }) {
-                    Jobs.line("Upgrading Alpine packages")
+                    Jobs.line("Atualizando os pacotes do Alpine")
                     try {
                         alpine.ensure(Jobs::line)
                         val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
-                        if (rc != 0) apkUpgradeError = "apk upgrade exited with $rc"
+                        if (rc != 0) apkUpgradeError = "apk upgrade terminou com código $rc"
                     } catch (e: Exception) {
                         apkUpgradeError = e.message ?: e.toString()
                     }
@@ -512,7 +512,7 @@ class ServerService : Service() {
                     if (err == null) {
                         succeeded += app.name
                     } else {
-                        Jobs.line("${app.name} failed: $err")
+                        Jobs.line("${app.name} falhou: $err")
                         failed += app.name to err
                     }
                 }
@@ -535,13 +535,13 @@ class ServerService : Service() {
     private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
         val arch = Oci.archFor(paths.libDir)
         if (app.arches.isNotEmpty() && arch !in app.arches) {
-            throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
+            throw java.io.IOException("${app.name} não está disponível para a CPU deste celular ($arch)")
         }
         alpine.ensure(Jobs::line)
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
             if (Oci.isUpToDate(dir, ref)) {
-                Jobs.line("$ref already up to date")
+                Jobs.line("$ref já está atualizado")
             } else {
                 Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) }).pull(ref, dir, Jobs::line)
             }
@@ -549,14 +549,14 @@ class ServerService : Service() {
         }
         val rc = alpine.run(app.install, Jobs::line)
         if (rc == 0) apps.markInstalled(app, true)
-        return if (rc == 0) null else "install script exited with $rc"
+        return if (rc == 0) null else "o script de instalação terminou com código $rc"
     }
 
     /** Streams a zstd-compressed layer through Alpine's `zstd -dc` without closing [input]. */
     private fun alpineZstdStream(alpine: Alpine, input: InputStream): InputStream {
         if (!File(alpine.root, "usr/bin/zstd").exists()) {
             val rc = alpine.run("apk add --no-cache zstd", Jobs::line)
-            if (rc != 0) throw IOException("apk add zstd exited with $rc")
+            if (rc != 0) throw IOException("apk add zstd terminou com código $rc")
         }
         val pb = ProcessBuilder(alpine.command(listOf("/usr/bin/zstd", "-dc")))
             .directory(alpine.root)
@@ -602,7 +602,7 @@ class ServerService : Service() {
                 val rc = process.waitFor()
                 if (rc != 0) {
                     val detail = stderr.toString().trim()
-                    throw IOException(if (detail.isEmpty()) "zstd exited with $rc" else "zstd exited with $rc: $detail")
+                    throw IOException(if (detail.isEmpty()) "zstd terminou com código $rc" else "zstd terminou com código $rc: $detail")
                 }
                 pumpError.get()?.let { throw it }
             }
@@ -624,10 +624,10 @@ class ServerService : Service() {
         val cfg = Config(this)
         val cluster = Cluster.instance
         val src = cluster?.state?.peer(from)
-        Jobs.begin("Moving ${app.name} from ${src?.name ?: "another phone"}")
+        Jobs.begin("Movendo ${app.name} de ${src?.name ?: "outro celular"}")
         var stoppedThere = false
         val error = try {
-            if (cluster == null || src == null) throw java.io.IOException("That phone left the cluster")
+            if (cluster == null || src == null) throw java.io.IOException("Esse celular saiu do cluster")
             fun call(method: String, path: String, body: org.json.JSONObject? = null): org.json.JSONObject {
                 val (status, o) = cluster.peerJson(src, method, path, body)
                 if (status != 200) throw java.io.IOException(o.optString("error", "${src.name} answered $status"))
@@ -636,32 +636,32 @@ class ServerService : Service() {
             val size = call("GET", "/api/modules/${app.id}/export?size=1&library=${if (library) 1 else 0}")
             val bytes = size.optLong("bytes")
             val libraryBytes = if (library) size.optLong("libraryBytes") else 0
-            Jobs.line("${app.name} has ${mb(bytes)} of settings and data" + if (library) " and ${mb(libraryBytes)} in its library" else "")
+            Jobs.line("${app.name} tem ${mb(bytes)} de configurações e dados" + if (library) " e ${mb(libraryBytes)} na biblioteca dele" else "")
             val room = paths.root.usableSpace - (256L shl 20)
             val libRoom = apps.libraryDir(app, cfg, alpine)?.let { generateSequence(it) { f -> f.parentFile }.firstOrNull(File::exists)?.usableSpace }
-            if (bytes + (if (libRoom == null) libraryBytes else 0) > room) throw java.io.IOException("Not enough space here: needs ${mb(bytes)}, ${mb(room)} free")
-            if (libRoom != null && libraryBytes > libRoom) throw java.io.IOException("Not enough space for the library here: needs ${mb(libraryBytes)}, ${mb(libRoom)} free")
+            if (bytes + (if (libRoom == null) libraryBytes else 0) > room) throw java.io.IOException("Espaço insuficiente aqui: precisa de ${mb(bytes)}, ${mb(room)} livres")
+            if (libRoom != null && libraryBytes > libRoom) throw java.io.IOException("Espaço insuficiente para a biblioteca aqui: precisa de ${mb(libraryBytes)}, ${mb(libRoom)} livres")
 
             if (!apps.isInstalled(app)) {
-                Jobs.line("Installing ${app.name} on this phone first")
+                Jobs.line("Instalando o ${app.name} neste celular primeiro")
                 installApp(app, apps, alpine, paths)?.let { throw java.io.IOException(it) }
             }
             // Off here too, so the copy doesn't race the fresh install.
             cfg.setDisabled(app.id, true)
             restartNow()
 
-            Jobs.line("Turning ${app.name} off on ${src.name}")
+            Jobs.line("Desligando o ${app.name} em ${src.name}")
             call("POST", "/api/modules/${app.id}/disable")
             stoppedThere = true
             val deadline = System.currentTimeMillis() + 120_000
             while (true) {
                 val m = call("GET", "/api/modules").getJSONArray("apps").let { a -> (0 until a.length()).map(a::getJSONObject) }.first { it.getString("id") == app.id }
                 if (m.optString("state") == "stopped") break
-                if (System.currentTimeMillis() > deadline) throw java.io.IOException("${app.name} didn't stop on ${src.name}")
+                if (System.currentTimeMillis() > deadline) throw java.io.IOException("${app.name} não parou em ${src.name}")
                 Thread.sleep(2000)
             }
 
-            Jobs.line("Copying from ${src.name}…")
+            Jobs.line("Copiando de ${src.name}…")
             val roots = apps.archiveRoots(app, cfg, alpine, library)
             // Replace this phone's settings and database; a library is merged, never emptied.
             for (p in app.data) alpine.removeGuest(p)
@@ -670,29 +670,29 @@ class ServerService : Service() {
             val total = bytes + libraryBytes
             var shown = 0L
             cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}").use { res ->
-                if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
+                if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} respondeu ${res.status}" })
                 AppArchive.read(roots, res.body) { done ->
-                    if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                    if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} de ${mb(total)}") }
                 }
             }
-            Jobs.line("Copied ${mb(total)}")
+            Jobs.line("Copiado ${mb(total)}")
 
             cfg.setDisabled(app.id, false)
             restartNow()
-            Jobs.line("${app.name} now runs on this phone")
+            Jobs.line("${app.name} agora roda neste celular")
             if (removeSource) {
                 // Never empty a library another app on that phone still uses.
                 val deleteLibrary = library && (size.optJSONArray("sharedWith")?.length() ?: 0) == 0
-                Jobs.line("Removing ${app.name} from ${src.name}" + if (library && !deleteLibrary) " (its library stays: other apps there use it)" else "")
+                Jobs.line("Removendo o ${app.name} de ${src.name}" + if (library && !deleteLibrary) " (a biblioteca dele fica: outros apps lá a usam)" else "")
                 try { call("POST", "/api/modules/${app.id}/remove", org.json.JSONObject().put("deleteData", true).put("deleteLibrary", deleteLibrary)
                     // The user chose to move the library here, so the copy left behind may go.
                     .apply { if (deleteLibrary) put(LibraryDeleteCore.FIELD, LibraryDeleteCore.PHRASE) }) }
-                catch (e: Exception) { Jobs.line("Couldn't remove it there: ${e.message}. Remove it from ${src.name}'s Modules page.") }
+                catch (e: Exception) { Jobs.line("Não foi possível removê-lo lá: ${e.message}. Remova-o na página de Módulos de ${src.name}.") }
             }
             null
         } catch (e: Exception) {
             if (stoppedThere && cluster != null && src != null) {
-                Jobs.line("Turning ${app.name} back on on ${src.name}")
+                Jobs.line("Ligando o ${app.name} de novo em ${src.name}")
                 try { cluster.peerJson(src, "POST", "/api/modules/${app.id}/enable") } catch (_: Exception) {}
             }
             e.message ?: e.toString()
@@ -706,22 +706,22 @@ class ServerService : Service() {
         val cluster = Cluster.instance
         val src = cluster?.state?.peer(from)
         val created = try {
-            if (cluster == null || src == null) throw java.io.IOException("That phone left the cluster")
+            if (cluster == null || src == null) throw java.io.IOException("Esse celular saiu do cluster")
             val (status, o) = cluster.peerJson(src, "GET", "/api/deploys/$id/config")
             if (status != 200) throw java.io.IOException(o.optString("error", "${src.name} answered $status"))
-            if (o.optString("source") == "upload") throw java.io.IOException("Uploaded deployments can't be moved yet: create it here and upload the project")
+            if (o.optString("source") == "upload") throw java.io.IOException("Publicações enviadas por upload ainda não podem ser movidas: crie aqui e envie o projeto")
             Deploys(this, paths).create(o, imported = true)
         } catch (e: Exception) {
-            Jobs.begin("Moving deployment $id")
+            Jobs.begin("Movendo a publicação $id")
             Jobs.finish(e.message ?: e.toString())
             return
         }
         runDeployJob(created.id, true)
         if (Jobs.error == null && removeSource) {
             try { cluster!!.peerJson(src!!, "DELETE", "/api/deploys/$id") } catch (e: Exception) {
-                Jobs.line("Couldn't delete it on ${src!!.name}: ${e.message}")
+                Jobs.line("Não foi possível apagá-lo em ${src!!.name}: ${e.message}")
             }
-            Jobs.line("${created.name} moved from ${src.name}")
+            Jobs.line("${created.name} movido de ${src.name}")
         }
     }
 
@@ -735,23 +735,23 @@ class ServerService : Service() {
     private fun wipe(app: AppDef, apps: Apps, alpine: Alpine, deleteLibrary: Boolean) {
         val library = apps.libraryDir(app, Config(this), alpine)?.canonicalFile
         for (p in app.data) {
-            Jobs.line("Deleting $p")
+            Jobs.line("Apagando $p")
             alpine.removeGuest(p)
         }
         apps.dataDir(app).listFiles().orEmpty()
             .filter { library == null || it.canonicalFile != library }
             .forEach {
-                Jobs.line("Deleting ${it.name}")
+                Jobs.line("Apagando ${it.name}")
                 alpine.removeGuestHost(it)
             }
         if (deleteLibrary && library != null && library.isDirectory) {
             val refused = LibraryDeleteCore.refuseWipe(library.path, Storage.volumes(this).map { it.root.path })
             if (refused != null) {
-                Jobs.line("Kept the library: $refused")
+                Jobs.line("Biblioteca mantida: $refused")
                 return
             }
             val sharing = apps.sharing(app).map { it.name }
-            Jobs.line("Deleting everything in the library ${library.path}" + if (sharing.isEmpty()) "" else " (also used by ${sharing.joinToString(", ")})")
+            Jobs.line("Apagando tudo na biblioteca ${library.path}" + if (sharing.isEmpty()) "" else " (também usado por ${sharing.joinToString(", ")})")
             library.listFiles().orEmpty().forEach(alpine::removeGuestHost)
         }
     }
@@ -768,13 +768,13 @@ class ServerService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Servidor", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Homedroid server running")
+            .setContentTitle("Servidor Nuvora em execução")
             .setContentIntent(open)
             .setOngoing(true)
             .build()

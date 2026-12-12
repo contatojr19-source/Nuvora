@@ -67,7 +67,7 @@ object DesktopCore {
         @Synchronized fun isPending(id: String, computer: String): Boolean =
             pending[id]?.let { it.computer == computer && now() < it.deadline } == true
         @Synchronized fun add(id: String, computer: String): CompletableFuture<String?> {
-            require(pending.size < 256) { "Too many pending actions" }
+            require(pending.size < 256) { "Ações pendentes demais" }
             require(id !in pending)
             return CompletableFuture<String?>().also { pending[id] = Pending(computer, now() + 10_000, it) }
         }
@@ -75,16 +75,16 @@ object DesktopCore {
             val p = pending[id] ?: return false
             if (p.computer != computer) return false
             pending.remove(id)
-            p.result.complete(if (now() >= p.deadline) "Computer did not respond within 10 seconds" else error)
+            p.result.complete(if (now() >= p.deadline) "O computador não respondeu em 10 segundos" else error)
             return true
         }
         @Synchronized fun expire() {
             val expired = pending.filterValues { it.deadline <= now() }.keys.toList()
-            expired.forEach { pending.remove(it)?.result?.complete("Computer did not respond within 10 seconds") }
+            expired.forEach { pending.remove(it)?.result?.complete("O computador não respondeu em 10 segundos") }
         }
         @Synchronized fun disconnect(computer: String) {
             pending.filterValues { it.computer == computer }.keys.toList().forEach {
-                pending.remove(it)?.result?.complete("Computer disconnected")
+                pending.remove(it)?.result?.complete("Computador desconectado")
             }
         }
     }

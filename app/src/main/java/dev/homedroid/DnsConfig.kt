@@ -27,7 +27,7 @@ object DnsConfig {
     }
 
     fun resolvConf(servers: List<String>): String =
-        "# Written by Homedroid on every start; set your own servers in Settings.\n" +
+        "# Escrito pelo Nuvora a cada inicialização; defina seus servidores nas Configurações.\n" +
             servers.joinToString("") { "nameserver $it\n" } +
             "options timeout:2 attempts:3\n"
 

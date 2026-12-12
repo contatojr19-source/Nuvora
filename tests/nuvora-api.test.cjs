@@ -229,7 +229,7 @@ test('PATCH with a stale offset is a 409 with the server offset', async t => {
   assert.equal(head.headers.get('upload-offset'), '4');
 });
 
-test('cross-account access is indistinguishable from not found', async t => {
+test('cross-account access is indistinguishable from não encontrado', async t => {
   const f = await fixture(t);
   const admin = await f.setupAdmin();
   const member = await f.inviteMember(admin.cookie);
@@ -410,7 +410,7 @@ test('storage and audit are admin-scoped', async t => {
   const storage = await f.api('/api/nuvora/storage', {cookie: admin.cookie});
   assert.equal(storage.status, 200);
   assert.equal(storage.data.hdPresent, true);
-  assert.equal(storage.data.hdLabel, 'USB drive');
+  assert.equal(storage.data.hdLabel, 'Unidade USB');
   assert.equal(storage.data.totalBytes, 240 * 1024 ** 3);
   assert.equal(storage.data.usedBytes, 5);
   assert.equal(storage.data.byUser.length, 2);
@@ -500,7 +500,7 @@ test('mkdir validates names and rejects duplicates at the root', async t => {
   assert.equal(root.data.parent, null);
 });
 
-test('remote access: GET shows the Tailscale state, admin only', async t => {
+test('remote access: GET shows the Tailscale state, só para administradores', async t => {
   const f = await fixture(t);
   const admin = await f.setupAdmin();
   const member = await f.inviteMember(admin.cookie);

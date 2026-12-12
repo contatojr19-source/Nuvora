@@ -25,7 +25,7 @@ object MinecraftPaper {
         }
         val body = fetchJson("${MinecraftCore.FILL_BASE}/projects/paper")
         val parsed = MinecraftCore.parseProjectVersions(body)
-        if (parsed.isEmpty()) throw IOException("PaperMC Fill API returned no supported Paper versions")
+        if (parsed.isEmpty()) throw IOException("A API Fill do PaperMC não retornou versões do Paper suportadas")
         synchronized(lock) {
             cachedVersions = parsed
             cachedAtMs = System.currentTimeMillis()
@@ -37,7 +37,7 @@ object MinecraftPaper {
     fun resolveLatestBuild(version: String): MinecraftCore.PaperBuild {
         val clean = version.trim()
         if (!MinecraftCore.isSupportedReleaseVersion(clean)) {
-            throw IllegalArgumentException("Unsupported Paper version: $version")
+            throw IllegalArgumentException("Versão do Paper não suportada: $version")
         }
         val metaBody = fetchJson("${MinecraftCore.FILL_BASE}/projects/paper/versions/$clean")
         val minJava = MinecraftCore.parseVersionJavaMinimum(metaBody)
@@ -57,12 +57,12 @@ object MinecraftPaper {
         return try {
             val code = conn.responseCode
             if (code in 300..399) {
-                throw IOException("Unexpected redirect (HTTP $code) from PaperMC Fill API")
+                throw IOException("Redirecionamento inesperado (HTTP $code) da API Fill do PaperMC")
             }
             val stream = if (code == HttpURLConnection.HTTP_OK) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IOException("PaperMC Fill API returned HTTP $code")
+                throw IOException("A API Fill do PaperMC retornou HTTP $code")
             }
             text
         } finally {

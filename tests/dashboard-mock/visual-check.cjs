@@ -57,7 +57,7 @@ const output = path.resolve(__dirname, '../../docs/design/screens');
     await page.keyboard.press('Enter'); await page.waitForURL('**/#settings');
     await page.locator('#settingsSshPort').fill('2222'); await page.locator('#settingsAppsDns').fill('1.1.1.1, 9.9.9.9'); await page.locator('#saveSettings').click(); await page.locator('#settingsMessage').filter({hasText: 'Settings saved'}).waitFor();
     await page.evaluate(() => { location.hash = 'ssh'; }); await page.locator('#sshCmd').filter({hasText: '2222'}).waitFor();
-    await page.locator('#termStart').click(); await page.locator('#termState').filter({hasText: 'Connected to the phone shell'}).waitFor(); await page.keyboard.type('whoami'); await page.keyboard.press('Enter');
+    await page.locator('#termStart').click(); await page.locator('#termState').filter({hasText: 'Conectado ao shell do celular'}).waitFor(); await page.keyboard.type('whoami'); await page.keyboard.press('Enter');
     await page.screenshot({path: path.join(output, 'terminal-connected-dark.png')}); await page.locator('#termStop').click();
     await page.evaluate(() => { location.hash = 'modules'; }); await page.locator('[data-act=updateMod]').first().click(); await page.locator('#jobBox').filter({hasText: 'Updating'}).waitFor();
     await page.screenshot({path: path.join(output, 'module-update-dark.png')});

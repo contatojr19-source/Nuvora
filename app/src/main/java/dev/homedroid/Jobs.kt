@@ -26,7 +26,7 @@ object Jobs {
         jobTitle?.let { title = it }
         this.error = error
         running = false
-        log.add(if (error == null) "── done" else "── failed: $error")
+        log.add(if (error == null) "── concluído" else "── falhou: $error")
     }
 
     fun line(s: String) = log.add(s)

@@ -81,7 +81,7 @@ class SecretStore(private val prefs: SharedPreferences, private val sealer: Secr
                 if (plain != null) prefs.edit().remove(name).apply()
                 return value
             }
-            warn("could not decrypt $name")
+            warn("não foi possível descriptografar $name")
             return plain
         }
         if (plain != null) seal(plain)?.let { prefs.edit().putString("$name.enc", it).remove(name).commit() }
@@ -104,7 +104,7 @@ class SecretStore(private val prefs: SharedPreferences, private val sealer: Secr
     /** The envelope, checked by opening it again, or null to keep plaintext. */
     private fun seal(value: String): String? = try {
         SecretEnvelope.seal(sealer, value).takeIf { SecretEnvelope.open(sealer, it) == value }
-            ?: run { warn("keystore round trip failed"); null }
+            ?: run { warn("a ida e volta do keystore falhou"); null }
     } catch (e: Exception) {
         warn("keystore unavailable: ${e.javaClass.simpleName}: ${e.message}")
         null
@@ -118,8 +118,8 @@ class SecretStore(private val prefs: SharedPreferences, private val sealer: Secr
         private fun warn(message: String) {
             if (warned) return
             warned = true
-            Log.w("Homedroid", "Secrets stay unencrypted: $message")
-            Jobs.line("Secrets: $message; they stay unencrypted on this phone")
+            Log.w("Homedroid", "Os segredos ficam sem criptografia: $message")
+            Jobs.line("Segredos: $message; eles ficam sem criptografia neste celular")
         }
     }
 }

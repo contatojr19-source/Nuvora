@@ -116,7 +116,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
                 if (SystemClock.elapsedRealtime() - t0 > STABLE_MS) backoff = MIN_BACKOFF_MS
                 restarts++
                 state = State.BACKOFF
-                log.add("! exited with $rc, restarting in ${backoff / 1000}s")
+                log.add("! terminou com código $rc, reiniciando em ${backoff / 1000}s")
                 try {
                     Thread.sleep(backoff)
                 } catch (_: InterruptedException) {

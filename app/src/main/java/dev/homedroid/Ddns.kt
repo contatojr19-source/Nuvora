@@ -43,25 +43,25 @@ object DdnsCore {
         val provider = o.optString("provider", old?.optString("provider").orEmpty())
         val given = o.optString("token").trim()
         val token = if (given.isEmpty() || given == MASK) old?.takeIf { it.optString("provider") == provider }?.optString("token").orEmpty() else given
-        if (token.isEmpty()) return fail("Enter the token")
-        if (token.length > 200 || token.any { it.isWhitespace() || it.isISOControl() }) return fail("That token doesn't look right")
+        if (token.isEmpty()) return fail("Digite o token")
+        if (token.length > 200 || token.any { it.isWhitespace() || it.isISOControl() }) return fail("Esse token não parece correto")
         val e = JSONObject().put("id", id).put("provider", provider).put("token", token)
             .put("ipv6", o.optBoolean("ipv6")).put("enabled", o.optBoolean("enabled", true))
         when (provider) {
             "duckdns" -> {
                 val names = o.optString("domain").split(',').map { it.trim().lowercase().removeSuffix(".duckdns.org") }.filter { it.isNotEmpty() }
                 if (names.isEmpty() || names.size > 5 || !names.all { Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?").matches(it) }) {
-                    return fail("Enter your DuckDNS name, like myhome (for myhome.duckdns.org)")
+                    return fail("Digite seu nome no DuckDNS, como myhome (para myhome.duckdns.org)")
                 }
                 e.put("domain", names.joinToString(","))
             }
             "cloudflare" -> {
                 val zone = o.optString("zone").trim().lowercase()
-                if (!Regex("[0-9a-f]{32}").matches(zone) && DomainsCore.host(zone) == null) return fail("Enter the zone ID or the zone's domain, like example.com")
-                val record = DomainsCore.host(o.optString("record")) ?: return fail("Enter the record's full name, like home.example.com")
+                if (!Regex("[0-9a-f]{32}").matches(zone) && DomainsCore.host(zone) == null) return fail("Digite o ID da zona ou o domínio da zona, como example.com")
+                val record = DomainsCore.host(o.optString("record")) ?: return fail("Digite o nome completo do registro, como home.example.com")
                 e.put("zone", zone).put("record", record).put("proxied", o.optBoolean("proxied"))
             }
-            else -> return fail("Choose DuckDNS or Cloudflare")
+            else -> return fail("Escolha DuckDNS ou Cloudflare")
         }
         // Results of earlier updates stay, unless what is updated changed.
         val same = old != null && listOf("provider", "domain", "zone", "record").all { old.optString(it) == e.optString(it) }
@@ -94,7 +94,7 @@ object DdnsCore {
     /** The message of a Cloudflare API error response, or a fallback. */
     fun cloudflareError(body: String, code: Int): String = try {
         JSONObject(body).optJSONArray("errors")?.optJSONObject(0)?.optString("message")?.takeIf { it.isNotEmpty() }
-    } catch (_: Exception) { null } ?: "Cloudflare answered $code"
+    } catch (_: Exception) { null } ?: "A Cloudflare respondeu $code"
 }
 
 /**
@@ -125,16 +125,16 @@ class Ddns(ctx: Context) {
         r.method == "GET" && seg.isEmpty() -> Response.json(JSONObject().put("entries", JSONArray(load().map(DdnsCore::public))))
         r.method == "POST" && seg.isEmpty() -> upsert(r.json())
         r.method == "POST" && seg.size == 2 && seg[1] == "update" -> {
-            if (load().none { it.optString("id") == seg[0] }) Response.error(404, "No such entry")
+            if (load().none { it.optString("id") == seg[0] }) Response.error(404, "Entrada não encontrada")
             else { tick(true, seg[0]); load().first { it.optString("id") == seg[0] }.let { Response.json(DdnsCore.public(it)) } }
         }
         r.method == "DELETE" && seg.size == 1 || r.method == "POST" && seg.size == 2 && seg[1] == "delete" -> synchronized(this) {
             val list = load()
-            if (!list.removeAll { it.optString("id") == seg[0] }) return Response.error(404, "No such entry")
+            if (!list.removeAll { it.optString("id") == seg[0] }) return Response.error(404, "Entrada não encontrada")
             save(list)
             Response.ok()
         }
-        else -> Response.error(404, "No such DDNS endpoint")
+        else -> Response.error(404, "Endpoint de DDNS não encontrado")
     }
 
     private fun upsert(body: JSONObject): Response {
@@ -142,10 +142,10 @@ class Ddns(ctx: Context) {
             val list = load()
             val old = list.firstOrNull { it.optString("id") == body.optString("id") }
             val id = old?.optString("id") ?: ByteArray(6).also(rnd::nextBytes).joinToString("") { "%02x".format(it) }
-            val e = DdnsCore.entry(body, id, old).getOrElse { return Response.error(400, it.message ?: "Invalid entry") }
+            val e = DdnsCore.entry(body, id, old).getOrElse { return Response.error(400, it.message ?: "Entrada inválida") }
             val i = list.indexOf(old)
             if (i >= 0) list[i] = e else {
-                if (list.size >= DdnsCore.MAX_ENTRIES) return Response.error(409, "That's the most entries this list holds")
+                if (list.size >= DdnsCore.MAX_ENTRIES) return Response.error(409, "Esse é o máximo de entradas que esta lista comporta")
                 list.add(e)
             }
             save(list)
@@ -163,7 +163,7 @@ class Ddns(ctx: Context) {
         val ip6 = if (entries.any { it.optBoolean("ipv6") }) lookup(DdnsCore.IPV6_SOURCES, true) else null
         val now = System.currentTimeMillis()
         val results = entries.filter { force || DdnsCore.due(it, ip4, ip6, now) }.associate { e ->
-            val error = if (ip4 == null && ip6 == null) "Couldn't find the phone's public address; is it online?"
+            val error = if (ip4 == null && ip6 == null) "Não foi possível encontrar o endereço público do celular; ele está online?"
             else try {
                 if (e.getString("provider") == "duckdns") duck(e, ip4, ip6) else cloudflare(e, ip4, ip6)
             } catch (x: Exception) { x.message ?: x.javaClass.simpleName }
@@ -195,7 +195,7 @@ class Ddns(ctx: Context) {
 
     private fun duck(e: JSONObject, ip4: String?, ip6: String?): String? {
         val (code, body) = call("GET", DdnsCore.duckUrl(e, ip4, ip6))
-        return if (code == 200 && body.trim().startsWith("OK")) null else "DuckDNS refused the update (check the name and token)"
+        return if (code == 200 && body.trim().startsWith("OK")) null else "O DuckDNS recusou a atualização (confira o nome e o token)"
     }
 
     /** Finds the zone (if given by name), then creates or replaces the A (and AAAA) record. */
@@ -210,7 +210,7 @@ class Ddns(ctx: Context) {
         var zone = e.getString("zone")
         if (!Regex("[0-9a-f]{32}").matches(zone)) {
             zone = cf("GET", "$api/zones?name=${URLEncoder.encode(zone, "UTF-8")}").getJSONArray("result").optJSONObject(0)?.getString("id")
-                ?: return "Cloudflare has no zone called $zone for this token"
+                ?: return "A Cloudflare não tem uma zona chamada $zone para este token"
         }
         val wanted = listOfNotNull(ip4?.let { "A" to it }, ip6?.takeIf { e.optBoolean("ipv6") }?.let { "AAAA" to it })
         for ((type, ip) in wanted) {

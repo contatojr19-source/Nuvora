@@ -58,9 +58,9 @@ class Solver(private val ctx: Context, private val cfg: Config) {
         try {
             server.start()
             http = server
-            note("Listening on 127.0.0.1:${SolverCore.PORT}")
+            note("Escutando em 127.0.0.1:${SolverCore.PORT}")
         } catch (e: IOException) {
-            Jobs.line("Cloudflare solver: port ${SolverCore.PORT} could not open: ${e.message}")
+            Jobs.line("Resolvedor da Cloudflare: a porta ${SolverCore.PORT} não conseguiu abrir: ${e.message}")
         }
     }
 
@@ -72,11 +72,11 @@ class Solver(private val ctx: Context, private val cfg: Config) {
     private fun handle(r: Request): Response {
         // The tunnel also arrives from loopback; it names the real visitor in this header.
         // A web page open in a browser on this phone sends Origin; Prowlarr and other local programs don't.
-        if (!isLoopback(r.remote) || r.headers["cf-connecting-ip"] != null || r.headers["origin"] != null) return Response.error(403, "Only apps on this phone can use the solver")
+        if (!isLoopback(r.remote) || r.headers["cf-connecting-ip"] != null || r.headers["origin"] != null) return Response.error(403, "Só apps neste celular podem usar o resolvedor")
         return when {
             r.method == "GET" && (r.path == "/" || r.path == "/health") -> Response.json(SolverCore.health())
             r.method == "POST" && r.path == "/v1" -> v1(r)
-            else -> Response.error(404, "Not found")
+            else -> Response.error(404, "Não encontrado")
         }
     }
 
@@ -87,18 +87,18 @@ class Solver(private val ctx: Context, private val cfg: Config) {
         val start = System.currentTimeMillis()
         val parsed = SolverCore.parse(String(r.body, Charsets.UTF_8))
         val job = parsed.job ?: run {
-            note("Refused a request: ${parsed.error}")
-            return Response.json(SolverCore.error(parsed.error ?: "Bad request", start, System.currentTimeMillis()), 500)
+            note("Recusou uma solicitação: ${parsed.error}")
+            return Response.json(SolverCore.error(parsed.error ?: "Solicitação inválida", start, System.currentTimeMillis()), 500)
         }
         // A name that points at this phone or the home network is refused too. Redirects are only checked by their
         // address (the browser does its own lookups), so this covers the address Prowlarr asked for.
         if (resolvesToPrivate(hostOf(job.url))) {
-            note("Refused ${hostOf(job.url)}: it points at this phone or your home network")
-            return Response.json(SolverCore.error("Addresses on this phone or your home network are not allowed", start, System.currentTimeMillis()), 500)
+            note("Recusou ${hostOf(job.url)}: ele aponta para este celular ou sua rede doméstica")
+            return Response.json(SolverCore.error("Endereços neste celular ou na sua rede doméstica não são permitidos", start, System.currentTimeMillis()), 500)
         }
-        note("${job.method} ${hostOf(job.url)} (up to ${job.timeoutMs / 1000}s)")
+        note("${job.method} ${hostOf(job.url)} (até ${job.timeoutMs / 1000}s)")
         val answer = synchronized(one) { solve(job, start) }
-        note("${hostOf(job.url)}: " + if (answer.ok) "answered in ${System.currentTimeMillis() - start} ms" else "failed")
+        note("${hostOf(job.url)}: " + if (answer.ok) "respondeu em ${System.currentTimeMillis() - start} ms" else "falhou")
         // Prowlarr reads the body of a 500 too, as FlareSolverr itself answers errors with one.
         return Response.json(answer.json, if (answer.ok) 200 else 500)
     }
@@ -125,12 +125,12 @@ class Solver(private val ctx: Context, private val cfg: Config) {
             try {
                 drive(job, start) { box[0] = it; latch.countDown() }
             } catch (e: Throwable) {
-                box[0] = fail("The solver failed: ${e.message ?: e.javaClass.simpleName}", start)
+                box[0] = fail("O resolvedor falhou: ${e.message ?: e.javaClass.simpleName}", start)
                 latch.countDown()
             }
         }
         val answered = latch.await(job.timeoutMs + 20_000, TimeUnit.MILLISECONDS)
-        return box[0] ?: fail(if (answered) "No answer" else "Timed out", start)
+        return box[0] ?: fail(if (answered) "Sem resposta" else "Tempo esgotado", start)
     }
 
     /** Loads the page in a WebView and waits, on the main thread, until Cloudflare's check is passed or time runs out. */
@@ -139,7 +139,7 @@ class Solver(private val ctx: Context, private val cfg: Config) {
         val web = try {
             WebView(ctx.applicationContext)
         } catch (e: Throwable) {
-            done(fail("This phone's WebView can't start: ${e.message ?: e.javaClass.simpleName}", start))
+            done(fail("A WebView deste celular não consegue iniciar: ${e.message ?: e.javaClass.simpleName}", start))
             return
         }
         val token = Any()
@@ -201,7 +201,7 @@ class Solver(private val ctx: Context, private val cfg: Config) {
                 // A page that loads without a check sets no cookies, and that is a good answer: Prowlarr's own
                 // test asks for such a page, and it decides by itself whether it still needs cookies.
                 lastError = null
-                note("  page ready, ${cookies.size} cookie${if (cookies.size == 1) "" else "s"}" + if (cookies.any { it.name == "cf_clearance" }) " (cf_clearance included)" else "")
+                note("  página pronta, ${cookies.size} ${if (cookies.size == 1) "cookie" else "cookies"}" + if (cookies.any { it.name == "cf_clearance" }) " (cf_clearance incluído)" else "")
                 finish(Answer(true, SolverCore.ok(finalUrl, unquote(rawHtml), cookies, ua, start, System.currentTimeMillis())))
             }
         }
@@ -209,13 +209,13 @@ class Solver(private val ctx: Context, private val cfg: Config) {
         val poll = object : Runnable {
             override fun run() {
                 if (finished) return
-                if (SystemClock.elapsedRealtime() > deadline) { finish(fail(loadError ?: "Timed out waiting for Cloudflare's check to pass", start)); return }
+                if (SystemClock.elapsedRealtime() > deadline) { finish(fail(loadError ?: "Tempo esgotado aguardando a verificação da Cloudflare passar", start)); return }
                 web.evaluateJavascript(PROBE) { raw ->
                     if (finished) return@evaluateJavascript
                     val page = probe(raw, loaded && web.url?.startsWith("http") == true)
                     if (page != last) { last = page; note("  page: ${page?.name?.lowercase() ?: "unknown"}") }
                     when (page) {
-                        SolverCore.Page.BLOCKED -> finish(fail("Cloudflare blocked this request: it is not a check that can be passed", start))
+                        SolverCore.Page.BLOCKED -> finish(fail("A Cloudflare bloqueou esta solicitação: não é uma verificação que dê para passar", start))
                         SolverCore.Page.CLEAR -> if (++clearPolls >= 2) collect() else postLater(main, this, token, POLL_MS)
                         else -> { clearPolls = 0; postLater(main, this, token, POLL_MS) }
                     }

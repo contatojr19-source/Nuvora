@@ -12,8 +12,8 @@
     <color name="widget_on_accent_container">#FFB5F2E1</color>
     <dimen name="widget_radius">24dp</dimen>
     <dimen name="widget_inner_radius">16dp</dimen>
-    <string name="widget_status_label">Homedroid status</string>
+    <string name="widget_status_label">Nuvora status</string>
     <string name="widget_clock_label">Dock clock</string>
     <string name="widget_clock_description">A clock with your server\'s status. Tap to open Dock mode.</string>
-    <string name="dock_dream_label">Homedroid Dock</string>
+    <string name="dock_dream_label">Nuvora Dock</string>
 </resources>

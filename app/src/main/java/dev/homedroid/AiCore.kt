@@ -56,23 +56,23 @@ object AiCore {
     private const val HF = "https://huggingface.co"
     val CATALOG = listOf(
         LocalModel("qwen2.5-0.5b", "Qwen2.5 0.5B Instruct", "$HF/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
-            491400032, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", "Fastest; fine for short summaries"),
+            491400032, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", "O mais rápido; bom para resumos curtos"),
         LocalModel("qwen2.5-1.5b", "Qwen2.5 1.5B Instruct", "$HF/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-            1117320736, "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", "Good balance for most phones"),
+            1117320736, "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", "Bom equilíbrio para a maioria dos celulares"),
         LocalModel("qwen2.5-3b", "Qwen2.5 3B Instruct", "$HF/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
-            2104932768, "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d", "Better answers; needs 6 GB of RAM or more"),
+            2104932768, "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d", "Respostas melhores; precisa de 6 GB de RAM ou mais"),
         LocalModel("llama3.2-1b", "Llama 3.2 1B Instruct", "$HF/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-            807694464, "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83", "Small and quick"),
+            807694464, "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83", "Pequeno e rápido"),
         LocalModel("llama3.2-3b", "Llama 3.2 3B Instruct", "$HF/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-            2019377696, "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff", "Good writing; needs 6 GB of RAM or more"),
+            2019377696, "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff", "Boa escrita; precisa de 6 GB de RAM ou mais"),
         LocalModel("gemma3-1b", "Gemma 3 1B", "$HF/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
-            806058240, "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "Small, multilingual"),
+            806058240, "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "Pequeno, multilíngue"),
         // Google's quantization-aware 4-bit build: close to full quality at a quarter of the size.
         LocalModel("gemma4-e2b", "Gemma 4 E2B", "$HF/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf",
             3349516256, "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634",
-            "Newest Gemma: smart for its speed, multilingual; runs like a 2B model", activeBytes = 1_450_000_000),
+            "Gemma mais novo: esperto para a velocidade, multilíngue; roda como um modelo 2B", activeBytes = 1_450_000_000),
         LocalModel("gemma3-4b", "Gemma 3 4B", "$HF/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
-            2489757856, "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863", "Best quality here; needs 8 GB of RAM"),
+            2489757856, "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863", "Melhor qualidade aqui; precisa de 8 GB de RAM"),
     )
 
     /** How a catalog model suits this phone; see [advise]. */
@@ -107,13 +107,13 @@ object AiCore {
             val s = speed(m)
             val f = fit(m)
             m.id to Advice(f, m === best, s, when {
-                m === best -> if (s != null) "The best model that answers quickly here (about %.0f words/s)".format(s)
-                    else "The best model that fits this phone's memory; run the benchmark to check its speed"
-                f == "no-space" -> "Not enough free space where models are kept"
-                f == "too-big" -> "Needs more memory than this phone has"
-                f == "tight" -> "Fits, but leaves little memory for your other apps"
-                s != null && s < USABLE_SPEED -> "Fits, but slow here (about %.1f words/s)".format(s)
-                s != null -> "About %.0f words/s here".format(s)
+                m === best -> if (s != null) "O melhor modelo que responde rápido aqui (cerca de %.0f palavras/s)".format(s)
+                    else "O melhor modelo que cabe na memória deste celular; rode o benchmark para ver a velocidade"
+                f == "no-space" -> "Espaço livre insuficiente onde os modelos ficam guardados"
+                f == "too-big" -> "Precisa de mais memória do que este celular tem"
+                f == "tight" -> "Cabe, mas deixa pouca memória para seus outros apps"
+                s != null && s < USABLE_SPEED -> "Cabe, mas fica lento aqui (cerca de %.1f palavras/s)".format(s)
+                s != null -> "Cerca de %.0f palavras/s aqui".format(s)
                 else -> ""
             })
         }
@@ -153,7 +153,7 @@ object AiCore {
         /** The model name the service knows. */
         val model: String,
         val local: Boolean,
-        /** "On this phone" or the service's name, for labels and logs. */
+        /** "Neste celular" or the service's name, for labels and logs. */
         val label: String,
         /** Why a fallback was used, if it was. */
         val note: String? = null,
@@ -170,19 +170,19 @@ object AiCore {
         fun pick(m: String): Target? {
             if (m.startsWith("local/")) {
                 if (localAlias == null || m != "local/$localAlias") return null
-                return Target("http://127.0.0.1:$LOCAL_PORT/v1/chat/completions", localKey, localAlias, true, "On this phone", id = m)
+                return Target("http://127.0.0.1:$LOCAL_PORT/v1/chat/completions", localKey, localAlias, true, "Neste celular", id = m)
             }
             val p = providers.firstOrNull { m.startsWith(it.id + "/") && m.length > it.id.length + 1 } ?: return null
             return Target("${p.baseUrl}/chat/completions", p.apiKey, m.removePrefix(p.id + "/"), false, p.name, id = m)
         }
-        val t = pick(model) ?: throw IllegalArgumentException("Unknown model $model")
+        val t = pick(model) ?: throw IllegalArgumentException("Modelo desconhecido $model")
         if (!t.local || localUp && !hot) return t
         val fb = fallback.takeIf { it.isNotEmpty() && it != model }?.let(::pick)?.takeIf { !it.local }
         if (fb != null) {
-            val why = if (!localUp) "the on-phone model isn't running" else "the phone is too hot"
-            return Target(fb.url, fb.key, fb.model, false, fb.label, "Used ${fb.label} because $why", fb.id)
+            val why = if (!localUp) "o modelo do celular não está em execução" else "o celular está quente demais"
+            return Target(fb.url, fb.key, fb.model, false, fb.label, "Usou ${fb.label} porque $why", fb.id)
         }
-        if (!localUp) throw IllegalStateException("The on-phone model isn't running yet. Pick a model in AI → On this phone, or choose a cloud model.")
+        if (!localUp) throw IllegalStateException("O modelo do celular ainda não está em execução. Escolha um modelo em IA → Neste celular, ou escolha um modelo na nuvem.")
         return t
     }
 

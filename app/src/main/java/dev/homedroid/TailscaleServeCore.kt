@@ -20,7 +20,7 @@ object TailscaleServeCore {
     /** A published route: [app]'s local [port] at https://&lt;host&gt;:[listen]; [mode] is tailnet or funnel. */
     data class Route(val app: String, val mode: String, val port: Int, val listen: Int)
 
-    /** The dashboard's own route from the "HTTPS address for this dashboard" setting; null when Serve is off. */
+    /** The dashboard's own route from the "Endereço HTTPS deste painel" setting; null when Serve is off. */
     fun dashboardRoute(serveMode: String, dashboardPort: Int): Route? =
         if (serveMode != "tailnet" && serveMode != "funnel") null
         else Route("dashboard", serveMode, dashboardPort, DASHBOARD_LISTEN)
@@ -89,7 +89,7 @@ object TailscaleServeCore {
     fun conflicts(routes: List<Route>): List<String> = routes.groupBy { it.listen }
         .filterValues { it.size > 1 }
         .toSortedMap()
-        .map { (_, onPort) -> "${onPort.map { it.app }.joinToString(", ")} both use port ${onPort.first().listen}" }
+        .map { (_, onPort) -> "${onPort.map { it.app }.joinToString(", "} usam a porta ${onPort.first().listen}" }
 
     /**
      * Builds the saved-route list from a dashboard [bodyAppRoutes] map of {appId: mode}.
@@ -133,5 +133,5 @@ object TailscaleServeCore {
     }
 
     /** Shown when the two public Funnel listen ports are already spoken for. */
-    const val TOO_MANY_PUBLIC_ROUTES = "Only two public app routes fit (ports 8443 and 10000)"
+    const val TOO_MANY_PUBLIC_ROUTES = "Só cabem duas rotas públicas de app (portas 8443 e 10000)"
 }

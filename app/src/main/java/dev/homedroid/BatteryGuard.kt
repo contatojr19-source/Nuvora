@@ -65,7 +65,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
         if (url == null) return
         Thread({
             val outcome = BatteryGuardPlug.request(url, method)
-            Jobs.line("Battery guard: stopped, asked the plug to switch on" + if (outcome.ok) "" else " (${outcome.text}); check that the charger has power")
+            Jobs.line("Proteção de bateria: parada, pediu para a tomada ligar" + if (outcome.ok) "" else " (${outcome.text}); confira se o carregador tem energia")
         }, "battery-guard-release").apply { isDaemon = true }.start()
     }
 
@@ -84,7 +84,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
             if (!BatteryGuardCore.due(action, before?.action, before?.at ?: 0, System.currentTimeMillis())) return
             val sent = send(action) ?: return
             if (before?.action != action || !sent.outcome.ok)
-                Jobs.line("Battery guard: ${d.batteryPercent}%, asked the plug to switch ${action.id}" + if (sent.outcome.ok) "" else " (${sent.outcome.text})")
+                Jobs.line("Proteção de bateria: ${d.batteryPercent}%, pediu para a tomada comutar ${action.id}" + if (sent.outcome.ok) "" else " (${sent.outcome.text})")
         } catch (_: Exception) {
             // A failed check is tried again on the next tick.
         }
@@ -130,7 +130,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
                     val before = settings()
                     val wasEnabled = cfg.batteryGuardEnabled
                     val s = BatteryGuardCore.settings(o, before).getOrElse {
-                        return error(400, (it as? BatteryGuardCore.Invalid)?.code ?: "invalid", it.message ?: "Invalid settings")
+                        return error(400, (it as? BatteryGuardCore.Invalid)?.code ?: "invalid", it.message ?: "Configurações inválidas")
                     }
                     if (o.has("enabled")) cfg.batteryGuardEnabled = o.optBoolean("enabled")
                     cfg.batteryGuardLow = s.low; cfg.batteryGuardHigh = s.high; cfg.batteryGuardMethod = s.method
@@ -144,22 +144,22 @@ class BatteryGuard(context: Context, private val cfg: Config) {
                 Response.json(json())
             }
             r.method == "POST" && seg == listOf("test") -> {
-                val action = BatteryGuardCore.Action.of(r.json().optString("action")) ?: return error(400, "action", "Test \"on\" or \"off\"")
-                fun unset() = error(409, "no_${action.id}_url", "Save the \"${action.id}\" address first")
+                val action = BatteryGuardCore.Action.of(r.json().optString("action")) ?: return error(400, "action", "Teste \"on\" ou \"off\"")
+                fun unset() = error(409, "no_${action.id}_url", "Salve primeiro o endereço \"${action.id}\"")
                 if (synchronized(lock) { settings() }.url(action).isEmpty()) return unset()
-                val clock = running() ?: return error(503, "stopped", "Battery guard isn't running")
-                val queued = try { clock.submit<Sent?> { send(action) } } catch (_: Exception) { return error(503, "stopped", "Battery guard isn't running") }
+                val clock = running() ?: return error(503, "stopped", "A proteção de bateria não está em execução")
+                val queued = try { clock.submit<Sent?> { send(action) } } catch (_: Exception) { return error(503, "stopped", "A proteção de bateria não está em execução") }
                 val sent = try {
                     queued.get(TEST_WAIT_S, TimeUnit.SECONDS)
                 } catch (_: TimeoutException) {
                     queued.cancel(false)
-                    return error(503, "busy", "The plug is still answering an earlier request. Try again in a moment")
+                    return error(503, "busy", "A tomada ainda está respondendo a uma solicitação anterior. Tente de novo em instantes")
                 } catch (_: Exception) {
-                    return error(503, "stopped", "Battery guard isn't running")
+                    return error(503, "stopped", "A proteção de bateria não está em execução")
                 } ?: return unset()
                 if (sent.outcome.ok) Response.json(json()) else Response.json(json().put("error", sent.outcome.text).put("code", sent.outcome.code), 502)
             }
-            else -> error(404, "not_found", "No such battery guard endpoint")
+            else -> error(404, "not_found", "Endpoint de proteção de bateria não encontrado")
         }
     }
 

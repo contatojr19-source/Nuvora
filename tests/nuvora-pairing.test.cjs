@@ -251,7 +251,7 @@ test('pair page requests a token on load and renders the QR with the address, to
 });
 
 test('pair page shows the admin error when the pairing call is rejected', async t => {
-  const page = runPage({fetchImpl: async () => makeResponse(401, {error: 'log in first', code: 'UNAUTHORIZED'})});
+  const page = runPage({fetchImpl: async () => makeResponse(401, {error: 'faça login primeiro', code: 'UNAUTHORIZED'})});
   await flush();
   assert.equal(page.calls.length, 1);
   assert.equal(page.el('pairBody').hidden, true);

@@ -160,7 +160,7 @@ class NuvoraStore(private val dbFile: File) {
     fun isOpen(): Boolean = db != null
 
     private fun requireOpen(): SQLiteDatabase =
-        db ?: throw IllegalStateException("NuvoraStore is closed")
+        db ?: throw IllegalStateException("O NuvoraStore está fechado")
 
     /** Uma consulta com bind tipado (`rawQuery` só binda strings), como em [Databases]. */
     private fun cursor(db: SQLiteDatabase, sql: String, args: List<Any?>): Cursor =
@@ -192,7 +192,7 @@ class NuvoraStore(private val dbFile: File) {
     /** Aplica as migrações pendentes, em ordem, dentro de uma transação. */
     private fun migrate(db: SQLiteDatabase) {
         val version = db.compileStatement("PRAGMA user_version").simpleQueryForLong().toInt()
-        require(version <= SCHEMA_VERSION) { "Nuvora database is newer than this app (version $version)" }
+        require(version <= SCHEMA_VERSION) { "O banco de dados do Nuvora é mais novo que este app (versão $version)" }
         if (version == SCHEMA_VERSION) return
         db.beginTransaction()
         try {

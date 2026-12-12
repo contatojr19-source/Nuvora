@@ -24,7 +24,7 @@ function load(language, fetchImpl) {
   vm.runInContext(section, ctx);
   return {ctx, els, copied, toasts, downloads, clicks};
 }
-const reply = (text, {status = 200, name = 'homedroid-diagnostics-20261210-120000.txt'} = {}) => async (url, opts) => ({
+const reply = (text, {status = 200, name = 'nuvora-diagnostico-20261210-120000.txt'} = {}) => async (url, opts) => ({
   status, ok: status < 400, statusText: 'Err', url, opts,
   headers: {get: h => h.toLowerCase() === 'content-disposition' ? `attachment; filename="${name}"` : null},
   text: async () => text, json: async () => ({error: 'nope'}),
@@ -33,13 +33,13 @@ const reply = (text, {status = 200, name = 'homedroid-diagnostics-20261210-12000
 test('the Settings page has a Diagnostics card after App updates with copy and download buttons', () => {
   const update = html.indexOf('id="updateBox"'), card = html.indexOf('id="diagBox"'), connections = html.indexOf('id="settingsConnections"');
   assert.ok(update > 0 && card > update && card < connections);
-  assert.match(html, /<h2 id="diagTitle">Diagnostics<\/h2>/);
-  assert.match(html, /Passwords, keys and tokens are removed; check it before sharing\./);
-  assert.match(html, /id="diagCopyBtn" data-act="diagCopy">Copy report</);
-  assert.match(html, /id="diagDownloadBtn" data-act="diagDownload">Download</);
+  assert.match(html, /<h2 id="diagTitle">Diagnóstico<\/h2>/);
+  assert.match(html, /Senhas, chaves e tokens são removidos; confira antes de compartilhar\./);
+  assert.match(html, /id="diagCopyBtn" data-act="diagCopy">Copiar relatório</);
+  assert.match(html, /id="diagDownloadBtn" data-act="diagDownload">Baixar</);
   // The Logs dialog gets the same copy action.
   const logs = html.slice(html.indexOf('<dialog aria-labelledby="logTitle"'), html.indexOf('<dialog aria-labelledby="previewTitle"'));
-  assert.match(logs, /id="logDiagBtn" data-act="diagCopy">Copy diagnostics</);
+  assert.match(logs, /id="logDiagBtn" data-act="diagCopy">Copiar diagnóstico</);
   // Both go through the delegated action table, not inline handlers.
   const acts = script.slice(script.indexOf('const ACT = {'), script.indexOf('// ---- Appearance'));
   assert.match(acts, /diagCopy: \(\) => diagnosticsCopyReport\(\)/);
@@ -81,9 +81,9 @@ test('Copy report fetches the selected phone\'s report and copies it', async () 
 });
 
 test('Download saves the report under the file name the phone sends', async () => {
-  const d = load('pt-BR', reply('REPORT', {name: 'homedroid-diagnostics-20261210-130000.txt'}));
+  const d = load('pt-BR', reply('REPORT', {name: 'nuvora-diagnostico-20261210-130000.txt'}));
   await vm.runInContext('diagnosticsDownload()', d.ctx);
-  assert.deepEqual(d.clicks, ['homedroid-diagnostics-20261210-130000.txt']);
+  assert.deepEqual(d.clicks, ['nuvora-diagnostico-20261210-130000.txt']);
   assert.equal(d.downloads[0].parts[0], 'REPORT');
   assert.match(d.downloads[0].type, /^text\/plain/);
   assert.deepEqual(d.toasts, [{msg: 'Relatório baixado', bad: undefined}]);
@@ -98,5 +98,5 @@ test('a failed report shows the error and a logged-out session goes back to the 
   await vm.runInContext('diagnosticsDownload()', out.ctx);
   assert.deepEqual(out.downloads, []);
   assert.equal(out.toasts[0].login, true);
-  assert.equal(out.toasts[1].msg, 'Log in first');
+  assert.equal(out.toasts[1].msg, 'Entre primeiro');
 });

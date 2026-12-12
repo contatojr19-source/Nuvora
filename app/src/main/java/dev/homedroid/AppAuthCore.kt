@@ -62,22 +62,22 @@ object AppAuthCore {
 
     /** Validates dashboard-supplied first-run credentials without echoing secrets back. */
     fun validateCredentials(username: String, password: String, confirmPassword: String?): String? {
-        if (username.any { it.code < 0x20 || it.code == 0x7f }) return "Username contains invalid control characters"
+        if (username.any { it.code < 0x20 || it.code == 0x7f }) return "O nome de usuário contém caracteres de controle inválidos"
         val user = username.trim()
-        if (user.isEmpty()) return "Enter a username"
-        if (user.length > 64) return "Username must be 64 characters or fewer"
-        if (password.isEmpty()) return "Enter a password"
-        if (password.length < 8) return "Use a password of at least 8 characters"
-        if (password.length > 128) return "Password must be 128 characters or fewer"
-        if (password.any { it.code < 0x20 || it.code == 0x7f }) return "Password contains invalid control characters"
-        if (confirmPassword != null && password != confirmPassword) return "Passwords do not match"
+        if (user.isEmpty()) return "Digite um nome de usuário"
+        if (user.length > 64) return "O nome de usuário deve ter no máximo 64 caracteres"
+        if (password.isEmpty()) return "Digite uma senha"
+        if (password.length < 8) return "Use uma senha de pelo menos 8 caracteres"
+        if (password.length > 128) return "A senha deve ter no máximo 128 caracteres"
+        if (password.any { it.code < 0x20 || it.code == 0x7f }) return "A senha contém caracteres de controle inválidos"
+        if (confirmPassword != null && password != confirmPassword) return "As senhas não conferem"
         return null
     }
 
     /** Formats an HTTP/1.1 request with `Connection: close` for transport over a Unix domain socket. */
     fun formatSocketHttpRequest(method: String, path: String, jsonBody: String? = null): ByteArray {
-        require(method.isNotEmpty() && method.all { it in 'A'..'Z' }) { "Invalid HTTP method" }
-        require(path.startsWith("/") && path.none { it == '\r' || it == '\n' || it == ' ' }) { "Invalid HTTP path" }
+        require(method.isNotEmpty() && method.all { it in 'A'..'Z' }) { "Método HTTP inválido" }
+        require(path.startsWith("/") && path.none { it == '\r' || it == '\n' || it == ' ' }) { "Caminho HTTP inválido" }
         val bodyBytes = jsonBody?.toByteArray(Charsets.UTF_8)
         val headers = buildString {
             append(method).append(' ').append(path).append(" HTTP/1.1\r\n")

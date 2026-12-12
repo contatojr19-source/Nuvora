@@ -1,5 +1,5 @@
 'use strict';
-// Battery guard page: its pure helpers and language catalogue, the page drawn and driven in node:vm,
+// Proteção de bateria page: its pure helpers and language catalogue, the page drawn and driven in node:vm,
 // and the mock endpoints it uses. The phone's side is covered by BatteryGuardCoreTest and BatteryGuardPlugTest.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sor
 
 test('markers are present and the page is wired into the dashboard', () => {
   assert.ok(a > 0 && b > a && pageStart > b && pageEnd > pageStart); assert.ok(pageEnd < html.indexOf('// ---- IPCam and settings'));
-  assert.match(html, /<a title="Battery guard" href="#battery" data-tab="battery">/);
+  assert.match(html, /<a title="Proteção da bateria" href="#battery" data-tab="battery">/);
   assert.match(html, /<section data-view="battery" class="hidden">/);
   for (const id of ['bgTitle', 'bgSub', 'bgHead', 'bgPlug', 'bgHow']) assert.ok(html.includes(`id="${id}"`), id);
   for (const act of ['bgToggle', 'bgTest', 'bgEdit', 'bgRemove']) { assert.ok(html.includes(`data-act="${act}"`) || html.includes(`'${act}'`), act); assert.match(html, new RegExp(`\\b${act}\\(`), act); }
@@ -213,8 +213,8 @@ test('mock battery guard: status, settings and their checks', async t => {
   assert.ok(H.bgSummary(s, EN).length > 10);
   const set = (await r('battery-guard', 'POST', {low: 40, high: 75, method: 'post', onUrl: null})).data;
   assert.deepEqual([set.low, set.high, set.method, set.onUrl], [40, 75, 'POST', s.onUrl]);
-  for (const [body, code, re] of [[{low: 4}, 'low_range', /5% and 90%/], [{high: 101}, 'high_range', /20% and 100%/], [{low: 70}, 'gap', /at least 10%/], [{method: 'DELETE'}, 'method', /GET or POST/],
-    [{onUrl: 'plug/on'}, 'on_url', /"on" address/], [{offUrl: 'ftp://x/off'}, 'off_url', /"off" address/]]) {
+  for (const [body, code, re] of [[{low: 4}, 'low_range', /5% e 90%/], [{high: 101}, 'high_range', /20% e 100%/], [{low: 70}, 'gap', /pelo menos 10%/], [{method: 'DELETE'}, 'method', /GET ou POST/],
+    [{onUrl: 'plug/on'}, 'on_url', /endereço "on"/], [{offUrl: 'ftp://x/off'}, 'off_url', /endereço "off"/]]) {
     const bad = await r('battery-guard', 'POST', body); assert.equal(bad.status, 400, JSON.stringify(body)); assert.match(bad.data.error, re); assert.equal(bad.data.code, code);
     assert.ok(H.BG_ERRORS[bad.data.code], `the page translates ${code}`);
   }

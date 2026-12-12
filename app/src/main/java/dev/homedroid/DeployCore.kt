@@ -39,7 +39,7 @@ object Runtimes {
     private const val BUN_VERSION = "1.3.0"
     private val BUN_INSTALL = """
         |command -v bun >/dev/null || {
-        |  case ${'$'}(uname -m) in aarch64) a=aarch64 ;; x86_64) a=x64 ;; *) echo "Bun has no build for ${'$'}(uname -m)" >&2; exit 1 ;; esac
+        |  case ${'$'}(uname -m) in aarch64) a=aarch64 ;; x86_64) a=x64 ;; *) echo "O Bun não tem versão para ${'$'}(uname -m)" >&2; exit 1 ;; esac
         |  command -v curl >/dev/null || apk add --no-cache curl
         |  t=${'$'}(mktemp -d); f=bun-linux-${'$'}a-musl
         |  u=https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION
@@ -69,7 +69,7 @@ object Runtimes {
                 "elif [ -f pyproject.toml ]; then .venv/bin/pip install .; fi",
             "",
             "for f in main.py app.py server.py; do [ -f \$f ] && exec .venv/bin/python \$f; done; " +
-                "echo 'Set a start command for this Python app' >&2; exit 1",
+                "echo 'Defina um comando de início para este app Python' >&2; exit 1",
         ),
         Runtime(
             "go",
@@ -92,7 +92,7 @@ object Runtimes {
             "if grep -q '\"build\"[[:space:]]*:' package.json 2>/dev/null; then bun run build; fi",
             "if grep -q '\"start\"[[:space:]]*:' package.json 2>/dev/null; then exec bun run start; fi; " +
                 "for f in index.ts index.js server.ts server.js; do [ -f \$f ] && exec bun run \$f; done; " +
-                "echo 'Set a start command for this Bun app' >&2; exit 1",
+                "echo 'Defina um comando de início para este app Bun' >&2; exit 1",
         ),
         Runtime(
             "deno",
@@ -100,7 +100,7 @@ object Runtimes {
             "if grep -qs '\"build\"[[:space:]]*:' deno.json deno.jsonc; then deno task build; fi",
             "if grep -qs '\"start\"[[:space:]]*:' deno.json deno.jsonc; then exec deno task start; fi; " +
                 "for f in main.ts main.js server.ts mod.ts; do [ -f \$f ] && exec deno run -A \$f; done; " +
-                "echo 'Set a start command for this Deno app' >&2; exit 1",
+                "echo 'Defina um comando de início para este app Deno' >&2; exit 1",
         ),
         Runtime("static", "", "", ""),
     )
@@ -175,20 +175,20 @@ object Pipelines {
         val arr = when (value) {
             null, JSONObject.NULL -> return emptyList()
             is JSONArray -> value
-            is JSONObject -> value.optJSONArray("steps") ?: throw IllegalArgumentException("pipeline needs a \"steps\" list")
+            is JSONObject -> value.optJSONArray("steps") ?: throw IllegalArgumentException("o pipeline precisa de uma lista \"steps\"")
             is String -> if (value.isBlank()) return emptyList() else try {
                 val t = value.trim()
                 return parse(if (t.startsWith("[")) JSONArray(t) else JSONObject(t))
             } catch (_: org.json.JSONException) {
                 throw IllegalArgumentException("pipeline isn't valid JSON")
             }
-            else -> throw IllegalArgumentException("pipeline must be a list of steps")
+            else -> throw IllegalArgumentException("o pipeline deve ser uma lista de etapas")
         }
-        require(arr.length() <= MAX_STEPS) { "a pipeline can have at most $MAX_STEPS steps" }
+        require(arr.length() <= MAX_STEPS) { "um pipeline pode ter no máximo $MAX_STEPS etapas" }
         return (0 until arr.length()).map { i ->
-            val o = arr.optJSONObject(i) ?: throw IllegalArgumentException("pipeline step ${i + 1} must be {name, run}")
+            val o = arr.optJSONObject(i) ?: throw IllegalArgumentException("a etapa ${i + 1} do pipeline deve ser {name, run}")
             val run = o.optString("run").trim()
-            require(run.isNotEmpty() && run.length <= 4000) { "pipeline step ${i + 1} needs a run command" }
+            require(run.isNotEmpty() && run.length <= 4000) { "a etapa ${i + 1} do pipeline precisa de um comando run" }
             val name = o.optString("name").filter { !it.isISOControl() }.trim().take(80).ifEmpty { "Step ${i + 1}" }
             PipelineStep(name, run)
         }
@@ -263,14 +263,14 @@ class Balance(val port: Int, val policy: String, val healthUri: String, val inte
         fun parse(o: JSONObject?): Balance? {
             o ?: return null
             val port = o.optInt("port", 0)
-            require(port in 1024..65535) { "the balancer port must be between 1024 and 65535" }
+            require(port in 1024..65535) { "a porta do balanceador deve ficar entre 1024 e 65535" }
             val policy = o.optString("policy", "round_robin").ifEmpty { "round_robin" }
             require(policy in POLICIES) { "unknown balancing policy $policy" }
             val uri = o.optString("healthUri", "/").ifEmpty { "/" }
             // It's written into the Caddyfile: nothing that could end a token or a block.
-            require(uri.length <= 200 && Regex("/[A-Za-z0-9._~/?&=%+-]*").matches(uri)) { "the health check path must start with / and have no spaces" }
+            require(uri.length <= 200 && Regex("/[A-Za-z0-9._~/?&=%+-]*").matches(uri)) { "o caminho da verificação de saúde deve começar com / e não ter espaços" }
             val interval = o.optInt("interval", 10)
-            require(interval in 2..3600) { "the health check interval must be 2–3600 seconds" }
+            require(interval in 2..3600) { "o intervalo da verificação de saúde deve ser de 2 a 3600 segundos" }
             return Balance(port, policy, uri, interval)
         }
     }
@@ -294,7 +294,7 @@ object Balancer {
         (listOf("127.0.0.1:$localPort") + peers.mapNotNull { (h, p) -> upstream(h, p) }).distinct()
 
     fun snippet(sites: List<Site>): String = buildString {
-        append("# Managed by Homedroid: load-balanced deployments. Changes here are overwritten.\n")
+        append("# Gerenciado pelo Nuvora: publicações com balanceamento. Alterações aqui são sobrescritas.\n")
         for (s in sites.sortedBy { it.id }) {
             if (s.upstreams.isEmpty()) continue
             val b = s.balance
@@ -343,7 +343,7 @@ object UploadArchive {
                 n >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() && head[2] == 3.toByte() && head[3] == 4.toByte() -> unzip(input, writer)
                 n >= 2 && head[0] == 0x1f.toByte() && head[1] == 0x8b.toByte() -> untar(GZIPInputStream(input, 1 shl 16), writer)
                 n >= 262 && String(head, 257, 5) == "ustar" -> untar(input, writer)
-                else -> throw IOException("Upload a .zip, .tar.gz or .tar file")
+                else -> throw IOException("Envie um arquivo .zip, .tar.gz ou .tar")
             }
         }
         hoist(dest)
@@ -366,28 +366,28 @@ object UploadArchive {
         var entries = 0
 
         fun target(name: String): File? {
-            if (++entries > MAX_ENTRIES) throw IOException("The archive has too many files")
-            val rel = entryPath(name) ?: throw IOException("The archive has an unsafe path: ${name.take(100)}")
+            if (++entries > MAX_ENTRIES) throw IOException("O arquivo compactado tem arquivos demais")
+            val rel = entryPath(name) ?: throw IOException("O arquivo compactado tem um caminho inseguro: ${name.take(100)}")
             // macOS metadata, never part of the project.
             if (rel.isEmpty() || rel == "__MACOSX" || rel.startsWith("__MACOSX/")) return null
             var f = root
             for (part in rel.split('/')) {
-                if (Files.isSymbolicLink(f.toPath())) throw IOException("The archive writes through a link")
+                if (Files.isSymbolicLink(f.toPath())) throw IOException("O arquivo compactado escreve através de um link")
                 f = File(f, part)
             }
-            if (Files.isSymbolicLink(f.toPath())) throw IOException("The archive writes through a link")
+            if (Files.isSymbolicLink(f.toPath())) throw IOException("O arquivo compactado escreve através de um link")
             return f
         }
 
         fun dir(name: String) {
             val f = target(name) ?: return
-            if (!f.isDirectory && !f.mkdirs()) throw IOException("Couldn't create ${f.name}")
+            if (!f.isDirectory && !f.mkdirs()) throw IOException("Não foi possível criar ${f.name}")
         }
 
         fun file(name: String, input: InputStream, size: Long, executable: Boolean) {
             val f = target(name)
             if (f == null) { copy(input, null, size); return }
-            if (f.isDirectory) throw IOException("The archive has a file and a folder called ${f.name}")
+            if (f.isDirectory) throw IOException("O arquivo compactado tem um arquivo e uma pasta chamados ${f.name}")
             f.parentFile!!.mkdirs()
             Files.newOutputStream(f.toPath(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
                 StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { copy(input, it, size) }
@@ -400,9 +400,9 @@ object UploadArchive {
             var left = if (size < 0) Long.MAX_VALUE else size
             while (left > 0) {
                 val r = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                if (r < 0) { if (size < 0) return; throw EOFException("The archive is cut off") }
+                if (r < 0) { if (size < 0) return; throw EOFException("O arquivo compactado está cortado") }
                 total += r
-                if (total > maxBytes) throw IOException("The unpacked project is larger than ${maxBytes shr 20} MB")
+                if (total > maxBytes) throw IOException("O projeto descompactado é maior que ${maxBytes shr 20} MB")
                 out?.write(buf, 0, r)
                 left -= r
             }
@@ -417,7 +417,7 @@ object UploadArchive {
             any = true
             if (e.isDirectory) w.dir(e.name) else w.file(e.name, zip, -1, false)
         }
-        if (!any) throw IOException("The zip file is empty")
+        if (!any) throw IOException("O arquivo zip está vazio")
     }
 
     private fun untar(raw: InputStream, w: Writer) {
@@ -426,10 +426,10 @@ object UploadArchive {
         var longName: String? = null
         var paxPath: String? = null
         while (true) {
-            if (readUpTo(input, header) < 512) throw EOFException("The archive is cut off")
+            if (readUpTo(input, header) < 512) throw EOFException("O arquivo compactado está cortado")
             if (header.all { it == 0.toByte() }) return
             val size = octal(header, 124, 12)
-            if (size < 0) throw IOException("Invalid tar file")
+            if (size < 0) throw IOException("Arquivo tar inválido")
             val type = header[156].toInt().toChar()
             when (type) {
                 'L' -> { longName = String(meta(input, size), Charsets.UTF_8).trimEnd('\u0000'); continue }
@@ -450,9 +450,9 @@ object UploadArchive {
     }
 
     private fun meta(input: InputStream, size: Long): ByteArray {
-        if (size !in 0..(1L shl 20)) throw IOException("Invalid tar file")
+        if (size !in 0..(1L shl 20)) throw IOException("Arquivo tar inválido")
         val b = ByteArray(size.toInt())
-        if (readUpTo(input, b) < b.size) throw EOFException("The archive is cut off")
+        if (readUpTo(input, b) < b.size) throw EOFException("O arquivo compactado está cortado")
         padding(input, size)
         return b
     }
@@ -462,7 +462,7 @@ object UploadArchive {
         while (i < data.size) {
             val sp = (i until data.size).firstOrNull { data[it] == ' '.code.toByte() } ?: break
             val len = String(data, i, sp - i).toIntOrNull() ?: break
-            if (len <= sp - i + 2 || len > data.size - i) throw IOException("Invalid tar file")
+            if (len <= sp - i + 2 || len > data.size - i) throw IOException("Arquivo tar inválido")
             val record = String(data, sp + 1, len - (sp - i) - 2, Charsets.UTF_8)
             if (record.startsWith("path=")) return record.removePrefix("path=")
             i += len
@@ -475,7 +475,7 @@ object UploadArchive {
         val buf = ByteArray(1 shl 16)
         while (left > 0) {
             val r = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-            if (r < 0) throw EOFException("The archive is cut off")
+            if (r < 0) throw EOFException("O arquivo compactado está cortado")
             left -= r
         }
         padding(input, size)
@@ -483,7 +483,7 @@ object UploadArchive {
 
     private fun padding(input: InputStream, size: Long) {
         val pad = ((512 - size % 512) % 512).toInt()
-        if (pad > 0 && readUpTo(input, ByteArray(pad)) < pad) throw EOFException("The archive is cut off")
+        if (pad > 0 && readUpTo(input, ByteArray(pad)) < pad) throw EOFException("O arquivo compactado está cortado")
     }
 
     private fun readUpTo(input: InputStream, buf: ByteArray): Int {

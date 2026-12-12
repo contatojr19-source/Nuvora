@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Homedroid</string>
+    <string name="app_name">Nuvora</string>
     <!-- Kept for older layouts; the live screens use the keys below. -->
     <string name="start">Iniciar servidor</string>
     <string name="stop">Detener servidor</string>
@@ -51,7 +51,7 @@
     <string name="label_apps">Apps</string>
     <string name="label_settings">Ajustes</string>
     <string name="label_dashboard">Panel de control</string>
-    <string name="label_lock">Homedroid</string>
+    <string name="label_lock">Nuvora</string>
     <string name="label_dock">Dock</string>
 
     <!-- Overview (landing screen). -->
@@ -103,7 +103,7 @@
     <string name="home_connect_wifi_share">Conéctate a una red Wi-Fi para compartir una dirección</string>
     <string name="home_dashboard_address">Dirección del panel</string>
     <string name="home_share">Compartir</string>
-    <string name="home_share_text">Panel de Homedroid: %1$s</string>
+    <string name="home_share_text">Panel de Nuvora: %1$s</string>
     <string name="home_share_title">Compartir panel</string>
     <string name="home_dashboard_login">Acceso al panel</string>
     <string name="home_dashboard_login_body">Inicia sesión con esta contraseña cuando abras el panel desde otro dispositivo.</string>
@@ -118,7 +118,7 @@
     <string name="home_restarting">Reiniciando %1$s…</string>
     <string name="home_camera_permission">Permite el acceso a la cámara y al micrófono para usar la cámara desde el panel de control</string>
     <string name="home_camera_error">No se pudo iniciar la cámara: %1$s</string>
-    <string name="home_standby_description">Pantalla de reposo. Toca para volver a Homedroid.</string>
+    <string name="home_standby_description">Pantalla de reposo. Toca para volver a Nuvora.</string>
     <string name="home_server_online">Servidor en línea · %1$d en ejecución</string>
     <string name="home_server_starting">Iniciando servidor</string>
     <string name="home_server_off">Servidor apagado</string>
@@ -162,14 +162,14 @@
     <string name="service_ai">IA (llama.cpp)</string>
 
     <!-- App lock screen. -->
-    <string name="lock_title">Homedroid está bloqueado</string>
+    <string name="lock_title">Nuvora está bloqueado</string>
     <string name="lock_subtitle">Introduce tu PIN para continuar.</string>
     <string name="lock_pin">PIN</string>
     <string name="lock_wrong_pin">PIN incorrecto</string>
     <string name="lock_wait">Demasiados PIN incorrectos. Vuelve a intentarlo en %1$d s.</string>
     <string name="lock_unlock">Desbloquear</string>
     <string name="lock_biometric">Usar huella o rostro</string>
-    <string name="lock_biometric_title">Desbloquear Homedroid</string>
+    <string name="lock_biometric_title">Desbloquear Nuvora</string>
     <string name="lock_use_pin">Usar PIN</string>
 
     <string name="settings_language">Idioma</string>
@@ -222,7 +222,7 @@
     <string name="settings_mcp_token_body">Cópialo en tu cliente MCP</string>
     <string name="settings_mcp_token">Token de acceso</string>
     <string name="settings_app_lock">Bloqueo de la app</string>
-    <string name="settings_app_lock_body">Pide un PIN antes de que nadie pueda abrir Homedroid en este teléfono.</string>
+    <string name="settings_app_lock_body">Pide un PIN antes de que nadie pueda abrir Nuvora en este teléfono.</string>
     <string name="settings_pin_lock">Bloqueo con PIN</string>
     <string name="settings_pin_lock_body">De 4 a 8 dígitos</string>
     <string name="settings_change_pin">Cambiar PIN</string>
@@ -256,7 +256,8 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_updates">Actualizaciones de la app</string>
     <string name="settings_updates_body">Busca una actualización o instala un APK</string>
-    <string name="settings_version">Homedroid %1$s\nTu antiguo teléfono, ahora un servidor doméstico.</string>
+    <string name="settings_version">Nuvora %1$s\nLa nube privada de tu familia.</string>
+    <string name="settings_credits">Basado en Homedroid (GPL-3.0).</string>
     <string name="settings_burn_in_on_body">Si no tocas Resumen, se convierte en un reloj tenue que se mueve cada minuto</string>
     <string name="settings_burn_in_off_body">Desactivado: Resumen no cambia mientras la pantalla esté encendida</string>
     <string name="settings_minutes_short">%1$d min</string>
@@ -272,7 +273,7 @@
     <string name="settings_mcp_no_ip">Activado · conéctate a una red Wi-Fi para usarlo</string>
     <string name="settings_mcp_write_body">Los asistentes pueden reiniciar servicios, volver a desplegar y despertar dispositivos</string>
     <string name="settings_mcp_readonly_body">Solo lectura: los asistentes pueden consultar, pero no cambiar nada</string>
-    <string name="settings_battery_ok">La optimización de batería está desactivada para Homedroid</string>
+    <string name="settings_battery_ok">La optimización de batería está desactivada para Nuvora</string>
     <string name="settings_battery_action">Permítelo para que tu servidor siga funcionando con la pantalla apagada</string>
     <string name="settings_allowed">Permitido</string>
     <string name="settings_action_needed">Acción necesaria</string>
@@ -283,8 +284,8 @@
     <string name="settings_repeater_details">Red: %1$s\nContraseña: %2$s\nProxy: %3$s\nSOCKS5: %4$s\nConfiguración automática: %5$s\n\nEl panel web (Modules, Wi-Fi repeater) tiene un código QR y ayuda paso a paso para cada dispositivo.</string>
     <string name="settings_ssh_port_sheet_body">Otro servidor SSH del teléfono (el de Termux, por ejemplo) podría estar usando ya el %1$d.</string>
     <string name="settings_port">Puerto</string>
-    <string name="settings_port_support">1024–65535. Homedroid usa 8080, 8800 y 8801.</string>
-    <string name="settings_port_error">Elige un puerto entre 1024 y 65535 que Homedroid no use</string>
+    <string name="settings_port_support">1024–65535. Nuvora usa 8080, 8800 y 8801.</string>
+    <string name="settings_port_error">Elige un puerto entre 1024 y 65535 que Nuvora no use</string>
     <string name="settings_port_taken">Otra app del teléfono ya está usando el puerto %1$d</string>
     <string name="settings_ssh_port_changed">SSH usa ahora el puerto %1$d</string>
     <string name="settings_restarting_suffix">. Reiniciando servicios.</string>
@@ -313,7 +314,7 @@
     <string name="settings_new_token_body">Los asistentes que usen el token actual dejarán de funcionar hasta que les des el nuevo.</string>
     <string name="settings_new_token_made">Nuevo token creado</string>
     <string name="settings_set_pin">Configurar un PIN</string>
-    <string name="settings_pin_sheet_body">Usa de 4 a 8 dígitos. Lo necesitarás para abrir Homedroid en este teléfono.</string>
+    <string name="settings_pin_sheet_body">Usa de 4 a 8 dígitos. Lo necesitarás para abrir Nuvora en este teléfono.</string>
     <string name="settings_current_pin">PIN actual</string>
     <string name="settings_new_pin">Nuevo PIN</string>
     <string name="settings_confirm_pin">Confirmar nuevo PIN</string>
@@ -325,7 +326,7 @@
     <string name="settings_pin_changed">PIN cambiado</string>
     <string name="settings_app_lock_on">El bloqueo de la app está activado</string>
     <string name="settings_lock_off_title">¿Desactivar el bloqueo de la app?</string>
-    <string name="settings_lock_off_body">Introduce tu PIN para confirmar. Después, cualquiera con este teléfono podrá abrir Homedroid.</string>
+    <string name="settings_lock_off_body">Introduce tu PIN para confirmar. Después, cualquiera con este teléfono podrá abrir Nuvora.</string>
     <string name="settings_pin">PIN</string>
     <string name="settings_turn_off">Desactivar</string>
     <string name="settings_app_lock_off">El bloqueo de la app está desactivado</string>
@@ -386,7 +387,7 @@
     <string name="minecraft_version_fetch_failed">No se pudieron cargar las versiones de Paper (%1$s)</string>
     <string name="minecraft_version_switching">Cambiando el servidor a Paper %1$s…</string>
     <string name="minecraft_version_confirm_title">¿Cambiar el servidor a Paper %1$s?</string>
-    <string name="minecraft_version_confirm_message">Homedroid descargará Paper %1$s y el entorno de ejecución de Java que necesita, y mantendrá tu mundo y tus ajustes actuales.</string>
+    <string name="minecraft_version_confirm_message">Nuvora descargará Paper %1$s y el entorno de ejecución de Java que necesita, y mantendrá tu mundo y tus ajustes actuales.</string>
     <string name="minecraft_version_downgrade_title">¿Bajar a Paper %1$s?</string>
     <string name="minecraft_version_downgrade_message">Se ha encontrado un mundo en tu carpeta de Minecraft. Es posible que los mundos guardados con %1$s no se carguen bien después de bajar a %2$s.</string>
     <string name="minecraft_version_confirm_action">Cambiar versión</string>
@@ -481,7 +482,7 @@
     <string name="module_audiobookshelf_description">Escucha audiolibros y podcasts y sincroniza tu progreso de escucha entre dispositivos.</string>
     <string name="module_audiobookshelf_library">Biblioteca de audiolibros</string>
     <string name="module_audiobookshelf_resources">La reproducción directa usa poca CPU. Los escaneos y la conversión de audio pueden usar más.</string>
-    <string name="module_audiobookshelf_notice_local_setup">Hace falta una configuración inicial: el puerto 13378 seguirá cerrado hasta que configures el acceso de administrador en Homedroid.</string>
+    <string name="module_audiobookshelf_notice_local_setup">Hace falta una configuración inicial: el puerto 13378 seguirá cerrado hasta que configures el acceso de administrador en Nuvora.</string>
     <string name="module_audiobookshelf_notice_lan_ready">Cuenta de administrador creada; Audiobookshelf ya es accesible en tu red.</string>
     <string name="apps_setup_login">Configurar acceso</string>
     <string name="apps_setup_notice">Termina la configuración ahora: la primera persona que abra %1$s se convierte en su administrador. Ábrelo y crea tu cuenta antes de que lo haga cualquier otra persona de tu red.</string>

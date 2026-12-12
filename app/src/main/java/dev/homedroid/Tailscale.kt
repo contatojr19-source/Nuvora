@@ -56,7 +56,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
      * URL shows up in [status] for the user to open. Returns an error message, or null.
      */
     fun apply(): String? = synchronized(LOCK) {
-        if (!waitForSocket()) return remember("tailscaled isn't running")
+        if (!waitForSocket()) return remember("o tailscaled não está em execução")
         val key = c.tailscaleAuthKey
         if (key.isNotEmpty()) {
             authKeyFile.writeText(key)
@@ -69,8 +69,8 @@ class Tailscale(private val p: Paths, private val c: Config) {
         c.tailscaleTags.takeIf { it.isNotEmpty() }?.let { args += "--advertise-tags=$it" }
         val (rc, out) = cli(args, 60)
         // A timeout while waiting for the user to log in is expected.
-        val loginPending = "To authenticate" in out || "timeout waiting" in out
-        if (rc != 0 && !loginPending) return remember(out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale up failed ($rc)")
+        val loginPending = "Para autenticar" in out || "timeout waiting" in out
+        if (rc != 0 && !loginPending) return remember(out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale up falhou ($rc)")
         return remember(applyServe())
     }
 
@@ -93,17 +93,17 @@ class Tailscale(private val p: Paths, private val c: Config) {
             val (rc, out) = cli(command, if (reset) 15 else 20)
             if (rc == 0) continue
             // The CLI asks the admin to turn on HTTPS or Funnel for the tailnet and prints where.
-            val message = out.lines().firstOrNull { "https://login.tailscale.com" in it }?.trim()?.let { "Needs a tailnet setting: $it" }
-                ?: out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale ${command.first()} failed ($rc)"
+            val message = out.lines().firstOrNull { "https://login.tailscale.com" in it }?.trim()?.let { "Precisa de uma configuração da tailnet: $it" }
+                ?: out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale ${command.first()} falhou ($rc)"
             if (!reset) error = error ?: message
         }
         return error
     }
 
     fun logout(): String? = synchronized(LOCK) {
-        if (!waitForSocket(2)) return "tailscaled isn't running"
+        if (!waitForSocket(2)) return "o tailscaled não está em execução"
         val (rc, out) = cli(listOf("logout"), 20)
-        return remember(if (rc == 0) null else out.ifEmpty { "logout failed ($rc)" })
+        return remember(if (rc == 0) null else out.ifEmpty { "o logout falhou ($rc)" })
     }
 
     private fun waitForSocket(seconds: Int = 20): Boolean {

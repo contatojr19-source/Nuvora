@@ -142,15 +142,15 @@ object RepeaterCore {
     fun parseRequestLine(line: String): Result<HttpRequest> {
         fun fail(m: String) = Result.failure<HttpRequest>(IllegalArgumentException(m))
         val parts = line.trim().split(' ').filter { it.isNotEmpty() }
-        if (parts.size != 3 || !Regex("[A-Z]+").matches(parts[0]) || parts[2] !in setOf("HTTP/1.0", "HTTP/1.1")) return fail("Bad request line")
+        if (parts.size != 3 || !Regex("[A-Z]+").matches(parts[0]) || parts[2] !in setOf("HTTP/1.0", "HTTP/1.1")) return fail("Linha de solicitação inválida")
         val (method, uri, version) = parts
         if (method == "CONNECT") {
-            val (h, p) = hostPort(uri, 443) ?: return fail("Bad CONNECT target")
+            val (h, p) = hostPort(uri, 443) ?: return fail("Destino CONNECT inválido")
             return Result.success(HttpRequest(method, h, p, true, "", version))
         }
         val m = Regex("^http://([^/?#]+)(.*)$", RegexOption.IGNORE_CASE).find(uri)
-            ?: return fail(if (uri.startsWith("/")) "This is a proxy: set your device's proxy to this address instead of opening it as a website" else "Only http:// and CONNECT requests can be proxied")
-        val (h, p) = hostPort(m.groupValues[1], 80) ?: return fail("Bad host in request")
+            ?: return fail(if (uri.startsWith("/")) "Isto é um proxy: defina o proxy do seu aparelho para este endereço, em vez de abri-lo como site" else "Só solicitações http:// e CONNECT podem passar pelo proxy")
+        val (h, p) = hostPort(m.groupValues[1], 80) ?: return fail("Host inválido na solicitação")
         val path = m.groupValues[2].let { if (it.isEmpty() || it.startsWith("?")) "/$it" else it }
         return Result.success(HttpRequest(method, h, p, false, path, version))
     }
@@ -201,24 +201,24 @@ object RepeaterCore {
 
         /** The authentication methods the client offers (after the version byte 5). */
         fun readGreeting(i: InputStream): List<Int> {
-            if (i.byte() != 5) throw IOException("Not SOCKS5")
+            if (i.byte() != 5) throw IOException("Não é SOCKS5")
             val n = i.byte()
-            if (n == 0) throw IOException("No authentication methods offered")
+            if (n == 0) throw IOException("Nenhum método de autenticação oferecido")
             return i.bytes(n).map { it.toInt() and 0xFF }
         }
 
-        /** Reply to the greeting: "no authentication" (the Wi-Fi passphrase is the access control), or refusal. */
+        /** Reply to the greeting: "sem autenticação" (the Wi-Fi passphrase is the access control), or refusal. */
         fun methodReply(methods: List<Int>) = byteArrayOf(5, if (0 in methods) 0 else 0xFF.toByte())
 
         fun readRequest(i: InputStream): Request {
-            if (i.byte() != 5) throw IOException("Not SOCKS5")
+            if (i.byte() != 5) throw IOException("Não é SOCKS5")
             val cmd = i.byte()
             i.byte() // reserved
             val host = when (val atyp = i.byte()) {
                 1 -> i.bytes(4).joinToString(".") { (it.toInt() and 0xFF).toString() }
                 3 -> {
                     val n = i.byte()
-                    if (n == 0) throw IOException("Empty host name")
+                    if (n == 0) throw IOException("Nome de host vazio")
                     String(i.bytes(n), Charsets.ISO_8859_1)
                 }
                 4 -> InetAddress.getByAddress(i.bytes(16)).hostAddress.orEmpty()
@@ -228,7 +228,7 @@ object RepeaterCore {
             return Request(cmd, host, port)
         }
 
-        class UnsupportedAddressType(val atyp: Int) : IOException("Address type $atyp not supported")
+        class UnsupportedAddressType(val atyp: Int) : IOException("Tipo de endereço $atyp não suportado")
 
         /** A reply with the given result code and bound address (IPv4 or IPv6 bytes). */
         fun reply(code: Int, addr: ByteArray = byteArrayOf(0, 0, 0, 0), port: Int = 0): ByteArray {
@@ -271,31 +271,31 @@ object RepeaterCore {
     fun instructions(address: String, httpPort: Int = HTTP_PORT, socksPort: Int = SOCKS_PORT, ssid: String, passphrase: String): JSONArray {
         val pac = pacUrl(address)
         fun os(name: String, vararg steps: String) = JSONObject().put("os", name).put("steps", JSONArray(steps.toList()))
-        val join = "Join the Wi-Fi network \"$ssid\" with the passphrase shown here (or scan its QR code)."
+        val join = "Entre na rede Wi-Fi \"$ssid\" com a senha mostrada aqui (ou escaneie o QR code dela)."
         return JSONArray(listOf(
             os("Android", join,
-                "Wi-Fi settings: tap the network (or the gear next to it) > Advanced > Proxy > Manual.",
-                "Proxy hostname $address, port $httpPort. Save. (Or choose Proxy auto-config and enter $pac.)",
-                "If Android says \"no internet\", choose to stay connected."),
+                "Configurações de Wi-Fi: toque na rede (ou na engrenagem ao lado dela) > Avançado > Proxy > Manual.",
+                "Nome do host do proxy $address, porta $httpPort. Salvar. (Ou escolha configuração automática de proxy e digite $pac.)",
+                "Se o Android disser \"sem internet\", escolha continuar conectado."),
             os("iPhone and iPad", join,
-                "Settings > Wi-Fi > the (i) next to the network > Configure Proxy > Manual.",
-                "Server $address, port $httpPort, authentication off. (Or choose Automatic and enter $pac.)",
-                "Tap Save. If iOS offers to leave a network without internet, stay."),
+                "Ajustes > Wi-Fi > o (i) ao lado da rede > Configurar Proxy > Manual.",
+                "Servidor $address, porta $httpPort, autenticação desligada. (Ou escolha Automático e digite $pac.)",
+                "Toque em Salvar. Se o iOS oferecer sair de uma rede sem internet, fique."),
             os("Windows 11", join,
-                "Settings > Network & internet > Proxy.",
-                "Under Manual proxy setup, Set up: on, address $address, port $httpPort, Save.",
-                "Or turn on \"Use setup script\", Script address $pac, and Save."),
+                "Configurações > Rede e internet > Proxy.",
+                "Em Configuração manual de proxy, Configurar: ligado, endereço $address, porta $httpPort, Salvar.",
+                "Ou ative \"Usar script de configuração\", endereço do script $pac, e Salvar."),
             os("macOS", join,
-                "System Settings > Network > Wi-Fi > Details > Proxies.",
-                "Turn on Web Proxy (HTTP) and Secure Web Proxy (HTTPS): server $address, port $httpPort. Or turn on Automatic Proxy Configuration with URL $pac.",
-                "Click OK, then Apply."),
+                "Ajustes do Sistema > Rede > Wi-Fi > Detalhes > Proxies.",
+                "Ative Proxy Web (HTTP) e Proxy Web Seguro (HTTPS): servidor $address, porta $httpPort. Ou ative a Configuração Automática de Proxy com a URL $pac.",
+                "Clique em OK e depois em Aplicar."),
             os("Linux (GNOME)", join,
-                "Settings > Network > Network Proxy > Manual: HTTP and HTTPS proxy $address port $httpPort; Socks host $address port $socksPort.",
-                "Or Automatic with Configuration URL $pac."),
-            os("Command line and apps with their own setting",
+                "Configurações > Rede > Proxy de rede > Manual: proxy HTTP e HTTPS $address porta $httpPort; host Socks $address porta $socksPort.",
+                "Ou Automático, com URL de configuração $pac."),
+            os("Linha de comando e apps com configuração própria",
                 "export http_proxy=http://$address:$httpPort https_proxy=http://$address:$httpPort",
                 "curl --socks5-hostname $address:$socksPort https://example.com",
-                "Firefox: Settings > Network Settings > Manual proxy, or SOCKS Host $address port $socksPort with SOCKS v5 and \"Proxy DNS when using SOCKS v5\" on."),
+                "Firefox: Configurações > Configurações de rede > Proxy manual, ou host SOCKS $address porta $socksPort com SOCKS v5 e \"Proxy DNS ao usar SOCKS v5\" ligado."),
         ))
     }
 }

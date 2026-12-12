@@ -69,7 +69,7 @@ test('Vaultwarden starts with open sign-up off on new installs only, invitations
   assert.match(first, /INVITATIONS_ALLOWED=true/);
   assert.equal((sh.match(/SIGNUPS_ALLOWED/g) || []).length, 1);
   assert.equal(byId.vaultwarden.env.SIGNUPS_ALLOWED, undefined, 'the env block would override the user\'s .env choice');
-  assert.match(byId.vaultwarden.notice.text, /invite/i);
+  assert.match(byId.vaultwarden.notice.text, /convide/i);
 });
 
 test('first-visitor wizards declare a setup notice and nothing else does', () => {

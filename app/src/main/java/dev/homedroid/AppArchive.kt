@@ -75,7 +75,7 @@ object AppArchive {
     fun read(roots: List<Root>, input: InputStream, progress: (Long) -> Unit = {}): Long {
         val data = DataInputStream(input.buffered(1 shl 16))
         val magic = ByteArray(MAGIC.size).also(data::readFully)
-        if (!magic.contentEquals(MAGIC)) throw IOException("not an app archive")
+        if (!magic.contentEquals(MAGIC)) throw IOException("não é um arquivo de app")
         val byName = roots.associateBy { it.name }
         val dirTimes = mutableListOf<Pair<File, Long>>()
         val buf = ByteArray(1 shl 16)
@@ -88,7 +88,7 @@ object AppArchive {
             when (type) {
                 'D' -> {
                     val mode = data.readInt(); val time = data.readLong()
-                    if (!target.isDirectory && !target.mkdirs()) throw IOException("could not create ${target.name}")
+                    if (!target.isDirectory && !target.mkdirs()) throw IOException("não foi possível criar ${target.name}")
                     setMode(target, mode)
                     dirTimes += target to time
                 }
@@ -157,11 +157,11 @@ object AppArchive {
     /** Where entry [name] goes; only inside its root, and never through a symlink. */
     private fun resolve(roots: Map<String, Root>, name: String): File {
         val parts = name.split('/')
-        if (parts.any { it.isEmpty() || it == "." || it == ".." || '\u0000' in it }) throw IOException("bad path in archive")
-        val root = roots[parts[0]] ?: throw IOException("unexpected data in archive: ${parts[0]}")
+        if (parts.any { it.isEmpty() || it == "." || it == ".." || '\u0000' in it }) throw IOException("caminho inválido no arquivo compactado")
+        val root = roots[parts[0]] ?: throw IOException("dados inesperados no arquivo compactado: ${parts[0]}")
         var f = root.dir
         for (part in parts.drop(1)) {
-            if (Files.isSymbolicLink(f.toPath())) throw IOException("archive writes through a link")
+            if (Files.isSymbolicLink(f.toPath())) throw IOException("o arquivo compactado escreve através de um link")
             f = File(f, part)
         }
         return f

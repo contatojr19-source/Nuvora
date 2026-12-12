@@ -42,7 +42,7 @@ class DockDream : DreamService(), DockScreen.Host {
         isScreenBright = !low
     }
 
-    /** "Let it sleep" hours: end the screen saver so the system can turn the screen off. */
+    /** "Deixar dormir" hours: end the screen saver so the system can turn the screen off. */
     override fun setKeepScreenOn(on: Boolean) {
         if (!on) wakeUp()
     }

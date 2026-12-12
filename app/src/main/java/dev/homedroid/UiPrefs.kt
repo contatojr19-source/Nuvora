@@ -13,17 +13,17 @@ class UiPrefs(private val file: File) {
         seg.isEmpty() && r.method == "GET" -> Response.json(read())
         seg.isEmpty() && r.method == "PUT" -> {
             val text = String(r.body, Charsets.UTF_8)
-            if (text.length > MAX) Response.error(413, "Layout is too large")
+            if (text.length > MAX) Response.error(413, "O layout é grande demais")
             else try {
                 val o = JSONObject(text).put("updated", System.currentTimeMillis())
                 write(o)
                 Response.json(o)
             } catch (_: org.json.JSONException) {
-                Response.error(400, "Expected a JSON object")
+                Response.error(400, "Esperava um objeto JSON")
             }
         }
         seg.isEmpty() && r.method == "DELETE" -> { file.delete(); Response.ok() }
-        else -> Response.error(404, "No such endpoint")
+        else -> Response.error(404, "Endpoint não encontrado")
     }
 
     @Synchronized
@@ -37,7 +37,7 @@ class UiPrefs(private val file: File) {
     private fun write(o: JSONObject) {
         val tmp = File(file.path + ".tmp")
         tmp.writeText(o.toString())
-        if (!tmp.renameTo(file)) throw java.io.IOException("could not save the layout")
+        if (!tmp.renameTo(file)) throw java.io.IOException("não foi possível salvar o layout")
     }
 
     companion object {

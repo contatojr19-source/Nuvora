@@ -77,41 +77,41 @@ object MailCore {
      */
     fun setup(o: JSONObject, old: Setup?): Result<Setup> {
         fun fail(m: String) = Result.failure<Setup>(IllegalArgumentException(m))
-        val domain = dnsName(o.optString("domain")) ?: return fail("Enter your domain, like example.com")
+        val domain = dnsName(o.optString("domain")) ?: return fail("Digite seu domínio, como example.com")
         val hostname = dnsName(o.optString("hostname").ifBlank { "mail.$domain" })
-            ?: return fail("Enter the mail server's hostname, like mail.$domain")
+            ?: return fail("Digite o nome do host do servidor de e-mail, como mail.$domain")
         val mode = o.optString("mode", MODE_DIRECT)
-        if (mode !in MODES) return fail("Choose how mail reaches the phone")
+        if (mode !in MODES) return fail("Escolha como o e-mail chega ao celular")
         val address = o.optString("address").trim().lowercase().removeSuffix(".")
         if (address.isNotEmpty() && !isIpv4(address) && !isIpv6(address) && dnsName(address) == null) {
-            return fail("The address should be your public IP (like 203.0.113.7) or a dynamic DNS name (like myhome.duckdns.org)")
+            return fail("O endereço deve ser seu IP público (como 203.0.113.7) ou um nome de DNS dinâmico (como myhome.duckdns.org)")
         }
         val includes = when (val v = o.opt("spfInclude")) {
             is JSONArray -> (0 until v.length()).map { v.optString(it) }
             is String -> v.split(',', ' ', '\n')
             else -> emptyList()
         }.map { it.trim().lowercase().removePrefix("include:") }.filter { it.isNotEmpty() }
-        if (includes.size > 5 || includes.any { dnsName(it) == null }) return fail("SPF include should be a domain like spf.example.net")
+        if (includes.size > 5 || includes.any { dnsName(it) == null }) return fail("O include do SPF deve ser um domínio, como spf.example.net")
         val dmarc = o.optString("dmarcPolicy", "none")
-        if (dmarc !in DMARC_POLICIES) return fail("DMARC policy must be none, quarantine or reject")
+        if (dmarc !in DMARC_POLICIES) return fail("A política DMARC deve ser none, quarantine ou reject")
         val report = o.optString("reportEmail").trim()
-        if (report.isNotEmpty() && !validEmail(report)) return fail("The report address should look like postmaster@$domain")
+        if (report.isNotEmpty() && !validEmail(report)) return fail("O endereço de relatórios deve ser como postmaster@$domain")
         var relay: Relay? = null
         val r = o.optJSONObject("relay")
         if (r != null && r.optString("host").isNotBlank()) {
             val host = dnsName(r.optString("host").trim()) ?: r.optString("host").trim().takeIf { isIpv4(it) }
-                ?: return fail("Enter the relay's server name, like smtp.example.net")
+                ?: return fail("Digite o nome do servidor do relay, como smtp.example.net")
             val port = r.optInt("port", 587)
-            if (port !in 1..65535) return fail("The relay port should be between 1 and 65535")
+            if (port !in 1..65535) return fail("A porta do relay deve ficar entre 1 e 65535")
             val given = r.optString("password")
             val password = if (given.isEmpty() || given == MASK) old?.relay?.password.orEmpty() else given
             val user = r.optString("username").trim()
             if (user.any { it.isISOControl() } || password.any { it.isISOControl() } || user.length > 256 || password.length > 512) {
-                return fail("The relay user name or password has characters that aren't allowed")
+                return fail("O nome de usuário ou a senha do relay tem caracteres não permitidos")
             }
             relay = Relay(host, port, user, password, r.optBoolean("implicitTls", port == 465))
         }
-        if (mode == MODE_RELAY && relay == null) return fail("Enter the relay's server name, port, user and password")
+        if (mode == MODE_RELAY && relay == null) return fail("Digite o nome do servidor do relay, a porta, o usuário e a senha")
         return Result.success(Setup(domain, hostname, mode, address, relay, includes, dmarc, report))
     }
 
@@ -147,7 +147,7 @@ object MailCore {
     /**
      * Stalwart's settings as a plan for `stalwart-cli apply` (one JSON object per line). Applying it
      * again gives the same result. Its listeners replace Stalwart's defaults (25, 465, 993…), and the
-     * rules that treat port 25 as "mail from other servers" are pointed at [Ports.SMTP].
+     * rules that treat port 25 as "e-mail de outros servidores" are pointed at [Ports.SMTP].
      */
     fun plan(s: Setup): String {
         val p = Ports.SMTP
@@ -175,7 +175,7 @@ object MailCore {
         s.relay?.let { r ->
             val route = JSONObject().put("@type", "Relay").put("name", "relay").put("host", r.host).put("port", r.port)
                 .put("protocol", "smtp").put("implicitTls", r.implicitTls).put("allowInvalidCerts", false)
-                .put("description", "Set by Homedroid's mail setup")
+                .put("description", "Definido pela configuração de e-mail do Nuvora")
             if (r.username.isNotEmpty()) {
                 route.put("authUsername", r.username).put("authSecret", JSONObject().put("@type", "Value").put("secret", r.password))
             }
@@ -302,50 +302,50 @@ object MailCore {
         // Where the hostname points. A hostname outside the domain (a dynamic DNS name) is kept up to date elsewhere.
         val inDomain = h == d || h.endsWith(".$d")
         if (inDomain) when {
-            s.address.isEmpty() -> out += DnsRecord("address", "A", h, relative(h, d), "<your public IP address>", group = "essential",
-                title = "Address of the mail server", pending = true,
-                note = "Type your home's public IP address, or fill in the address in the setup. If it changes now and then, use a dynamic DNS name instead.")
+            s.address.isEmpty() -> out += DnsRecord("address", "A", h, relative(h, d), "<seu endereço IP público>", group = "essential",
+                title = "Endereço do servidor de e-mail", pending = true,
+                note = "Digite o endereço IP público da sua casa, ou preencha o endereço na configuração. Se ele muda de vez em quando, use um nome de DNS dinâmico.")
             isIpv4(s.address) -> out += DnsRecord("address", "A", h, relative(h, d), s.address, group = "essential",
-                title = "Address of the mail server", note = "Your public IPv4 address. Must stay the same, or be updated by dynamic DNS.")
+                title = "Endereço do servidor de e-mail", note = "Seu endereço IPv4 público. Precisa continuar o mesmo, ou ser atualizado por DNS dinâmico.")
             isIpv6(s.address) -> out += DnsRecord("address", "AAAA", h, relative(h, d), s.address, group = "essential",
-                title = "Address of the mail server", note = "Your public IPv6 address.")
+                title = "Endereço do servidor de e-mail", note = "Seu endereço IPv6 público.")
             s.address != h -> out += DnsRecord("address", "CNAME", h, relative(h, d), "${s.address}.", group = "essential",
-                title = "Address of the mail server", note = "Points the mail hostname at your dynamic DNS name, which keeps your changing IP up to date.")
+                title = "Endereço do servidor de e-mail", note = "Aponta o nome do servidor de e-mail para seu nome de DNS dinâmico, que mantém seu IP variável atualizado.")
         }
-        out += DnsRecord("mx", "MX", d, "@", "$h.", priority = 10, group = "essential", title = "Where mail for $d is delivered",
-            note = "Tells other mail servers to deliver mail for @$d to $h.")
-        out += DnsRecord("spf", "TXT", d, "@", spf(s), group = "authentication", title = "SPF: who may send as $d",
+        out += DnsRecord("mx", "MX", d, "@", "$h.", priority = 10, group = "essential", title = "Onde o e-mail de $d é entregue",
+            note = "Diz aos outros servidores de e-mail para entregar o e-mail de @$d em $h.")
+        out += DnsRecord("spf", "TXT", d, "@", spf(s), group = "authentication", title = "SPF: quem pode enviar como $d",
             note = when {
-                s.mode == MODE_RELAY && s.spfInclude.isEmpty() -> "Your relay provider will tell you the include: value to put here. Without it, mail may be rejected."
-                else -> "Starts as soft fail (~all). Change to -all once mail flows and you've checked the results."
+                s.mode == MODE_RELAY && s.spfInclude.isEmpty() -> "Seu provedor de relay vai informar o valor de include: para colocar aqui. Sem ele, o e-mail pode ser rejeitado."
+                else -> "Começa como soft fail (~all). Mude para -all depois que o e-mail estiver fluindo e você conferir os resultados."
             })
         if (s.mode == MODE_DIRECT) out += DnsRecord("spf-helo", "TXT", h, relative(h, d), "v=spf1 a -all", group = "authentication",
-            title = "SPF for the server's own name", note = "Some servers check the name this phone introduces itself with.")
-        if (dkim.isEmpty()) out += DnsRecord("dkim", "TXT", "<selector>._domainkey.$d", "<selector>._domainkey", "v=DKIM1; k=rsa; h=sha256; p=<key made by the server>",
-            group = "authentication", title = "DKIM: signature key", pending = true,
-            note = "Created when the mail server first starts. Start it, then reload this list.")
+            title = "SPF para o nome do próprio servidor", note = "Alguns servidores conferem o nome com que este celular se apresenta.")
+        if (dkim.isEmpty()) out += DnsRecord("dkim", "TXT", "<selector>._domainkey.$d", "<selector>._domainkey", "v=DKIM1; k=rsa; h=sha256; p=<chave feita pelo servidor>",
+            group = "authentication", title = "DKIM: chave de assinatura", pending = true,
+            note = "Criado quando o servidor de e-mail inicia pela primeira vez. Inicie-o e recarregue esta lista.")
         for (k in dkim) {
             val rel = k.name.removeSuffix(".$d")
-            out += DnsRecord("dkim-${k.selector}", "TXT", k.name, rel, k.value, group = "authentication", title = "DKIM: signature key",
-                note = "Long keys are split into 255-character strings in a zone file; most DNS panels want the whole value in one box.")
+            out += DnsRecord("dkim-${k.selector}", "TXT", k.name, rel, k.value, group = "authentication", title = "DKIM: chave de assinatura",
+                note = "Chaves longas são divididas em textos de 255 caracteres em um arquivo de zona; a maioria dos painéis de DNS quer o valor inteiro em uma caixa só.")
         }
-        out += DnsRecord("dmarc", "TXT", "_dmarc.$d", "_dmarc", dmarc(s), group = "authentication", title = "DMARC: what to do with mail that fails",
-            note = if (s.dmarcPolicy == "none") "Starts by only watching (p=none). Move to quarantine, then reject, once your mail passes."
-            else "Receivers will ${if (s.dmarcPolicy == "reject") "reject" else "put in spam"} mail from your domain that fails SPF and DKIM.")
+        out += DnsRecord("dmarc", "TXT", "_dmarc.$d", "_dmarc", dmarc(s), group = "authentication", title = "DMARC: o que fazer com e-mail que falhar",
+            note = if (s.dmarcPolicy == "none") "Começa só observando (p=none). Passe para quarantine, depois reject, quando seu e-mail passar."
+            else "Os destinatários vão ${if (s.dmarcPolicy == "reject") "rejeitar" else "colocar no spam"} o e-mail do seu domínio que falhar no SPF e no DKIM.")
         // Optional records.
-        out += DnsRecord("autoconfig", "CNAME", "autoconfig.$d", "autoconfig", "$h.", group = "optional", title = "Mail app auto-setup (Thunderbird)",
-            note = "Only works if port 80 reaches the phone (forward 80 to ${Ports.HTTP}). Skip it otherwise; set up mail apps by hand.")
-        out += DnsRecord("autodiscover", "CNAME", "autodiscover.$d", "autodiscover", "$h.", group = "optional", title = "Mail app auto-setup (Outlook)",
-            note = "Outlook needs HTTPS with a trusted certificate. Skip unless you installed one.")
+        out += DnsRecord("autoconfig", "CNAME", "autoconfig.$d", "autoconfig", "$h.", group = "optional", title = "Configuração automática do app de e-mail (Thunderbird)",
+            note = "Só funciona se a porta 80 alcançar o celular (redirecione 80 para ${Ports.HTTP}). Caso contrário, pule; configure os apps de e-mail na mão.")
+        out += DnsRecord("autodiscover", "CNAME", "autodiscover.$d", "autodiscover", "$h.", group = "optional", title = "Configuração automática do app de e-mail (Outlook)",
+            note = "O Outlook precisa de HTTPS com certificado confiável. Pule, a menos que você tenha instalado um.")
         out += DnsRecord("srv-imaps", "SRV", "_imaps._tcp.$d", "_imaps._tcp", "1 993 $h.", priority = 0, group = "optional",
-            title = "Finds the IMAP server", note = "Lets mail apps find the server from the address alone. 993 is the public port; forward it to ${Ports.IMAPS}.")
+            title = "Encontra o servidor IMAP", note = "Permite que os apps de e-mail encontrem o servidor só pelo endereço. 993 é a porta pública; redirecione-a para ${Ports.IMAPS}.")
         out += DnsRecord("srv-submissions", "SRV", "_submissions._tcp.$d", "_submissions._tcp", "1 465 $h.", priority = 0, group = "optional",
-            title = "Finds the sending server", note = "Public port 465, forwarded to ${Ports.SUBMISSIONS}.")
+            title = "Encontra o servidor de envio", note = "Porta pública 465, redirecionada para ${Ports.SUBMISSIONS}.")
         out += DnsRecord("tlsrpt", "TXT", "_smtp._tls.$d", "_smtp._tls", "v=TLSRPTv1; rua=mailto:${s.reportEmail.ifEmpty { "postmaster@$d" }}", group = "optional",
-            title = "TLS reports", pending = s.reportEmail.isEmpty(), note = "Other servers email you if they can't deliver securely. Needs a mailbox that exists.")
+            title = "Relatórios TLS", pending = s.reportEmail.isEmpty(), note = "Os outros servidores mandam e-mail para você se não conseguirem entregar com segurança. Precisa de uma caixa que exista.")
         val stsId = "1"
-        out += DnsRecord("mta-sts", "TXT", "_mta-sts.$d", "_mta-sts", "v=STSv1; id=$stsId", group = "optional", title = "MTA-STS: require encrypted delivery",
-            note = "Only useful with a trusted HTTPS certificate on mta-sts.$d (port 443), which a phone usually can't get. Skip it unless you have that.",
+        out += DnsRecord("mta-sts", "TXT", "_mta-sts.$d", "_mta-sts", "v=STSv1; id=$stsId", group = "optional", title = "MTA-STS: exigir entrega criptografada",
+            note = "Só é útil com um certificado HTTPS confiável em mta-sts.$d (porta 443), que um celular normalmente não consegue obter. Pule, a menos que você tenha isso.",
             extra = mtaSts(s))
         return out
     }
@@ -389,9 +389,9 @@ object MailCore {
     /** The most likely cause of a failed check, in plain words. */
     fun hintFor(rec: DnsRecord, state: String): String = when {
         state == "ok" -> ""
-        state == "missing" -> "Not found yet. DNS changes can take from a few minutes to a few hours to show up."
-        rec.type == "TXT" && rec.id == "spf" -> "There is an SPF record but it differs from the suggested one. That's fine if you changed it on purpose; there must be only one SPF record."
-        else -> "Found, but with a different value. Compare it with the suggestion."
+        state == "missing" -> "Ainda não encontrado. Mudanças de DNS podem levar de alguns minutos a algumas horas para aparecer."
+        rec.type == "TXT" && rec.id == "spf" -> "Existe um registro SPF, mas ele difere do sugerido. Tudo bem, se você mudou de propósito; deve existir só um registro SPF."
+        else -> "Encontrado, mas com um valor diferente. Compare com a sugestão."
     }
 
     // --- Mail app settings ---------------------------------------------------------------------------
@@ -402,23 +402,23 @@ object MailCore {
      */
     fun clientSettings(s: Setup, email: String, lanHost: String?): JSONObject {
         fun server(host: String, imap: Int, smtpTls: Int, smtpStart: Int) = JSONObject()
-            .put("incoming", JSONObject().put("protocol", "IMAP").put("server", host).put("port", imap).put("security", "SSL/TLS").put("authentication", "Normal password").put("username", email))
-            .put("outgoing", JSONObject().put("protocol", "SMTP").put("server", host).put("port", smtpTls).put("security", "SSL/TLS").put("authentication", "Normal password").put("username", email)
+            .put("incoming", JSONObject().put("protocol", "IMAP").put("server", host).put("port", imap).put("security", "SSL/TLS").put("authentication", "Senha normal").put("username", email))
+            .put("outgoing", JSONObject().put("protocol", "SMTP").put("server", host).put("port", smtpTls).put("security", "SSL/TLS").put("authentication", "Senha normal").put("username", email)
                 .put("alternative", JSONObject().put("port", smtpStart).put("security", "STARTTLS")))
         return JSONObject()
             .put("email", email)
             .put("away", server(s.hostname, Ports.PUBLIC.getValue(Ports.IMAPS), Ports.PUBLIC.getValue(Ports.SUBMISSIONS), Ports.PUBLIC.getValue(Ports.SUBMISSION))
-                .put("when", "From anywhere, once the router forwards 993, 465 and 587 to the phone."))
+                .put("when", "De qualquer lugar, depois que o roteador redirecionar 993, 465 e 587 para o celular."))
             .put("home", (lanHost?.let { server(it, Ports.IMAPS, Ports.SUBMISSIONS, Ports.SUBMISSION) } ?: JSONObject())
-                .put("when", "On your home Wi-Fi, straight to the phone. No router setup needed."))
+                .put("when", "No Wi-Fi da sua casa, direto para o celular. Sem precisar configurar o roteador."))
             .put("webAdmin", lanHost?.let { "http://$it:${Ports.HTTP}/admin" } ?: JSONObject.NULL)
             .put("jmap", lanHost?.let { "http://$it:${Ports.HTTP}/jmap/session" } ?: JSONObject.NULL)
-            .put("certificate", "The mail server starts with a self-signed certificate. Your mail app will warn about it once; accept it, or install your own certificate (see the guide).")
+            .put("certificate", "O servidor de e-mail começa com um certificado autoassinado. Seu app de e-mail vai avisar uma vez; aceite, ou instale seu próprio certificado (veja o guia).")
             .put("steps", JSONArray(listOf(
-                "Add an account of type IMAP (not Gmail or Exchange).",
-                "Incoming: the server and port above, security SSL/TLS, user name $email.",
-                "Outgoing: the same user name and password, security SSL/TLS (or STARTTLS on the alternative port).",
-                "Accept the certificate warning if you see one.",
+                "Adicione uma conta do tipo IMAP (não Gmail nem Exchange).",
+                "Recebimento: o servidor e a porta acima, segurança SSL/TLS, nome de usuário $email.",
+                "Envio: o mesmo nome de usuário e senha, segurança SSL/TLS (ou STARTTLS na porta alternativa).",
+                "Aceite o aviso de certificado, se aparecer.",
             )))
     }
 
@@ -443,10 +443,10 @@ object MailCore {
     fun certificate(o: JSONObject): Result<Pair<String, String>> {
         val cert = o.optString("certificate").trim()
         val key = o.optString("privateKey").trim()
-        if (pem(cert, "CERTIFICATE") == null) return Result.failure(IllegalArgumentException("Paste the certificate (the text starting with -----BEGIN CERTIFICATE-----)"))
+        if (pem(cert, "CERTIFICATE") == null) return Result.failure(IllegalArgumentException("Cole o certificado (o texto que começa com -----BEGIN CERTIFICATE-----)"))
         val keyOk = listOf("PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY").any { pem(key, it) != null }
-        if (!keyOk) return Result.failure(IllegalArgumentException("Paste the private key (the text starting with -----BEGIN PRIVATE KEY-----)"))
-        if (cert.length > 64 * 1024 || key.length > 16 * 1024) return Result.failure(IllegalArgumentException("That's too long to be a certificate"))
+        if (!keyOk) return Result.failure(IllegalArgumentException("Cole a chave privada (o texto que começa com -----BEGIN PRIVATE KEY-----)"))
+        if (cert.length > 64 * 1024 || key.length > 16 * 1024) return Result.failure(IllegalArgumentException("Isso é longo demais para ser um certificado"))
         return Result.success(cert to key)
     }
 }

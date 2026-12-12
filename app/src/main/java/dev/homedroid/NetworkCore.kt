@@ -20,7 +20,7 @@ object NetworkCore {
         s.split('.').all { it.toInt() in 0..255 }
 
     fun host(s: String): String {
-        require(s.length in 1..253 && !s.startsWith('-')) { "Enter a hostname, IPv4 or IPv6 address" }
+        require(s.length in 1..253 && !s.startsWith('-')) { "Digite um nome de host, endereço IPv4 ou IPv6" }
         val valid = if (':' in s) {
             Regex("[0-9a-fA-F:.]+(%[a-zA-Z0-9_.-]{1,32})?").matches(s) && runCatching {
                 val literal = s.substringBefore('%')
@@ -29,22 +29,22 @@ object NetworkCore {
             }.getOrDefault(false)
         } else if (Regex("[0-9.]+").matches(s)) ipv4(s)
         else s.removeSuffix(".").split('.').all { Regex("[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?").matches(it) }
-        require(valid) { "Enter a valid hostname, IPv4 or IPv6 address" }
+        require(valid) { "Digite um nome de host, endereço IPv4 ou IPv6 válido" }
         return s
     }
 
     fun port(s: String): Int {
-        require(Regex("[0-9]{1,5}").matches(s) && s.toInt() in 1..65535) { "Port must be between 1 and 65535" }
+        require(Regex("[0-9]{1,5}").matches(s) && s.toInt() in 1..65535) { "A porta deve ficar entre 1 e 65535" }
         return s.toInt()
     }
 
     fun ports(s: String): String {
-        require(s.length in 1..256) { "Enter ports or ranges, like 22,80,8000-8080" }
+        require(s.length in 1..256) { "Digite portas ou intervalos, como 22,80,8000-8080" }
         for (part in s.split(',')) {
             val range = part.split('-')
-            require(range.size in 1..2) { "Use comma-separated ports or ranges" }
+            require(range.size in 1..2) { "Use portas ou intervalos separados por vírgula" }
             val first = port(range[0])
-            if (range.size == 2) require(port(range[1]) >= first) { "Port range must be in ascending order" }
+            if (range.size == 2) require(port(range[1]) >= first) { "O intervalo de portas deve estar em ordem crescente" }
         }
         return s
     }
@@ -52,7 +52,7 @@ object NetworkCore {
     fun subnet(s: String): List<String> {
         val parts = s.split('/')
         require(parts.size == 2 && ipv4(parts[0]) && Regex("[0-9]{2}").matches(parts[1]) && parts[1].toInt() in 24..32) {
-            "Scan one IPv4 subnet of /24 or smaller"
+            "Escaneie uma sub-rede IPv4 de /24 ou menor"
         }
         val bits = parts[1].toInt()
         val ip = parts[0].split('.').fold(0L) { n, v -> (n shl 8) or v.toLong() }
@@ -68,13 +68,13 @@ object NetworkCore {
     }
 
     fun url(s: String): String {
-        require(s.length in 1..2048 && s.none { it.isWhitespace() || it.code < 32 }) { "Enter an HTTP or HTTPS URL (up to 2048 characters)" }
+        require(s.length in 1..2048 && s.none { it.isWhitespace() || it.code < 32 }) { "Digite uma URL HTTP ou HTTPS (até 2048 caracteres)" }
         val uri = runCatching { URI(s) }.getOrNull()
         require(uri != null && uri.scheme in setOf("http", "https") && uri.host != null && uri.rawUserInfo == null) {
-            "Enter an HTTP or HTTPS URL without credentials"
+            "Digite uma URL HTTP ou HTTPS sem credenciais"
         }
         host(uri!!.host.removePrefix("[").removeSuffix("]"))
-        require(uri.port == -1 || uri.port in 1..65535) { "Invalid URL port" }
+        require(uri.port == -1 || uri.port in 1..65535) { "Porta de URL inválida" }
         return s
     }
 
@@ -82,14 +82,14 @@ object NetworkCore {
     private val curl = listOf("curl", "--silent", "--show-error", "--connect-timeout", "10", "--max-time", "50", "--proto", "=http,https", "--output", "/dev/null", "--write-out", curlFormat)
 
     fun command(kind: String, b: JSONObject): List<String> {
-        require(kind in tools) { "Unknown network tool" }
+        require(kind in tools) { "Ferramenta de rede desconhecida" }
         val h = if (kind in setOf("ping", "traceroute", "dns", "whois", "iperf", "tcp")) host(b.optString("host").trim()) else ""
         return when (kind) {
             "ping" -> listOf("ping", "-c", "5", "-W", "2", h)
             "traceroute" -> listOf("traceroute", "-n", "-m", "20", "-w", "1", "-q", "1", h)
             "dns" -> {
                 val type = b.optString("type", "A")
-                require(type in setOf("A", "AAAA", "MX", "TXT", "NS", "SOA", "PTR", "SRV", "CNAME")) { "Unknown DNS record type" }
+                require(type in setOf("A", "AAAA", "MX", "TXT", "NS", "SOA", "PTR", "SRV", "CNAME")) { "Tipo de registro DNS desconhecido" }
                 val server = b.optString("server").trim()
                 listOf("dig", "+time=3", "+tries=1") + (if (server.isEmpty()) emptyList() else listOf("@${host(server)}")) +
                     listOf("-p", port(b.optString("port", "53")).toString(), h, type)
@@ -138,7 +138,7 @@ object NetworkCore {
             val pair = line.split('=', limit = 2)
             if (pair.size == 2 && pair[0] in setOf("DNS", "Connect", "TLS", "FirstByte", "Total", "Status", "Download", "Upload"))
                 pair[1].toDoubleOrNull()?.takeIf { it.isFinite() }?.let { put(pair[0], it) }
-            if (line.startsWith("Expire date:")) put("certExpiry", line.substringAfter(':').trim())
+            if (line.startsWith("Data de validade:")) put("certExpiry", line.substringAfter(':').trim())
         }
     }
 
@@ -149,5 +149,5 @@ object NetworkCore {
             .apply { if (j.has("error")) put("error", j.getString("error")) }
     }
 
-    fun pingDenied(text: String) = listOf("operation not permitted", "permission denied", "socket: permission", "cannot create socket", "can't create raw socket").any { it in text.lowercase() }
+    fun pingDenied(text: String) = listOf("operação não permitida", "permission denied", "socket: permission", "não foi possível criar o socket", "não foi possível criar o socket bruto").any { it in text.lowercase() }
 }

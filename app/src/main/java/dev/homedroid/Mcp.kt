@@ -55,30 +55,30 @@ class Mcp(
     // --- the MCP endpoints ------------------------------------------------------------------
 
     fun handle(r: Request): Response {
-        if (!cfg.mcpEnabled) return Response.error(404, "The MCP server is off; turn it on in the dashboard")
+        if (!cfg.mcpEnabled) return Response.error(404, "O servidor MCP está desligado; ligue-o no painel")
         // The origin checks alone (GET needs no custom header): stops DNS rebinding and other sites.
-        if (!AuthSecurity.browserAllowed("GET", r.headers)) return Response.error(403, "Cross-origin requests are not allowed")
-        val given = AuthSecurity.bearer(r.headers) ?: return unauthorized("Send the MCP token as: Authorization: Bearer <token>")
+        if (!AuthSecurity.browserAllowed("GET", r.headers)) return Response.error(403, "Solicitações de outra origem não são permitidas")
+        val given = AuthSecurity.bearer(r.headers) ?: return unauthorized("Envie o token MCP como: Authorization: Bearer <token>")
         val result = guard.password(r.client) { McpCore.tokenMatches(given, cfg.mcpToken) }
         if (!result.accepted) {
-            return if (result.retrySeconds > 0) Response.json(JSONObject().put("error", "Too many wrong tokens; try again in ${result.retrySeconds} seconds"),
+            return if (result.retrySeconds > 0) Response.json(JSONObject().put("error", "Tokens errados demais; tente de novo em ${result.retrySeconds} segundos"),
                 429, mapOf("Retry-After" to result.retrySeconds.toString()))
-            else unauthorized("Wrong MCP token")
+            else unauthorized("Token MCP errado")
         }
-        r.headers["mcp-protocol-version"]?.let { if (it !in McpCore.VERSIONS) return Response.error(400, "Unsupported MCP protocol version $it") }
+        r.headers["mcp-protocol-version"]?.let { if (it !in McpCore.VERSIONS) return Response.error(400, "Versão de protocolo MCP não suportada $it") }
         return when {
             r.path == "/mcp" && r.method == "POST" -> reply(server(r.client).handle(String(r.body, Charsets.UTF_8)))
             r.path == "/mcp" -> Response(405, ByteArray(0), headers = mapOf("Allow" to "POST"))
             r.path == "/mcp/sse" && r.method == "GET" -> openStream(given)
             r.path == "/mcp/messages" && r.method == "POST" -> {
                 val s = sessions[r.query["sessionId"].orEmpty()]?.takeIf { McpCore.tokenMatches(given, it.token) }
-                    ?: return Response.error(404, "No such session; open /mcp/sse again")
+                    ?: return Response.error(404, "Sessão não encontrada; abra /mcp/sse de novo")
                 server(r.client).handle(String(r.body, Charsets.UTF_8))?.let {
-                    if (!s.queue.offer(it, 5, TimeUnit.SECONDS)) return Response.error(503, "The event stream isn't being read")
+                    if (!s.queue.offer(it, 5, TimeUnit.SECONDS)) return Response.error(503, "O fluxo de eventos não está sendo lido")
                 }
                 Response(202, ByteArray(0), "text/plain")
             }
-            else -> Response.error(404, "Use POST /mcp, or GET /mcp/sse for the older SSE transport")
+            else -> Response.error(404, "Use POST /mcp, ou GET /mcp/sse para o transporte SSE mais antigo")
         }
     }
 
@@ -96,7 +96,7 @@ class Mcp(
 
     /** The legacy SSE stream: an "endpoint" event, then answers as "message" events, with keep-alives. */
     private fun openStream(token: String): Response {
-        if (sessions.size >= MAX_STREAMS) return Response.error(429, "Too many open MCP streams")
+        if (sessions.size >= MAX_STREAMS) return Response.error(429, "Fluxos MCP abertos demais")
         val id = ByteArray(16).also(rnd::nextBytes).joinToString("") { "%02x".format(it) }
         val session = Session(token)
         sessions[id] = session
@@ -123,13 +123,13 @@ class Mcp(
         return when {
             seg == listOf("settings") && r.method == "GET" -> Response.json(settings())
             seg == listOf("settings") && r.method == "POST" -> {
-                for (k in listOf("enabled", "allowWrite")) if (body.has(k) && body.opt(k) !is Boolean) return Response.error(400, "$k must be true or false")
+                for (k in listOf("enabled", "allowWrite")) if (body.has(k) && body.opt(k) !is Boolean) return Response.error(400, "$k deve ser true ou false")
                 if (body.has("enabled")) cfg.mcpEnabled = body.getBoolean("enabled")
                 if (body.has("allowWrite")) cfg.mcpAllowWrite = body.getBoolean("allowWrite")
                 Response.json(settings())
             }
             // The token is for this dashboard's user, not for other phones in the cluster.
-            seg == listOf("token") && fromPeer -> Response.error(403, "Only this phone's dashboard can see its MCP token")
+            seg == listOf("token") && fromPeer -> Response.error(403, "Só o painel deste celular pode ver o token MCP dele")
             seg == listOf("token") && r.method == "GET" -> Response.json(JSONObject().put("token", cfg.mcpToken))
             seg == listOf("token") && r.method == "POST" -> {
                 cfg.mcpToken = McpCore.newToken()
@@ -141,20 +141,20 @@ class Mcp(
             seg == listOf("agent", "pending") && r.method == "GET" ->
                 Response.json(JSONObject().put("pending", JSONArray().apply { pendingList().forEach { put(it.json()) } }))
             seg == listOf("agent", "approve") && r.method == "POST" -> {
-                val p = takePending(body.optString("id")) ?: return Response.error(404, "That action is gone; ask the agent again")
+                val p = takePending(body.optString("id")) ?: return Response.error(404, "Essa ação não existe mais; peça ao agente de novo")
                 try {
                     Response.json(JSONObject().put("ok", true).put("id", p.id).put("name", p.tool.name)
                         .put("result", runTool(p.tool, p.args, r.client, "agent (approved)")))
                 } catch (e: Exception) {
-                    Response.json(JSONObject().put("ok", false).put("id", p.id).put("name", p.tool.name).put("error", e.message ?: "Failed"))
+                    Response.json(JSONObject().put("ok", false).put("id", p.id).put("name", p.tool.name).put("error", e.message ?: "Falhou"))
                 }
             }
             seg == listOf("agent", "reject") && r.method == "POST" -> {
-                val p = takePending(body.optString("id")) ?: return Response.error(404, "That action is gone")
-                record(r.client, "agent", p.tool.name, p.args, "rejected by the user")
+                val p = takePending(body.optString("id")) ?: return Response.error(404, "Essa ação não existe mais")
+                record(r.client, "agent", p.tool.name, p.args, "rejeitado pelo usuário")
                 Response.ok()
             }
-            else -> Response.error(404, "No such MCP endpoint")
+            else -> Response.error(404, "Endpoint MCP não encontrado")
         }
     }
 
@@ -188,7 +188,7 @@ class Mcp(
             val o = JSONObject(call("GET", "/api/services/${a.getString("name")}/logs"))
             val lines = o.optJSONArray("lines") ?: JSONArray()
             val n = a.optInt("lines", 50)
-            (maxOf(0, lines.length() - n) until lines.length()).joinToString("\n") { lines.getString(it) }.ifEmpty { "(no output yet)" }
+            (maxOf(0, lines.length() - n) until lines.length()).joinToString("\n") { lines.getString(it) }.ifEmpty { "(sem saída ainda)" }
         }
         "restart_service" -> call("POST", "/api/services/${a.getString("name")}/restart").let { "Restarted ${a.getString("name")}" }
         "list_modules" -> {
@@ -205,7 +205,7 @@ class Mcp(
             }.toString()
         }
         "list_deployments" -> call("GET", "/api/deploys")
-        "redeploy" -> call("POST", "/api/deploys/${a.getString("id")}/redeploy").let { "Redeploying ${a.getString("id")}; check list_deployments for progress" }
+        "redeploy" -> call("POST", "/api/deploys/${a.getString("id")}/redeploy").let { "Republicando ${a.getString("id")}; veja list_deployments para o progresso" }
         "list_files" -> {
             val root = a.optString("root")
             if (root.isEmpty()) call("GET", "/api/files") else call("GET", "/api/files/$root", mapOf("path" to a.optString("path")))
@@ -221,15 +221,15 @@ class Mcp(
         val bytes = body?.toString()?.toByteArray() ?: ByteArray(0)
         val res = api(Request(method, path, query, mapOf("host" to "localhost"), ByteArrayInputStream(bytes), bytes.size.toLong(), "mcp"))
         val text = res.stream?.let { s -> ByteArrayOutputStream().also(s).toString("UTF-8") } ?: String(res.body, Charsets.UTF_8)
-        if (res.status >= 400) throw McpCore.ToolError(try { JSONObject(text).optString("error") } catch (_: Exception) { "" }.ifEmpty { "Failed (HTTP ${res.status})" })
+        if (res.status >= 400) throw McpCore.ToolError(try { JSONObject(text).optString("error") } catch (_: Exception) { "" }.ifEmpty { "Falhou (HTTP ${res.status})" })
         return text
     }
 
     /** The start of a text file, with the file browser's rules for what is inside a location. */
     private fun readText(rootId: String, path: String, max: Int): String {
         val root = files.roots().firstOrNull { it.id == rootId } ?: throw McpCore.ToolError("No location $rootId; see list_files")
-        val f = files.resolve(root, path, follow = true) ?: throw McpCore.ToolError("That path is outside ${root.label}")
-        if (!f.isFile) throw McpCore.ToolError("No file $path")
+        val f = files.resolve(root, path, follow = true) ?: throw McpCore.ToolError("Esse caminho está fora de ${root.label}")
+        if (!f.isFile) throw McpCore.ToolError("Arquivo $path não encontrado")
         val bytes = f.inputStream().use { input ->
             val buf = ByteArray(minOf(max.toLong(), f.length()).toInt())
             var n = 0
@@ -238,17 +238,17 @@ class Mcp(
         }
         if (bytes.contains(0)) throw McpCore.ToolError("$path looks like a binary file")
         val text = String(bytes, Charsets.UTF_8)
-        return if (f.length() > bytes.size) "$text\n[showing the first ${bytes.size} of ${f.length()} bytes]" else text
+        return if (f.length() > bytes.size) "$text\n[mostrando os primeiros ${bytes.size} de ${f.length()} bytes]" else text
     }
 
     private fun wake(device: String): String {
-        if (!cfg.wolEnabled) throw McpCore.ToolError("Wake on LAN is off; turn it on in Modules")
+        if (!cfg.wolEnabled) throw McpCore.ToolError("O Wake on LAN está desligado; ligue-o em Módulos")
         val list = try { JSONArray(File(ctx.filesDir, "wol.json").readText()) } catch (_: Exception) { JSONArray() }
         val d = (0 until list.length()).map { list.getJSONObject(it) }
             .firstOrNull { it.optString("id") == device || it.optString("name").equals(device.trim(), ignoreCase = true) }
-            ?: throw McpCore.ToolError("No saved device called $device")
+            ?: throw McpCore.ToolError("Nenhum aparelho salvo chamado $device")
         call("POST", "/api/wol/wake", body = JSONObject().put("id", d.getString("id")))
-        return "Sent the wake packet to ${d.optString("name")} (${d.optString("mac")})"
+        return "Enviou o pacote de despertar para ${d.optString("name")} (${d.optString("mac")})"
     }
 
     private fun networkInfo(): JSONObject {
@@ -289,13 +289,13 @@ class Mcp(
 
     private fun agent(body: JSONObject, remote: String): Response {
         val message = body.optString("message").trim()
-        if (message.isEmpty() || message.length > 8000) return Response.error(400, "Write a message (up to 8000 characters)")
+        if (message.isEmpty() || message.length > 8000) return Response.error(400, "Escreva uma mensagem (até 8000 caracteres)")
         val models = ai.models()
         val model = body.optString("model").ifEmpty { if (models.length() > 0) models.getJSONObject(0).getString("id") else "" }
-        if (model.isEmpty()) return Response.error(409, "Set up a model in AI first: one on this phone or a cloud service")
+        if (model.isEmpty()) return Response.error(409, "Configure um modelo em IA primeiro: um neste celular ou um serviço na nuvem")
         val target = try { ai.target(model) } catch (e: IllegalArgumentException) {
-            return Response.error(404, e.message ?: "Unknown model")
-        } catch (e: IllegalStateException) { return Response.error(503, e.message ?: "The model isn't available") }
+            return Response.error(404, e.message ?: "Modelo desconhecido")
+        } catch (e: IllegalStateException) { return Response.error(503, e.message ?: "O modelo não está disponível") }
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", AGENT_PROMPT))
         body.optJSONArray("history")?.let { h ->
             for (i in maxOf(0, h.length() - 20) until h.length()) {
@@ -317,7 +317,7 @@ class Mcp(
                 queue = { tool, args -> addPending(tool, args) },
             )
         } catch (e: Exception) {
-            return Response.error(502, e.message ?: "The model failed")
+            return Response.error(502, e.message ?: "O modelo falhou")
         }
         return Response.json(out.put("model", target.id).put("where", if (target.local) "local" else "cloud")
             .put("pending", JSONArray().apply { pendingList().forEach { put(it.json()) } }))
@@ -345,8 +345,8 @@ class Mcp(
         private const val MAX_PENDING = 20
         private const val PENDING_MS = 3600_000L
         private const val AUDIT_BYTES = 512 * 1024L
-        private const val AGENT_PROMPT = "You are the assistant of Homedroid, a home server running on an Android phone. " +
-            "Use the tools to look things up instead of guessing, and keep answers short. Tools that change something " +
-            "(restarts, redeploys, wake on LAN) only run after the user approves them in the dashboard: say what you queued."
+        private const val AGENT_PROMPT = "Você é o assistente do Nuvora, um servidor doméstico rodando em um celular Android. Responda em português. " +
+            "Use as ferramentas para consultar em vez de chutar, e mantenha as respostas curtas. Ferramentas que mudam algo " +
+            "(reinicializações, republicações, wake on LAN) só rodam depois que o usuário aprovar no painel: diga o que você enfileirou."
     }
 }

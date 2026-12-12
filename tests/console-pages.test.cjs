@@ -36,14 +36,14 @@ test('firewall: deny wins, allow lists, loopback and lock-out', () => {
   assert.equal(lb([]), false);
   assert.equal(lb([{action: 'allow', cidr: '192.168.0.0/16', scope: 'all'}, {action: 'allow', cidr: '127.0.0.1', scope: 'dashboard'}]), false);
   assert.equal(lb([{action: 'allow', cidr: 'bad', scope: 'all'}]), false);
-  const p = H.fwProblems([{action: 'allow', cidr: 'bad', scope: 'all'}], '192.168.1.23'); assert.equal(p.valid, false); assert.match(p.errors[0], /Enter an address/); assert.equal(p.lockout, false);
+  const p = H.fwProblems([{action: 'allow', cidr: 'bad', scope: 'all'}], '192.168.1.23'); assert.equal(p.valid, false); assert.match(p.errors[0], /Informe um endereço/); assert.equal(p.lockout, false);
   assert.deepEqual(JSON.parse(JSON.stringify(H.fwBody([{action: 'allow', cidr: ' 1.2.3.4 ', note: ' x '}]))), {rules: [{action: 'allow', cidr: '1.2.3.4', scope: 'all', note: 'x'}]});
 });
 test('domains: targets, labels and the request body', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(H.makeTarget('static', '/blog/'))), {type: 'static', path: 'blog'});
   assert.deepEqual(JSON.parse(JSON.stringify(H.makeTarget('port', '3000'))), {type: 'port', port: 3000});
-  assert.equal(H.targetLabel({type: 'deploy', id: 'x'}, [{id: 'x', name: 'My X', port: 3000}]), 'Deployment My X (port 3000)');
-  assert.match(H.targetLabel({type: 'deploy', id: 'gone'}), /missing/);
+  assert.equal(H.targetLabel({type: 'deploy', id: 'x'}, [{id: 'x', name: 'My X', port: 3000}]), 'Implantação My X (porta 3000)');
+  assert.match(H.targetLabel({type: 'deploy', id: 'gone'}), /ausente|não encontrada|missing/);
   const body = H.domainBody({host: ' Blog.Example.com ', target: {type: 'port', port: 1}, headers: [{k: 'X-A', v: '1'}, {k: '-Server', v: 'ignored'}, {k: ' ', v: 'x'}], routes: [{path: '/api', target: {type: 'port', port: 2}, strip: 1}, {path: '', target: null}]});
   assert.equal(body.host, 'blog.example.com'); assert.deepEqual(JSON.parse(JSON.stringify(body.headers)), {'X-A': '1', '-Server': ''}); assert.equal(body.routes.length, 1); assert.equal(body.routes[0].strip, true);
   assert.equal(H.verifyUrl({host: 'a.b', token: 't'}), 'http://a.b/.well-known/homedroid-verify/t');
@@ -54,7 +54,7 @@ test('ddns bodies keep a blank token and name entries', () => {
 });
 test('deployments: env, steps, balancing, hooks and workflow', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(H.envToMap('A=1\nB=***\n=x\nC = two=2'))), {A: '1', C: 'two=2'});
-  assert.deepEqual(JSON.parse(JSON.stringify(H.stepsClean([{name: '', run: ' npm test '}, {name: 'x', run: ''}]))), [{name: 'Step 1', run: 'npm test'}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.stepsClean([{name: '', run: ' npm test '}, {name: 'x', run: ''}]))), [{name: 'Passo 1', run: 'npm test'}]);
   assert.equal(H.balanceBody({on: false}), null); assert.deepEqual(JSON.parse(JSON.stringify(H.balanceBody({on: true, port: '9000', policy: '', healthUri: '', interval: ''}))), {port: 9000, policy: 'round_robin', healthUri: '/', interval: 10});
   assert.equal(H.hookOrigin({protocol: 'http:', port: '8800', origin: 'http://me:8800'}, null), 'http://me:8800'); assert.equal(H.hookOrigin({protocol: 'http:', port: '8800'}, '10.0.0.2'), 'http://10.0.0.2:8800');
   const y = H.ghActionsYaml({source: 'git', branch: 'main', hooks: {deploy: '/hooks/deploy/x', artifact: '/hooks/deploy/x/artifact'}}, 'https://h.example');
@@ -86,9 +86,9 @@ test('macropads: key capture, validation, moving and resizing', () => {
   const deck = JSON.parse(JSON.stringify(require('./dashboard-mock/extras.cjs').starterDeck()));
   assert.deepEqual(JSON.parse(JSON.stringify(H.macroProblems(deck))), []);
   const bad = JSON.parse(JSON.stringify(deck)); bad.profiles[0].pages[0].buttons[0].action = {kind: 'hotkey', keys: ['ctrl', 'ctrl']}; bad.profiles[0].pages[0].buttons[1].col = bad.profiles[0].pages[0].buttons[0].col; bad.profiles[0].pages[0].buttons[1].row = 0;
-  const p = H.macroProblems(bad); assert.ok(p.some(x => /different keys/.test(x))); assert.ok(p.some(x => /share a cell/.test(x)));
-  const link = JSON.parse(JSON.stringify(deck)); link.profiles[0].pages[0].buttons[2].action = {kind: 'page', page: 'nope'}; assert.ok(H.macroProblems(link).some(x => /page link/.test(x)));
-  assert.match(H.mpActionError({kind: 'http', method: 'GET', url: 'ftp://x'}), /http or https/); assert.equal(H.mpActionError({kind: 'sequence', steps: [{kind: 'page', page: 'x'}]}).includes('desktop actions only'), true);
+  const p = H.macroProblems(bad); assert.ok(p.some(x => /teclas diferentes/.test(x))); assert.ok(p.some(x => /compartilham uma célula/.test(x)));
+  const link = JSON.parse(JSON.stringify(deck)); link.profiles[0].pages[0].buttons[2].action = {kind: 'page', page: 'nope'}; assert.ok(H.macroProblems(link).some(x => /link de página|vínculo de página/.test(x)));
+  assert.match(H.mpActionError({kind: 'http', method: 'GET', url: 'ftp://x'}), /http ou https/); assert.equal(H.mpActionError({kind: 'sequence', steps: [{kind: 'page', page: 'x'}]}).includes('ações do desktop'), true);
   const page = {buttons: [{id: 'a', row: 0, col: 0}, {id: 'b', row: 0, col: 1}]};
   H.mpMoveKey(page, 'a', 0, 1); assert.deepEqual(page.buttons.map(x => [x.id, x.col]), [['a', 1], ['b', 0]]); H.mpMoveKey(page, 'a', 2, 2); assert.equal(page.buttons[0].row, 2);
   const prof = {rows: 3, cols: 3, pages: [{buttons: [{id: 'a', row: 2, col: 2}, {id: 'b', row: 0, col: 0}]}]};
@@ -134,7 +134,7 @@ test('mock: domains, logs, ddns and firewall', async t => {
   const r = await mock(t), d = (await r('domains')).data;
   assert.equal(d.domains.length, 2); assert.equal((await r('domains', 'POST', {host: 'x', target: {type: 'port', port: 3000}})).status, 400);
   assert.equal((await r('domains', 'POST', {host: 'blog.example.com', target: {type: 'port', port: 3000}})).status, 409);
-  const rej = await r('domains', 'POST', {host: 'rejected.example.com', target: {type: 'port', port: 3000}}); assert.equal(rej.status, 409); assert.match(rej.data.error, /Caddy rejected/);
+  const rej = await r('domains', 'POST', {host: 'rejected.example.com', target: {type: 'port', port: 3000}}); assert.equal(rej.status, 409); assert.match(rej.data.error, /O Caddy rejeitou/);
   const added = await r('domains', 'POST', {host: 'new.example.com', target: {type: 'static', path: 'blog'}, routes: [{path: '/api', target: {type: 'port', port: 3100}, strip: true}]}); assert.equal(added.status, 200); assert.equal(added.data.verified, false);
   assert.equal((await r(`domains/${added.data.id}/verify`, 'POST')).data.verified, false); assert.equal((await r(`domains/${added.data.id}/verify`, 'POST')).data.verified, true);
   const logs = (await r('domains/logs?status=5xx&limit=10')).data.entries; assert.ok(logs.length && logs.every(e => e.status >= 500));
@@ -174,7 +174,7 @@ test('mock: deployment settings, hooks, uploads and pipelines', async t => {
 test('mock: MacroPads deck, validation, press and pairing', async t => {
   const r = await mock(t), deck = (await r('macropads')).data; assert.ok(deck.computers.length); assert.equal(deck.version, 2);
   const {computers, ...model} = deck; model.profiles[0].pages[0].buttons[0].action = {kind: 'media', key: 'nope'};
-  const bad = await r('macropads', 'PUT', model); assert.equal(bad.status, 400); assert.match(bad.data.error, /media key/);
+  const bad = await r('macropads', 'PUT', model); assert.equal(bad.status, 400); assert.match(bad.data.error, /tecla de mídia/);
   model.profiles[0].pages[0].buttons[0].action = {kind: 'media', key: 'next'}; assert.equal((await r('macropads', 'PUT', model)).status, 200);
   const press = b => r('macropads/press', 'POST', {profile: 'p-default', page: 'pg-1', button: b});
   assert.equal((await press('b-1')).status, 200); assert.equal((await press('b-15')).status, 409); assert.equal((await press('zzz')).status, 409);
@@ -190,12 +190,12 @@ test('macropads look: validation mirrors the phone, themes are valid, cascade re
   for (const t of themes) assert.deepEqual(clone(H.mpLookProblems(t.look, t.id)), [], t.id);
   // The dashboard and the phone ship the same themes.
   const kotlin = fs.readFileSync('app/src/main/java/dev/homedroid/MacroLookCore.kt', 'utf8');
-  assert.deepEqual([...kotlin.matchAll(/theme\("(\w+)", "(\w+)"/g)].map(m => m[1]), themes.map(t => t.id));
+  assert.deepEqual([...kotlin.matchAll(/theme\("(\w+)", "[^"]+"/g)].map(m => m[1]), themes.map(t => t.id));
   const bad = (look, re) => assert.ok(clone(H.mpLookProblems(look, 'x')).some(m => re.test(m)), JSON.stringify(look));
-  bad({bg: {type: 'video'}}, /use color/); bad({bg: {type: 'gradient'}}, /gradient needs/); bad({bg: {type: 'image'}}, /choose an image/); bad({bg: {angle: 50}}, /steps of 45/);
-  bad({bg: {blur: 26}}, /0 to 25/); bad({bg: {dim: 91}}, /0 to 90/); bad({bg: {color: 'red'}}, /colour like/); bad({bg: {colors: ['#000000']}}, /2 or 3/); bad({bg: {image: '../x'}}, /uploaded file/);
-  bad({font: {family: 'comic'}}, /use system/); bad({font: {family: 'custom'}}, /upload a font/); bad({font: {weight: 450}}, /steps of 100/); bad({font: {scale: 49}}, /50 to 200/); bad({font: {upper: 'yes'}}, /on or off/);
-  bad({key: {radius: 41}}, /0 to 40/); bad({key: {gap: -1}}, /0 to 24/); bad({key: {border: 7}}, /0 to 6/); bad({icon: {size: 15}}, /16 to 64/); bad({icon: {tint: 'blue'}}, /colour like/); bad({nope: {}}, /unknown look section/); bad({key: {nope: 1}}, /not an option/);
+  bad({bg: {type: 'video'}}, /use color, gradient, image, oled/); bad({bg: {type: 'gradient'}}, /degradê precisa/); bad({bg: {type: 'image'}}, /escolha uma imagem/); bad({bg: {angle: 50}}, /em passos de 45/);
+  bad({bg: {blur: 26}}, /use de 0 a 25/); bad({bg: {dim: 91}}, /use de 0 a 90/); bad({bg: {color: 'red'}}, /use uma cor como/); bad({bg: {colors: ['#000000']}}, /use 2 ou 3 cores/); bad({bg: {image: '../x'}}, /arquivo enviado/);
+  bad({font: {family: 'comic'}}, /use system, sans, serif/); bad({font: {family: 'custom'}}, /envie um arquivo de fonte/); bad({font: {weight: 450}}, /em passos de 100/); bad({font: {scale: 49}}, /use de 50 a 200/); bad({font: {upper: 'yes'}}, /use ligado ou desligado/);
+  bad({key: {radius: 41}}, /use de 0 a 40/); bad({key: {gap: -1}}, /use de 0 a 24/); bad({key: {border: 7}}, /use de 0 a 6/); bad({icon: {size: 15}}, /use de 16 a 64/); bad({icon: {tint: 'blue'}}, /use uma cor como/); bad({nope: {}}, /seção de visual desconhecida/); bad({key: {nope: 1}}, /não é uma opção/);
   assert.deepEqual(clone(H.mpLookProblems({bg: {type: 'image', image: 'a-0123456789abcdef', blur: 25, dim: 90}, font: {family: 'custom', custom: 'a-0123456789abcdef', weight: 900}}, 'x')), []);
   const r = clone(H.mpLookResolve({key: {radius: 4, gap: 10}, font: {scale: 120, color: '#FF0000'}}, {key: {radius: 30}}, {font: {color: null, upper: true}}));
   assert.equal(r.key.radius, 30); assert.equal(r.key.gap, 10); assert.equal(r.font.color, '#FF0000'); assert.equal(r.font.upper, true); assert.deepEqual(r.icon, {});
@@ -213,11 +213,11 @@ test('macropads look: deck problems cover looks on every level and per-key field
   assert.equal(deck.version, 2); assert.ok(deck.look && deck.profiles[1].look); assert.deepEqual(clone(H.macroProblems(deck)), []);
   assert.deepEqual(clone(H.macroProblems({...deck, version: 1})), []); assert.ok(H.macroProblems({...deck, version: 3}).length);
   const probs = d => clone(H.macroProblems(d)), mod = fn => { const d = clone(deck); fn(d); return probs(d); };
-  assert.ok(mod(d => { d.look.key.radius = 99; }).some(x => /deck look/.test(x)));
-  assert.ok(mod(d => { d.profiles[0].look = {font: {weight: 1}}; }).some(x => /Profile "Everyday" look/.test(x)));
-  assert.ok(mod(d => { d.profiles[0].pages[0].look = {bg: {type: 'gradient'}}; }).some(x => /page "Main" look/.test(x)));
+  assert.ok(mod(d => { d.look.key.radius = 99; }).some(x => /Visual do deck/.test(x)));
+  assert.ok(mod(d => { d.profiles[0].look = {font: {weight: 1}}; }).some(x => /Perfil "Dia a dia", visual/.test(x)));
+  assert.ok(mod(d => { d.profiles[0].pages[0].look = {bg: {type: 'gradient'}}; }).some(x => /página "Principal", visual/.test(x)));
   const keyProblem = (f, v) => mod(d => { d.profiles[0].pages[0].buttons[0][f] = v; });
-  assert.ok(keyProblem('textSize', 5).some(x => /label size/.test(x))); assert.ok(keyProblem('align', 'top').some(x => /align/.test(x))); assert.ok(keyProblem('image', 'nope').some(x => /image icon/.test(x)));
+  assert.ok(keyProblem('textSize', 5).some(x => /tamanho do rótulo/.test(x))); assert.ok(keyProblem('align', 'top').some(x => /align é center/.test(x))); assert.ok(keyProblem('image', 'nope').some(x => /ícone de imagem/.test(x)));
   assert.deepEqual(keyProblem('textSize', 40), []); assert.deepEqual(keyProblem('align', 'end'), []); assert.deepEqual(keyProblem('image', 'a-0123456789ab'), []);
 });
 test('mock: MacroPads look, themes and uploaded images and fonts', async t => {

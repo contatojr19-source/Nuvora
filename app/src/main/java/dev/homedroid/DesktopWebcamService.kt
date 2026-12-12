@@ -87,16 +87,16 @@ class DesktopWebcamService : Service() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { stopSelf(); return }
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("desktop-webcam", "Desktop webcam", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel("desktop-webcam", "Webcam do computador", NotificationManager.IMPORTANCE_LOW))
             val open = PendingIntent.getActivity(this, 20, Intent(this, MacroPadActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val stop = PendingIntent.getService(this, 21, Intent(this, DesktopWebcamService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
             val notification = Notification.Builder(this, "desktop-webcam").setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("Desktop webcam ready").setContentText("Paired computers can request the camera")
-                .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, "Stop webcam", stop).build()).build()
+                .setContentTitle("Webcam do computador pronta").setContentText("Computadores pareados podem solicitar a câmera")
+                .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, "Parar a webcam", stop).build()).build()
             if (Build.VERSION.SDK_INT >= 30) startForeground(8, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
             else startForeground(8, notification)
             instance = this
-        } catch (e: Exception) { Jobs.line("Desktop webcam could not start: ${e.message}"); stopSelf() }
+        } catch (e: Exception) { Jobs.line("A webcam do computador não conseguiu iniciar: ${e.message}"); stopSelf() }
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "stop") stopSelf()
@@ -105,20 +105,20 @@ class DesktopWebcamService : Service() {
     fun revoke(computer: String) { current?.takeIf { it.computer == computer }?.let(::finish) }
     fun stopStream() { current?.let(::finish) }
     fun stream(computer: String, query: Map<String, String>, authorized: () -> Boolean): Response {
-        fun number(key: String, default: Int, range: IntRange): Int = (query[key]?.let { it.toIntOrNull() ?: throw IllegalArgumentException("Invalid $key") } ?: default)
-            .also { require(it in range) { "Invalid $key" } }
+        fun number(key: String, default: Int, range: IntRange): Int = (query[key]?.let { it.toIntOrNull() ?: throw IllegalArgumentException("$key inválido") } ?: default)
+            .also { require(it in range) { "$key inválido" } }
         val width = number("width", 1280, 1..8192); val height = number("height", 720, 1..8192)
         val fps = number("fps", 30, 1..120); val quality = number("quality", 80, 1..100)
         val capture = synchronized(this) {
-            if (stopping) return Response.error(409, "Desktop webcam is stopping")
-            if (current != null) return Response.error(409, "One webcam stream is already running")
+            if (stopping) return Response.error(409, "A webcam do computador está parando")
+            if (current != null) return Response.error(409, "Uma transmissão de webcam já está em andamento")
             val c = Capture(computer)
-            if (!CameraOwnership.acquire(c)) return Response.error(409, "IPCam is using the camera; stop its live view, recording, monitoring and torch first")
+            if (!CameraOwnership.acquire(c)) return Response.error(409, "A IPCam está usando a câmera; pare a visualização ao vivo, a gravação, o monitoramento e a lanterna dela primeiro")
             current = c; c
         }
         handler.post { runCatching { open(capture, query["camera"] ?: "back", width, height, fps, quality) }
-            .onFailure { fail(capture, it.message ?: "Could not open camera") } }
-        val error = try { capture.ready.get(8, TimeUnit.SECONDS) } catch (_: Exception) { "Camera did not produce a frame; check camera privacy and permissions" }
+            .onFailure { fail(capture, it.message ?: "Não foi possível abrir a câmera") } }
+        val error = try { capture.ready.get(8, TimeUnit.SECONDS) } catch (_: Exception) { "A câmera não produziu um quadro; veja a privacidade e as permissões da câmera" }
         if (error != null) { finish(capture); return Response.error(409, error) }
         fun valid() = capture.active && !stopping && authorized()
         return Response(200, byteArrayOf(), "multipart/x-mixed-replace; boundary=hdframe", streamAuthorized = ::valid,
@@ -148,7 +148,7 @@ class DesktopWebcamService : Service() {
         val description = DesktopCameraControls.describe(id, characteristics)
         val usable = description.getJSONArray("sizes")
         val sizes = (0 until usable.length()).map { usable.getJSONArray(it).let { s -> android.util.Size(s.getInt(0), s.getInt(1)) } }
-        val size = sizes.minByOrNull { abs(it.width - width).toLong() + abs(it.height - height) } ?: error("No supported camera sizes")
+        val size = sizes.minByOrNull { abs(it.width - width).toLong() + abs(it.height - height) } ?: error("Nenhum tamanho de câmera suportado")
         val range = characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES).orEmpty()
             .minByOrNull { abs(it.upper - fps) * 100 + abs(it.lower - fps) } ?: Range(15, 30)
         if (c.settings.length() == 0) c.settings = DesktopCameraCore.defaults(description)
@@ -177,11 +177,11 @@ class DesktopWebcamService : Service() {
                                         c.ready.complete(null)
                                         c.pending?.complete(Response.json(JSONObject().put("ok", true).put("settings", JSONObject(c.settings.toString())))); c.pending = null
                                     }
-                                } catch (e: Exception) { handler.post { fail(c, e.message ?: "JPEG encoding failed") } }
+                                } catch (e: Exception) { handler.post { fail(c, e.message ?: "A codificação JPEG falhou") } }
                                 finally { encoding = false }
                             }
                         }
-                    }.onFailure { fail(c, it.message ?: "JPEG encoding failed") }
+                    }.onFailure { fail(c, it.message ?: "A codificação JPEG falhou") }
                 }
             }
         }, handler)
@@ -202,14 +202,14 @@ class DesktopWebcamService : Service() {
                                     DesktopCameraControls.apply(this, characteristics, c.settings)
                                 }
                                 session.setRepeatingRequest(c.builder!!.build(), null, handler)
-                            }.onFailure { fail(c, it.message ?: "Capture request failed") }
+                            }.onFailure { fail(c, it.message ?: "A solicitação de captura falhou") }
                         }
-                        override fun onConfigureFailed(session: CameraCaptureSession) { session.close(); if (c.generation == generation) fail(c, "Camera configuration is unsupported") }
+                        override fun onConfigureFailed(session: CameraCaptureSession) { session.close(); if (c.generation == generation) fail(c, "A configuração da câmera não é suportada") }
                     }, handler)
-                } catch (e: Exception) { fail(c, e.message ?: "Camera configuration failed") }
+                } catch (e: Exception) { fail(c, e.message ?: "A configuração da câmera falhou") }
             }
-            override fun onDisconnected(camera: CameraDevice) { camera.close(); if (c.generation == generation) fail(c, "Camera disconnected") }
-            override fun onError(camera: CameraDevice, error: Int) { camera.close(); if (c.generation == generation) fail(c, "Camera unavailable ($error)") }
+            override fun onDisconnected(camera: CameraDevice) { camera.close(); if (c.generation == generation) fail(c, "Câmera desconectada") }
+            override fun onError(camera: CameraDevice, error: Int) { camera.close(); if (c.generation == generation) fail(c, "Câmera indisponível ($error)") }
         }, handler)
     }
     private fun resolveCamera(requested: String): String {
@@ -217,7 +217,7 @@ class DesktopWebcamService : Service() {
         return if (requested in setOf("front", "back")) manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
                 if (requested == "front") CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
-        } ?: throw IllegalArgumentException("No $requested camera") else requested.also { require(it in manager.cameraIdList) { "Unknown camera" } }
+        } ?: throw IllegalArgumentException("Nenhuma câmera $requested") else requested.also { require(it in manager.cameraIdList) { "Câmera desconhecida" } }
     }
     /** A frame's pixels as NV21 after rotate/mirror/flip, so preview and virtual output are identical. */
     private class Nv21(val data: ByteArray, val width: Int, val height: Int)
@@ -266,12 +266,12 @@ class DesktopWebcamService : Service() {
     @Volatile private var encoding = false
 
     fun control(computer: String, body: JSONObject): Response {
-        val c = current?.takeIf { it.active && it.computer == computer } ?: return Response.error(409, "This computer has no active webcam stream")
+        val c = current?.takeIf { it.active && it.computer == computer } ?: return Response.error(409, "Este computador não tem transmissão de webcam ativa")
         val result = CompletableFuture<Response>()
         handler.post {
-            if (!c.active || c.pending != null) { result.complete(Response.error(409, "Camera is stopping or reconfiguring")); return@post }
+            if (!c.active || c.pending != null) { result.complete(Response.error(409, "A câmera está parando ou reconfigurando")); return@post }
             try {
-                if (body.has("camera")) require(body.get("camera") is String) { "camera must be an id, front or back" }
+                if (body.has("camera")) require(body.get("camera") is String) { "camera deve ser um id, front ou back" }
                 val id = resolveCamera(if (body.has("camera")) body.getString("camera") else c.settings.getString("camera"))
                 val description = DesktopCameraControls.describe(id, getSystemService(CameraManager::class.java).getCameraCharacteristics(id))
                 val next = DesktopCameraCore.merge(c.settings, body, description)
@@ -280,15 +280,15 @@ class DesktopWebcamService : Service() {
                     closePipeline(c); c.settings = next; c.pending = result
                     open(c, id, next.getInt("width"), next.getInt("height"), next.getInt("fps"), next.getInt("quality"))
                     val generation = c.generation
-                    handler.postDelayed({ if (c.active && c.generation == generation && c.pending != null) fail(c, "Camera restart timed out") }, 8000)
+                    handler.postDelayed({ if (c.active && c.generation == generation && c.pending != null) fail(c, "A reinicialização da câmera esgotou o tempo") }, 8000)
                 } else {
-                    val device = c.device ?: error("Camera is starting")
+                    val device = c.device ?: error("A câmera está iniciando")
                     val b = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                         addTarget(c.reader!!.surface)
                         c.builder?.get(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE)?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
                         DesktopCameraControls.apply(this, c.characteristics!!, next, body)
                     }
-                    val session = c.session ?: error("Camera is starting")
+                    val session = c.session ?: error("A câmera está iniciando")
                     if (body.has("x") || body.optString("focus") == "auto") {
                         b.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
                         session.capture(b.build(), null, handler)
@@ -301,11 +301,11 @@ class DesktopWebcamService : Service() {
                     result.complete(Response.json(JSONObject().put("ok", true).put("settings", JSONObject(next.toString()))))
                 }
             } catch (e: Exception) {
-                if (c.pending === result) { c.pending = null; fail(c, e.message ?: "Camera restart failed") }
-                result.complete(Response.error(if (e is IllegalArgumentException || e is org.json.JSONException) 400 else 409, e.message ?: "Camera control failed"))
+                if (c.pending === result) { c.pending = null; fail(c, e.message ?: "A reinicialização da câmera falhou") }
+                result.complete(Response.error(if (e is IllegalArgumentException || e is org.json.JSONException) 400 else 409, e.message ?: "O controle da câmera falhou"))
             }
         }
-        return try { result.get(9, TimeUnit.SECONDS) } catch (_: Exception) { Response.error(504, "Camera control timed out; check stream state") }
+        return try { result.get(9, TimeUnit.SECONDS) } catch (_: Exception) { Response.error(504, "O controle da câmera esgotou o tempo; veja o estado da transmissão") }
     }
     private fun closePipeline(c: Capture) {
         c.generation++
@@ -315,11 +315,11 @@ class DesktopWebcamService : Service() {
     }
     private fun fail(c: Capture, message: String) { c.ready.complete(message); c.pending?.complete(Response.error(409, message)); c.pending = null; finish(c) }
     private fun finish(c: Capture) {
-        c.active = false; c.ready.complete("Webcam stopped")
+        c.active = false; c.ready.complete("Webcam parada")
         synchronized(c.lock) { c.lock.notifyAll() }
         handler.post {
             closePipeline(c); c.frame = null
-            c.pending?.complete(Response.error(409, "Webcam stopped")); c.pending = null
+            c.pending?.complete(Response.error(409, "Webcam parada")); c.pending = null
             CameraOwnership.release(c)
             synchronized(this) { if (current === c) current = null }
         }

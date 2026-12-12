@@ -2,7 +2,7 @@
   {
     "id": "jellyfin",
     "name": "Jellyfin",
-    "description": "Stream your movies, shows and music to any device. Uses the phone's hardware video encoder.",
+    "description": "Transmita seus filmes, séries e músicas para qualquer dispositivo. Usa o codificador de vídeo por hardware do celular.",
     "port": 8096,
     "setupNotice": true,
     "size": "≈ 420 MB",
@@ -29,7 +29,7 @@
     },
     "storage": {
       "path": "/media",
-      "label": "Media library",
+      "label": "Biblioteca de mídia",
       "shared": "Media"
     },
     "update": {
@@ -47,7 +47,7 @@
   {
     "id": "audiobookshelf",
     "name": "Audiobookshelf",
-    "description": "Stream audiobooks and podcasts and sync your listening progress across devices.",
+    "description": "Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.",
     "port": 13378,
     "size": "≈ 430 MB",
     "arches": [
@@ -95,10 +95,10 @@
     ],
     "storage": {
       "path": "/media",
-      "label": "Audiobook library"
+      "label": "Biblioteca de audiolivros"
     },
     "notice": {
-      "pattern": "^Homedroid audiobookshelf: (.+)$",
+      "pattern": "^Nuvora audiobookshelf: (.+)$",
       "text": "$1"
     },
     "authSetup": {
@@ -112,10 +112,10 @@
   {
     "id": "qbittorrent",
     "name": "qBittorrent",
-    "description": "Torrent client. Downloads go to the media library's Downloads folder, in order (stream while downloading), and keep seeding. Add from SSH: torrent 'magnet:?…'",
+    "description": "Cliente torrent. Os downloads vão para a pasta Downloads da biblioteca de mídia, em ordem (dá para assistir enquanto baixa), e continuam semeando. Adicione pelo SSH: torrent 'magnet:?…'",
     "port": 8081,
     "size": "≈ 60 MB",
-    "install": "apk add --no-cache qbittorrent-nox curl jq openssl\nmkdir -p /media/Downloads /var/lib/qbittorrent/qBittorrent/config\nconf=/var/lib/qbittorrent/qBittorrent/config/qBittorrent.conf\ncred=/var/lib/qbittorrent/.homedroid-webui\n# Only on first install, so the user's own settings are kept.\n[ -e \"$conf\" ] || cat > \"$conf\" <<'CONF'\n[LegalNotice]\nAccepted=true\n\n[BitTorrent]\nSession\\DefaultSavePath=/media/Downloads\nSession\\TempPathEnabled=false\nSession\\GlobalMaxRatio=-1\nSession\\GlobalMaxSeedingMinutes=-1\nSession\\QueueingSystemEnabled=false\n\n[Preferences]\nWebUI\\Port=8081\nCONF\n# Set one key in [Preferences], keeping every other setting.\nsetpref() { # key value\n  K=$1 V=$2 awk '\n    function flush() { if (insec && !done) { print ENVIRON[\"K\"] \"=\" ENVIRON[\"V\"]; done = 1 } }\n    /^\\[/ { flush(); insec = ($0 == \"[Preferences]\"); if (insec) had = 1; print; next }\n    insec && index($0, ENVIRON[\"K\"] \"=\") == 1 { if (!done) { print ENVIRON[\"K\"] \"=\" ENVIRON[\"V\"]; done = 1 } next }\n    { print }\n    END { flush(); if (!had) { print \"\"; print \"[Preferences]\"; print ENVIRON[\"K\"] \"=\" ENVIRON[\"V\"] } }\n  ' \"$conf\" > \"$conf.new\" && mv \"$conf.new\" \"$conf\"\n}\n# Every connection, including ones from this phone (Tailscale, Caddy, Cloudflare tunnels and other\n# apps all arrive from 127.0.0.1), must log in: the Web UI can run commands through its\n# \"run external program\" settings. Older installs turned this off, so it is turned back on here.\nsetpref 'WebUI\\LocalHostAuth' true\n# The Web UI login is a random password kept in a file that only root reads; the torrent helper\n# and Radarr, Sonarr and Prowlarr use it, and the module card shows it. A password the user set\n# in the Web UI themselves is left alone.\nif ! grep -q '^WebUI\\\\Password_PBKDF2=' \"$conf\"; then\n  [ -s \"$cred\" ] || ( umask 077; tr -dc A-Za-z0-9 < /dev/urandom | head -c 20 > \"$cred\" )\n  chmod 600 \"$cred\"\n  # qBittorrent's format: PBKDF2-HMAC-SHA512, 100000 rounds, 16-byte salt, both Base64.\n  openssl rand 16 > \"$conf.salt\"\n  hash=$(openssl kdf -keylen 64 -kdfopt digest:SHA512 -kdfopt \"pass:$(cat \"$cred\")\" \\\n    -kdfopt \"hexsalt:$(od -An -tx1 \"$conf.salt\" | tr -d ' \\n')\" -kdfopt iter:100000 -binary PBKDF2 | base64 | tr -d '\\n')\n  [ -n \"$hash\" ] || { rm -f \"$conf.salt\"; echo \"Could not set the qBittorrent Web UI password\"; exit 1; }\n  setpref 'WebUI\\Username' admin\n  setpref 'WebUI\\Password_PBKDF2' \"\\\"@ByteArray($(base64 < \"$conf.salt\" | tr -d '\\n'):$hash)\\\"\"\n  rm -f \"$conf.salt\"\nfi\ncat > /usr/local/bin/torrent <<'SH'\n#!/bin/sh\n# torrent <magnet or .torrent URL>...   add, downloading pieces in order\n# torrent list                          show progress\napi=http://127.0.0.1:8081/api/v2\ncred=/var/lib/qbittorrent/.homedroid-webui\ncase $1 in\n''|-h|--help) sed -n '2,3s/^# //p' \"$0\"; exit 2 ;;\nesac\nif [ ! -s \"$cred\" ]; then\n  echo \"No Web UI password in $cred: put the qBittorrent Web UI password for admin there.\" >&2; exit 1\nfi\njar=$(mktemp) || exit 1\ntrap 'rm -f \"$jar\"' EXIT\nres=$(curl -sS -m 10 -c \"$jar\" -d username=admin --data-urlencode \"password@$cred\" \"$api/auth/login\" 2>/dev/null) || {\n  echo 'qBittorrent is not running: start the server in the Homedroid app.' >&2; exit 1\n}\nif [ \"$res\" != 'Ok.' ]; then\n  echo \"qBittorrent did not accept the Web UI password in $cred.\" >&2; exit 1\nfi\ncase $1 in\nlist) curl -fsS -b \"$jar\" \"$api/torrents/info\" | jq -r '.[] | \"\\(.progress * 100 | floor)%\\t\\(.state)\\t\\(.name)\"'; exit ;;\nesac\nfor link do\n  curl -fsS -b \"$jar\" -F \"urls=$link\" -F sequentialDownload=true -F firstLastPiecePrio=true \"$api/torrents/add\" >/dev/null &&\n    echo \"Added: $link\"\ndone\nSH\nchmod +x /usr/local/bin/torrent\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi",
+    "install": "apk add --no-cache qbittorrent-nox curl jq openssl\nmkdir -p /media/Downloads /var/lib/qbittorrent/qBittorrent/config\nconf=/var/lib/qbittorrent/qBittorrent/config/qBittorrent.conf\ncred=/var/lib/qbittorrent/.homedroid-webui\n# Only on first install, so the user's own settings are kept.\n[ -e \"$conf\" ] || cat > \"$conf\" <<'CONF'\n[LegalNotice]\nAccepted=true\n\n[BitTorrent]\nSession\\DefaultSavePath=/media/Downloads\nSession\\TempPathEnabled=false\nSession\\GlobalMaxRatio=-1\nSession\\GlobalMaxSeedingMinutes=-1\nSession\\QueueingSystemEnabled=false\n\n[Preferences]\nWebUI\\Port=8081\nCONF\n# Set one key in [Preferences], keeping every other setting.\nsetpref() { # key value\n  K=$1 V=$2 awk '\n    function flush() { if (insec && !done) { print ENVIRON[\"K\"] \"=\" ENVIRON[\"V\"]; done = 1 } }\n    /^\\[/ { flush(); insec = ($0 == \"[Preferences]\"); if (insec) had = 1; print; next }\n    insec && index($0, ENVIRON[\"K\"] \"=\") == 1 { if (!done) { print ENVIRON[\"K\"] \"=\" ENVIRON[\"V\"]; done = 1 } next }\n    { print }\n    END { flush(); if (!had) { print \"\"; print \"[Preferences]\"; print ENVIRON[\"K\"] \"=\" ENVIRON[\"V\"] } }\n  ' \"$conf\" > \"$conf.new\" && mv \"$conf.new\" \"$conf\"\n}\n# Every connection, including ones from this phone (Tailscale, Caddy, Cloudflare tunnels and other\n# apps all arrive from 127.0.0.1), must log in: the Web UI can run commands through its\n# \"run external program\" settings. Older installs turned this off, so it is turned back on here.\nsetpref 'WebUI\\LocalHostAuth' true\n# The Web UI login is a random password kept in a file that only root reads; the torrent helper\n# and Radarr, Sonarr and Prowlarr use it, and the module card shows it. A password the user set\n# in the Web UI themselves is left alone.\nif ! grep -q '^WebUI\\\\Password_PBKDF2=' \"$conf\"; then\n  [ -s \"$cred\" ] || ( umask 077; tr -dc A-Za-z0-9 < /dev/urandom | head -c 20 > \"$cred\" )\n  chmod 600 \"$cred\"\n  # qBittorrent's format: PBKDF2-HMAC-SHA512, 100000 rounds, 16-byte salt, both Base64.\n  openssl rand 16 > \"$conf.salt\"\n  hash=$(openssl kdf -keylen 64 -kdfopt digest:SHA512 -kdfopt \"pass:$(cat \"$cred\")\" \\\n    -kdfopt \"hexsalt:$(od -An -tx1 \"$conf.salt\" | tr -d ' \\n')\" -kdfopt iter:100000 -binary PBKDF2 | base64 | tr -d '\\n')\n  [ -n \"$hash\" ] || { rm -f \"$conf.salt\"; echo \"Não foi possível definir a senha da interface web do qBittorrent\"; exit 1; }\n  setpref 'WebUI\\Username' admin\n  setpref 'WebUI\\Password_PBKDF2' \"\\\"@ByteArray($(base64 < \"$conf.salt\" | tr -d '\\n'):$hash)\\\"\"\n  rm -f \"$conf.salt\"\nfi\ncat > /usr/local/bin/torrent <<'SH'\n#!/bin/sh\n# torrent <magnet or .torrent URL>...   add, downloading pieces in order\n# torrent list                          show progress\napi=http://127.0.0.1:8081/api/v2\ncred=/var/lib/qbittorrent/.homedroid-webui\ncase $1 in\n''|-h|--help) sed -n '2,3s/^# //p' \"$0\"; exit 2 ;;\nesac\nif [ ! -s \"$cred\" ]; then\n  echo \"Sem senha da interface web em $cred: coloque ali a senha da interface web do qBittorrent para o admin.\" >&2; exit 1\nfi\njar=$(mktemp) || exit 1\ntrap 'rm -f \"$jar\"' EXIT\nres=$(curl -sS -m 10 -c \"$jar\" -d username=admin --data-urlencode \"password@$cred\" \"$api/auth/login\" 2>/dev/null) || {\n  echo 'O qBittorrent não está rodando: inicie o servidor no app Nuvora.' >&2; exit 1\n}\nif [ \"$res\" != 'Ok.' ]; then\n  echo \"O qBittorrent não aceitou a senha da interface web em $cred.\" >&2; exit 1\nfi\ncase $1 in\nlist) curl -fsS -b \"$jar\" \"$api/torrents/info\" | jq -r '.[] | \"\\(.progress * 100 | floor)%\\t\\(.state)\\t\\(.name)\"'; exit ;;\nesac\nfor link do\n  curl -fsS -b \"$jar\" -F \"urls=$link\" -F sequentialDownload=true -F firstLastPiecePrio=true \"$api/torrents/add\" >/dev/null &&\n    echo \"Added: $link\"\ndone\nSH\nchmod +x /usr/local/bin/torrent\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi",
     "uninstall": "apk del qbittorrent-nox; rm -f /usr/local/bin/torrent",
     "data": [
       "/var/lib/qbittorrent"
@@ -123,17 +123,17 @@
     "run": [
       "/bin/sh",
       "-c",
-      "[ -s /var/lib/qbittorrent/.homedroid-webui ] && echo \"Web UI login: admin / $(cat /var/lib/qbittorrent/.homedroid-webui)\"; exec /usr/bin/qbittorrent-nox --profile=/var/lib/qbittorrent --confirm-legal-notice"
+      "[ -s /var/lib/qbittorrent/.homedroid-webui ] && echo \"Interface web — login: admin / $(cat /var/lib/qbittorrent/.homedroid-webui)\"; exec /usr/bin/qbittorrent-nox --profile=/var/lib/qbittorrent --confirm-legal-notice"
     ],
     "env": {},
     "storage": {
       "path": "/media",
-      "label": "Media library",
+      "label": "Biblioteca de mídia",
       "shared": "Media"
     },
     "notice": {
-      "pattern": "Web UI login: admin / (\\S+)",
-      "text": "Web UI login: admin / $1 (also used by the torrent command, Radarr, Sonarr and Prowlarr; if you change it in Tools → Options → Web UI, update those too)"
+      "pattern": "login: admin / (\\S+)",
+      "text": "Login da interface web: admin / $1 (também usado pelo comando torrent, Radarr, Sonarr e Prowlarr; se você trocar em Tools → Options → Web UI, atualize esses também)"
     },
     "update": {
       "kind": "apk",
@@ -145,11 +145,11 @@
   {
     "id": "aria2",
     "name": "aria2",
-    "description": "Lightweight torrent client, about 10 MB of memory: an alternative to qBittorrent with no web page of its own. Downloads go to the media library's Downloads folder and seed to a ratio of 1. Radarr, Sonarr and Prowlarr use it through its RPC on port 6800; add from SSH: torrent 'magnet:?…'",
+    "description": "Cliente torrent leve, cerca de 10 MB de memória: uma alternativa ao qBittorrent, sem página web própria. Os downloads vão para a pasta Downloads da biblioteca de mídia e semeiam até a proporção 1. Radarr, Sonarr e Prowlarr o usam pelo RPC na porta 6800; adicione pelo SSH: torrent 'magnet:?…'",
     "port": 6800,
     "openable": false,
     "size": "≈ 5 MB",
-    "install": "apk add --no-cache aria2 curl jq\nmkdir -p /media/Downloads /var/lib/aria2\ntouch /var/lib/aria2/session\n# Only on first install, so the user's own settings and RPC secret are kept.\nif [ ! -e /var/lib/aria2/aria2.conf ]; then\n  secret=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n')\n  cat > /var/lib/aria2/aria2.conf <<CONF\ndir=/media/Downloads\ncontinue=true\n# Preallocating is slow on phone storage and pointless on flash.\nfile-allocation=none\ndisk-cache=16M\nmax-concurrent-downloads=3\n# Unfinished downloads come back after a restart.\ninput-file=/var/lib/aria2/session\nsave-session=/var/lib/aria2/session\nsave-session-interval=60\n# JSON-RPC and XML-RPC at /jsonrpc and /rpc, on this phone only: Radarr, Sonarr and Prowlarr connect from\n# inside it, and anyone with the secret could run commands through aria2's hooks. Set rpc-listen-all=true\n# here yourself to reach it from another device (over plain http the secret can be read on the network).\nenable-rpc=true\nrpc-listen-all=false\nrpc-listen-port=6800\nrpc-secret=$secret\nenable-dht=true\ndht-file-path=/var/lib/aria2/dht.dat\nenable-peer-exchange=true\nlisten-port=6881-6889\ndht-listen-port=6881-6889\nbt-max-peers=50\nbt-save-metadata=true\nbt-load-saved-metadata=true\n# Seeds each torrent until it has uploaded as much as it downloaded.\nseed-ratio=1.0\nconsole-log-level=warn\nsummary-interval=0\nCONF\nfi\ncat > /usr/local/bin/homedroid-aria2 <<'SH'\n#!/bin/sh\n# Starts aria2 for Homedroid; the module card shows the RPC secret from this line.\necho \"RPC secret: $(sed -n 's/^rpc-secret=//p' /var/lib/aria2/aria2.conf)\"\nexec aria2c --conf-path=/var/lib/aria2/aria2.conf\nSH\nchmod +x /usr/local/bin/homedroid-aria2\n# The torrent helper talks to aria2, unless qBittorrent is installed and already provides it.\nif [ ! -x /usr/bin/qbittorrent-nox ]; then\n  cat > /usr/local/bin/torrent <<'SH'\n#!/bin/sh\n# torrent <magnet or .torrent URL>...   add to aria2\n# torrent list                          show progress\n# Written by Homedroid's aria2 module.\ntok=\"token:$(sed -n 's/^rpc-secret=//p' /var/lib/aria2/aria2.conf)\"\nrpc() { # method [params as a jq array, after the token]\n  jq -nc --arg t \"$tok\" --arg m \"$1\" --argjson p \"${2:-[]}\" '{jsonrpc: \"2.0\", id: \"torrent\", method: $m, params: ([$t] + $p)}' |\n    curl -fsS --data-binary @- http://127.0.0.1:6800/jsonrpc\n}\nif ! rpc aria2.getVersion >/dev/null 2>&1; then\n  echo 'aria2 is not running: start the server in the Homedroid app.' >&2; exit 1\nfi\ncase $1 in\n''|-h|--help) sed -n '2,3s/^# //p' \"$0\"; exit 2 ;;\nlist)\n  # A magnet's metadata download is followed by the real one; only the real one is listed.\n  for m in aria2.tellActive 'aria2.tellWaiting [0,1000]' 'aria2.tellStopped [0,1000]'; do\n    set -- $m; rpc \"$1\" \"${2:-[]}\"\n  done | jq -r '.result[] | select((.followedBy // []) == []) | (.totalLength | tonumber) as $t\n    | \"\\(if $t > 0 then (.completedLength | tonumber) * 100 / $t | floor else 0 end)%\\t\\(.status)\\t\\(.bittorrent.info.name // (.files[0].path | split(\"/\") | last))\"'\n  exit ;;\nesac\nfor link do\n  rpc aria2.addUri \"$(jq -nc --arg l \"$link\" '[[$l]]')\" >/dev/null && echo \"Added: $link\"\ndone\nSH\n  chmod +x /usr/local/bin/torrent\nfi\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi",
+    "install": "apk add --no-cache aria2 curl jq\nmkdir -p /media/Downloads /var/lib/aria2\ntouch /var/lib/aria2/session\n# Only on first install, so the user's own settings and RPC secret are kept.\nif [ ! -e /var/lib/aria2/aria2.conf ]; then\n  secret=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n')\n  cat > /var/lib/aria2/aria2.conf <<CONF\ndir=/media/Downloads\ncontinue=true\n# Preallocating is slow on phone storage and pointless on flash.\nfile-allocation=none\ndisk-cache=16M\nmax-concurrent-downloads=3\n# Unfinished downloads come back after a restart.\ninput-file=/var/lib/aria2/session\nsave-session=/var/lib/aria2/session\nsave-session-interval=60\n# JSON-RPC and XML-RPC at /jsonrpc and /rpc, on this phone only: Radarr, Sonarr and Prowlarr connect from\n# inside it, and anyone with the secret could run commands through aria2's hooks. Set rpc-listen-all=true\n# here yourself to reach it from another device (over plain http the secret can be read on the network).\nenable-rpc=true\nrpc-listen-all=false\nrpc-listen-port=6800\nrpc-secret=$secret\nenable-dht=true\ndht-file-path=/var/lib/aria2/dht.dat\nenable-peer-exchange=true\nlisten-port=6881-6889\ndht-listen-port=6881-6889\nbt-max-peers=50\nbt-save-metadata=true\nbt-load-saved-metadata=true\n# Seeds each torrent until it has uploaded as much as it downloaded.\nseed-ratio=1.0\nconsole-log-level=warn\nsummary-interval=0\nCONF\nfi\ncat > /usr/local/bin/homedroid-aria2 <<'SH'\n#!/bin/sh\n# Starts aria2 for Homedroid; the module card shows the RPC secret from this line.\necho \"Segredo RPC: $(sed -n 's/^rpc-secret=//p' /var/lib/aria2/aria2.conf)\"\nexec aria2c --conf-path=/var/lib/aria2/aria2.conf\nSH\nchmod +x /usr/local/bin/homedroid-aria2\n# The torrent helper talks to aria2, unless qBittorrent is installed and already provides it.\nif [ ! -x /usr/bin/qbittorrent-nox ]; then\n  cat > /usr/local/bin/torrent <<'SH'\n#!/bin/sh\n# torrent <magnet or .torrent URL>...   add to aria2\n# torrent list                          show progress\n# Written by Homedroid's aria2 module.\ntok=\"token:$(sed -n 's/^rpc-secret=//p' /var/lib/aria2/aria2.conf)\"\nrpc() { # method [params as a jq array, after the token]\n  jq -nc --arg t \"$tok\" --arg m \"$1\" --argjson p \"${2:-[]}\" '{jsonrpc: \"2.0\", id: \"torrent\", method: $m, params: ([$t] + $p)}' |\n    curl -fsS --data-binary @- http://127.0.0.1:6800/jsonrpc\n}\nif ! rpc aria2.getVersion >/dev/null 2>&1; then\n  echo 'O aria2 não está rodando: inicie o servidor no app Nuvora.' >&2; exit 1\nfi\ncase $1 in\n''|-h|--help) sed -n '2,3s/^# //p' \"$0\"; exit 2 ;;\nlist)\n  # A magnet's metadata download is followed by the real one; only the real one is listed.\n  for m in aria2.tellActive 'aria2.tellWaiting [0,1000]' 'aria2.tellStopped [0,1000]'; do\n    set -- $m; rpc \"$1\" \"${2:-[]}\"\n  done | jq -r '.result[] | select((.followedBy // []) == []) | (.totalLength | tonumber) as $t\n    | \"\\(if $t > 0 then (.completedLength | tonumber) * 100 / $t | floor else 0 end)%\\t\\(.status)\\t\\(.bittorrent.info.name // (.files[0].path | split(\"/\") | last))\"'\n  exit ;;\nesac\nfor link do\n  rpc aria2.addUri \"$(jq -nc --arg l \"$link\" '[[$l]]')\" >/dev/null && echo \"Added: $link\"\ndone\nSH\n  chmod +x /usr/local/bin/torrent\nfi\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi",
     "uninstall": "apk del aria2; rm -f /usr/local/bin/homedroid-aria2; grep -qs \"aria2 module\" /usr/local/bin/torrent && rm -f /usr/local/bin/torrent; true",
     "data": [
       "/var/lib/aria2"
@@ -160,12 +160,12 @@
     "env": {},
     "storage": {
       "path": "/media",
-      "label": "Media library",
+      "label": "Biblioteca de mídia",
       "shared": "Media"
     },
     "notice": {
-      "pattern": "RPC secret: (\\S+)",
-      "text": "RPC on this phone only, port 6800, path /jsonrpc, secret $1 (Radarr, Sonarr and Prowlarr are connected for you)"
+      "pattern": "Segredo RPC: (\\S+)",
+      "text": "RPC só neste celular, porta 6800, caminho /jsonrpc, segredo $1 (Radarr, Sonarr e Prowlarr já estão conectados para você)"
     },
     "update": {
       "kind": "apk",
@@ -177,7 +177,7 @@
   {
     "id": "prowlarr",
     "name": "Prowlarr",
-    "description": "Keeps your torrent indexers in one place and hands them to Radarr and Sonarr, so you add each site once. Connected to Radarr, Sonarr and qBittorrent automatically.",
+    "description": "Mantém seus indexadores de torrent em um só lugar e os entrega ao Radarr e ao Sonarr, para você adicionar cada site uma vez só. Conectado ao Radarr, Sonarr e qBittorrent automaticamente.",
     "port": 9696,
     "size": "≈ 230 MB",
     "install": "/usr/local/lib/homedroid/media-stack install prowlarr",
@@ -197,11 +197,11 @@
     },
     "storage": {
       "path": "/media",
-      "label": "Media library",
+      "label": "Biblioteca de mídia",
       "shared": "Media"
     },
     "notice": {
-      "pattern": "^Homedroid media stack: (.+)$",
+      "pattern": "^Nuvora media stack: (.+)$",
       "text": "$1"
     },
     "update": {
@@ -217,7 +217,7 @@
   {
     "id": "radarr",
     "name": "Radarr",
-    "description": "Finds, downloads and files movies for you. Sends downloads to qBittorrent and files finished movies in Movies, which Jellyfin shows as its own library.",
+    "description": "Encontra, baixa e organiza filmes para você. Envia os downloads ao qBittorrent e guarda os filmes prontos em Movies, que o Jellyfin mostra como uma biblioteca própria.",
     "port": 7878,
     "size": "≈ 250 MB",
     "install": "/usr/local/lib/homedroid/media-stack install radarr",
@@ -237,11 +237,11 @@
     },
     "storage": {
       "path": "/media",
-      "label": "Media library",
+      "label": "Biblioteca de mídia",
       "shared": "Media"
     },
     "notice": {
-      "pattern": "^Homedroid media stack: (.+)$",
+      "pattern": "^Nuvora media stack: (.+)$",
       "text": "$1"
     },
     "update": {
@@ -257,7 +257,7 @@
   {
     "id": "sonarr",
     "name": "Sonarr",
-    "description": "Does the same for TV: watches for new episodes, downloads them with qBittorrent and files them by show and season in Shows, a Jellyfin library. This is Sonarr 5, Sonarr's test release: version 4 can't run on Android.",
+    "description": "Faz o mesmo para séries: fica de olho em episódios novos, baixa com o qBittorrent e organiza por série e temporada em Shows, uma biblioteca do Jellyfin. Este é o Sonarr 5, a versão de testes do Sonarr: a versão 4 não roda no Android.",
     "port": 8989,
     "size": "≈ 260 MB",
     "arches": [
@@ -281,11 +281,11 @@
     },
     "storage": {
       "path": "/media",
-      "label": "Media library",
+      "label": "Biblioteca de mídia",
       "shared": "Media"
     },
     "notice": {
-      "pattern": "^Homedroid media stack: (.+)$",
+      "pattern": "^Nuvora media stack: (.+)$",
       "text": "$1"
     },
     "update": {
@@ -301,7 +301,7 @@
   {
     "id": "seerr",
     "name": "Jellyseerr (Seerr)",
-    "description": "A friendly page for finding movies and shows and asking for them; requests go to Radarr and Sonarr. Jellyseerr is now called Seerr. Sign in with your Jellyfin account; Radarr and Sonarr are added for you after that.",
+    "description": "Uma página amigável para encontrar filmes e séries e pedi-los; os pedidos vão para o Radarr e o Sonarr. O Jellyseerr agora se chama Seerr. Entre com sua conta do Jellyfin; o Radarr e o Sonarr são adicionados para você depois disso.",
     "port": 5055,
     "setupNotice": true,
     "size": "≈ 400 MB",
@@ -351,7 +351,7 @@
       }
     ],
     "notice": {
-      "pattern": "^Homedroid media stack: (.+)$",
+      "pattern": "^Nuvora media stack: (.+)$",
       "text": "$1"
     },
     "update": {
@@ -361,7 +361,7 @@
   {
     "id": "homeassistant",
     "name": "Home Assistant",
-    "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
+    "description": "Central de automação residencial. Integrações de rede e nuvem funcionam; rádios USB e Bluetooth precisam de root.",
     "port": 8123,
     "setupNotice": true,
     "size": "≈ 900 MB",
@@ -389,7 +389,7 @@
   {
     "id": "mosquitto",
     "name": "Eclipse Mosquitto",
-    "description": "MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.",
+    "description": "Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.",
     "port": 18830,
     "size": "≈ 15 MB",
     "openable": false,
@@ -403,7 +403,7 @@
   {
     "id": "immich",
     "name": "Immich",
-    "description": "Photo and video backup with the Immich phone apps. Face and object recognition are off: too heavy for phones.",
+    "description": "Backup de fotos e vídeos com os apps do Immich no celular. O reconhecimento de rostos e objetos fica desligado: pesado demais para celulares.",
     "port": 2283,
     "setupNotice": true,
     "size": "≈ 1.6 GB",
@@ -434,7 +434,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "# initdb's default pg_hba.conf trusts every connection over 127.0.0.1 and ::1, and loopback is\n# not a trust boundary. New data folders get scram-sha-256 from POSTGRES_INITDB_ARGS; this tightens\n# the ones created before that, in place and only where a loopback line still says trust. md5 here,\n# not scram-sha-256: it accepts a password stored either way (and uses SCRAM when it is stored as\n# SCRAM), so an older database whose password hash is MD5 keeps working. The password is the one\n# the server already connects with.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+)trust,\\1md5,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires a password on loopback'\nfi\nexec /usr/local/bin/immich-docker-entrypoint.sh \"$@\"",
+          "# initdb's default pg_hba.conf trusts every connection over 127.0.0.1 and ::1, and loopback is\n# not a trust boundary. New data folders get scram-sha-256 from POSTGRES_INITDB_ARGS; this tightens\n# the ones created before that, in place and only where a loopback line still says trust. md5 here,\n# not scram-sha-256: it accepts a password stored either way (and uses SCRAM when it is stored as\n# SCRAM), so an older database whose password hash is MD5 keeps working. The password is the one\n# the server already connects with.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+)trust,\\1md5,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Nuvora: o pg_hba.conf agora exige senha no loopback'\nfi\nexec /usr/local/bin/immich-docker-entrypoint.sh \"$@\"",
           "sh",
           "postgres",
           "-c",
@@ -492,7 +492,7 @@
     ],
     "storage": {
       "path": "/data",
-      "label": "Photo library"
+      "label": "Biblioteca de fotos"
     },
     "update": {
       "kind": "oci"
@@ -501,7 +501,7 @@
   {
     "id": "adguard",
     "name": "AdGuard Home",
-    "description": "Network-wide ad and tracker blocking. DNS on port 1053; devices on your tailnet can use the phone as their DNS server directly. Blocklists, statistics and a query log in its web UI.",
+    "description": "Bloqueio de anúncios e rastreadores para a rede inteira. DNS na porta 1053; aparelhos na sua tailnet podem usar o celular direto como servidor DNS. Listas de bloqueio, estatísticas e registro de consultas na interface web.",
     "port": 3000,
     "size": "≈ 40 MB",
     "install": "apk add --no-cache adguardhome apache2-utils\nmkdir -p /var/lib/adguardhome\n# Only on first install, so the user's own settings are kept. An app can't listen below\n# port 1024: plain DNS is on 1053 (Tailscale devices reach it on 53, see Tailscale.kt) and\n# encrypted DNS, once set up, on 8443 (DoH) and 8853 (DoT). The rate limit is per client address\n# (queries per second) and all clients may arrive from one address (the router or the Tailscale\n# relay), so it is a generous cap against floods and amplification, not a tight one.\nif [ ! -e /var/lib/adguardhome/AdGuardHome.yaml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  printf '%s' \"$pw\" > /var/lib/adguardhome/.initial-password\n  hash=$(htpasswd -nbB -C 10 admin \"$pw\" | cut -d: -f2-)\n  cat > /var/lib/adguardhome/AdGuardHome.yaml <<YAML\nhttp:\n  address: 0.0.0.0:3000\n  session_ttl: 720h\nusers:\n  - name: admin\n    password: '$hash'\nauth_attempts: 5\nblock_auth_min: 15\ndns:\n  bind_hosts:\n    - 0.0.0.0\n  port: 1053\n  upstream_dns:\n    - https://dns.quad9.net/dns-query\n    - https://cloudflare-dns.com/dns-query\n  bootstrap_dns:\n    - 9.9.9.9\n    - 1.1.1.1\n  ratelimit: 100\ntls:\n  enabled: false\n  port_https: 8443\n  port_dns_over_tls: 8853\n  port_dns_over_quic: 8853\nfilters:\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt\n    name: AdGuard DNS filter\n    id: 1\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt\n    name: AdAway Default Blocklist\n    id: 2\ndhcp:\n  enabled: false\nschema_version: 29\nYAML\nfi",
@@ -512,12 +512,12 @@
     "run": [
       "/bin/sh",
       "-c",
-      "[ -e /var/lib/adguardhome/.initial-password ] && echo \"AdGuard Home login: admin / $(cat /var/lib/adguardhome/.initial-password)\"; exec /usr/bin/adguardhome --work-dir /var/lib/adguardhome --config /var/lib/adguardhome/AdGuardHome.yaml --no-check-update --no-permcheck"
+      "[ -e /var/lib/adguardhome/.initial-password ] && echo \"AdGuard Home — login: admin / $(cat /var/lib/adguardhome/.initial-password)\"; exec /usr/bin/adguardhome --work-dir /var/lib/adguardhome --config /var/lib/adguardhome/AdGuardHome.yaml --no-check-update --no-permcheck"
     ],
     "env": {},
     "notice": {
-      "pattern": "AdGuard Home login: admin / (\\S+)",
-      "text": "Web UI login: admin / $1 · DNS on port 1053; open the setup guide to point your devices at it"
+      "pattern": "login: admin / (\\S+)",
+      "text": "Login da interface web: admin / $1 · DNS na porta 1053; abra o guia de configuração para apontar seus dispositivos para ele"
     },
     "update": {
       "kind": "apk",
@@ -528,11 +528,11 @@
   },
   {
     "id": "stalwart",
-    "name": "Mail server (Stalwart)",
-    "description": "Your own email: SMTP, IMAP and JMAP with a web admin. Open Mail in the dashboard for the setup wizard, the DNS records to add and the settings for your mail apps. Home internet connections often block port 25; read the mail guide first.",
+    "name": "Servidor de e-mail (Stalwart)",
+    "description": "Seu próprio e-mail: SMTP, IMAP e JMAP com administração web. Abra E-mail no painel para o assistente de configuração, os registros DNS para adicionar e os ajustes dos seus apps de e-mail. Conexões de internet residenciais costumam bloquear a porta 25; leia o guia de e-mail antes.",
     "port": 8825,
     "size": "≈ 230 MB",
-    "install": "# Stalwart's static musl builds from GitHub, pinned and checked against their SHA-256 (Alpine 3.24\n# has no stalwart package). Stalwart 1.x keeps its settings in its database, so the stalwart-cli\n# tool is installed too: the launcher uses it to apply the settings the Mail page writes.\nVER=1.2.0\nCLI_VER=2.0.0\napk add --no-cache xz ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=aarch64-unknown-linux-musl; SW=ed8bb4ecac22a27c4d62793666cb98a51d6a63a86f65170878a9833cb9becc47\n           CT=aarch64-unknown-linux-musl; CS=ded63418b83e0d38369b8adf286536cbc83701fc7e5876f0e81717e4f76ae8c7 ;;\n  armv7)   T=armv7-unknown-linux-musleabihf; SW=4bee3ef463ac541596197e84e0f73f34996a59cfae8f23b6b6ea8d05c3f74b14\n           CT=armv7-unknown-linux-musleabihf; CS=ea487effa4b53523a87b8f446664a7e2d30fed7e78abc3f99a7b004b3a8a56dd ;;\n  x86_64)  T=x86_64-unknown-linux-musl; SW=200090ad18ea47e7633ca02f6c90e78abaff3f0028227887d48a783d04865410\n           CT=x86_64-unknown-linux-musl; CS=25ab98bd38a79f1a6cd73db9a1f143807211a47f11142303cb422f2ab85f7f9e ;;\n  *) echo \"Stalwart has no build for this CPU\"; exit 1 ;;\nesac\nfetch() {\n  wget -q -O \"$2\" \"$1\" || { echo \"Download failed: $1\"; rm -f \"$2\"; exit 1; }\n  echo \"$3  $2\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $1\"; rm -f \"$2\"; exit 1; }\n}\nif [ \"$(cat /usr/local/share/stalwart.version 2>/dev/null)\" != \"$VER/$CLI_VER\" ]; then\n  mkdir -p /tmp/stalwart-dl /usr/local/bin /usr/local/share\n  cd /tmp/stalwart-dl\n  fetch \"https://github.com/stalwartlabs/stalwart/releases/download/v$VER/stalwart-$T.tar.gz\" stalwart.tgz \"$SW\"\n  fetch \"https://github.com/stalwartlabs/cli/releases/download/v$CLI_VER/stalwart-cli-$CT.tar.xz\" cli.txz \"$CS\"\n  tar xzf stalwart.tgz stalwart\n  xz -dc cli.txz | tar x\n  cp stalwart /usr/local/bin/stalwart.new\n  cp \"stalwart-cli-$CT/stalwart-cli\" /usr/local/bin/stalwart-cli.new\n  chmod 755 /usr/local/bin/stalwart.new /usr/local/bin/stalwart-cli.new\n  mv /usr/local/bin/stalwart.new /usr/local/bin/stalwart\n  mv /usr/local/bin/stalwart-cli.new /usr/local/bin/stalwart-cli\n  printf '%s' \"$VER/$CLI_VER\" > /usr/local/share/stalwart.version\n  cd /\n  rm -rf /tmp/stalwart-dl\nfi\nmkdir -p /var/lib/stalwart\ncat > /usr/local/bin/homedroid-stalwart <<'SH'\n#!/bin/sh\n# Homedroid's launcher for Stalwart. Written by the Mail app's install script; edits are overwritten.\n# Setup files come from the Mail page: setup/bootstrap.json (first start) and setup/plan.ndjson\n# (listeners, domain, outbound route), which is re-applied whenever it changes.\nD=${STALWART_DIR:-/var/lib/stalwart}\nBIN=${STALWART_BIN:-/usr/local/bin/stalwart}\nCLI=${STALWART_CLI:-/usr/local/bin/stalwart-cli}\nRPORT=${STALWART_RECOVERY_PORT:-8799}\nCONF=$D/etc/config.json\nmkdir -p \"$D/etc\" \"$D/data\" \"$D/setup\"\nexport TOKIO_WORKER_THREADS=${TOKIO_WORKER_THREADS:-2}\n\nif [ ! -f \"$D/setup/bootstrap.json\" ]; then\n  echo \"Mail server is installed but not set up yet. Open Mail in the dashboard to set up your domain.\"\n  while [ ! -f \"$D/setup/bootstrap.json\" ]; do sleep 5; done\nfi\n\n# Starts the server on the loopback-only setup port and waits for it; $1 is the probe object.\ntemp_server() {\n  STALWART_RECOVERY_ADMIN=\"admin:$TMPPW\" STALWART_RECOVERY_MODE_PORT=$RPORT \\\n    STALWART_RECOVERY_MODE_BIND=127.0.0.1 \"$@\" \"$BIN\" --config \"$CONF\" &\n  TMPPID=$!\n  i=0\n  until \"$CLI\" --url \"http://127.0.0.1:$RPORT\" --user admin --password \"$TMPPW\" get \"$PROBE\" >/dev/null 2>&1; do\n    i=$((i + 1))\n    if [ $i -gt 90 ] || ! kill -0 \"$TMPPID\" 2>/dev/null; then echo \"Setup server did not start\"; return 1; fi\n    sleep 1\n  done\n}\nstop_temp() { kill \"$TMPPID\" 2>/dev/null; wait \"$TMPPID\" 2>/dev/null; }\n\nTMPPW=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 24)\n\nif [ ! -f \"$CONF\" ]; then\n  echo \"First start: creating the mail server's database…\"\n  PROBE=Bootstrap\n  temp_server env || exit 1\n  out=$(\"$CLI\" --url \"http://127.0.0.1:$RPORT\" --user admin --password \"$TMPPW\" --no-color \\\n    update Bootstrap --file \"$D/setup/bootstrap.json\" 2>&1)\n  rc=$?\n  stop_temp\n  user=$(printf '%s\\n' \"$out\" | sed -n 's/^ *username: \"\\(.*\\)\"$/\\1/p')\n  pass=$(printf '%s\\n' \"$out\" | sed -n 's/^ *secret: \"\\(.*\\)\"$/\\1/p')\n  if [ $rc -ne 0 ] || [ -z \"$pass\" ] || [ ! -f \"$CONF\" ]; then\n    echo \"Setup failed: $out\"\n    rm -f \"$CONF\"\n    exit 1\n  fi\n  umask 077\n  printf '%s' \"$user\" > \"$D/admin-user\"\n  printf '%s' \"$pass\" > \"$D/admin-password\"\nfi\n\nif [ -f \"$D/setup/plan.ndjson\" ]; then\n  want=$(sha256sum \"$D/setup/plan.ndjson\" | cut -d' ' -f1)\n  if [ \"$(cat \"$D/etc/.plan-applied\" 2>/dev/null)\" != \"$want\" ]; then\n    echo \"Applying mail settings…\"\n    PROBE=SystemSettings\n    temp_server env STALWART_RECOVERY_MODE=1 || exit 1\n    \"$CLI\" --url \"http://127.0.0.1:$RPORT\" --user admin --password \"$TMPPW\" --no-color \\\n      apply --file \"$D/setup/plan.ndjson\" 2>&1\n    rc=$?\n    stop_temp\n    if [ $rc -ne 0 ]; then echo \"Applying the mail settings failed\"; exit 1; fi\n    printf '%s' \"$want\" > \"$D/etc/.plan-applied\"\n  fi\nfi\n\necho \"Mail admin login: $(cat \"$D/admin-user\") / $(cat \"$D/admin-password\")\"\nexec \"$BIN\" --config \"$CONF\"\nSH\nchmod +x /usr/local/bin/homedroid-stalwart",
+    "install": "# Stalwart's static musl builds from GitHub, pinned and checked against their SHA-256 (Alpine 3.24\n# has no stalwart package). Stalwart 1.x keeps its settings in its database, so the stalwart-cli\n# tool is installed too: the launcher uses it to apply the settings the Mail page writes.\nVER=1.2.0\nCLI_VER=2.0.0\napk add --no-cache xz ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=aarch64-unknown-linux-musl; SW=ed8bb4ecac22a27c4d62793666cb98a51d6a63a86f65170878a9833cb9becc47\n           CT=aarch64-unknown-linux-musl; CS=ded63418b83e0d38369b8adf286536cbc83701fc7e5876f0e81717e4f76ae8c7 ;;\n  armv7)   T=armv7-unknown-linux-musleabihf; SW=4bee3ef463ac541596197e84e0f73f34996a59cfae8f23b6b6ea8d05c3f74b14\n           CT=armv7-unknown-linux-musleabihf; CS=ea487effa4b53523a87b8f446664a7e2d30fed7e78abc3f99a7b004b3a8a56dd ;;\n  x86_64)  T=x86_64-unknown-linux-musl; SW=200090ad18ea47e7633ca02f6c90e78abaff3f0028227887d48a783d04865410\n           CT=x86_64-unknown-linux-musl; CS=25ab98bd38a79f1a6cd73db9a1f143807211a47f11142303cb422f2ab85f7f9e ;;\n  *) echo \"O Stalwart não tem uma versão para esta CPU\"; exit 1 ;;\nesac\nfetch() {\n  wget -q -O \"$2\" \"$1\" || { echo \"O download falhou: $1\"; rm -f \"$2\"; exit 1; }\n  echo \"$3  $2\" | sha256sum -c - >/dev/null || { echo \"A soma de verificação não confere para $1\"; rm -f \"$2\"; exit 1; }\n}\nif [ \"$(cat /usr/local/share/stalwart.version 2>/dev/null)\" != \"$VER/$CLI_VER\" ]; then\n  mkdir -p /tmp/stalwart-dl /usr/local/bin /usr/local/share\n  cd /tmp/stalwart-dl\n  fetch \"https://github.com/stalwartlabs/stalwart/releases/download/v$VER/stalwart-$T.tar.gz\" stalwart.tgz \"$SW\"\n  fetch \"https://github.com/stalwartlabs/cli/releases/download/v$CLI_VER/stalwart-cli-$CT.tar.xz\" cli.txz \"$CS\"\n  tar xzf stalwart.tgz stalwart\n  xz -dc cli.txz | tar x\n  cp stalwart /usr/local/bin/stalwart.new\n  cp \"stalwart-cli-$CT/stalwart-cli\" /usr/local/bin/stalwart-cli.new\n  chmod 755 /usr/local/bin/stalwart.new /usr/local/bin/stalwart-cli.new\n  mv /usr/local/bin/stalwart.new /usr/local/bin/stalwart\n  mv /usr/local/bin/stalwart-cli.new /usr/local/bin/stalwart-cli\n  printf '%s' \"$VER/$CLI_VER\" > /usr/local/share/stalwart.version\n  cd /\n  rm -rf /tmp/stalwart-dl\nfi\nmkdir -p /var/lib/stalwart\ncat > /usr/local/bin/homedroid-stalwart <<'SH'\n#!/bin/sh\n# Homedroid's launcher for Stalwart. Written by the Mail app's install script; edits are overwritten.\n# Setup files come from the Mail page: setup/bootstrap.json (first start) and setup/plan.ndjson\n# (listeners, domain, outbound route), which is re-applied whenever it changes.\nD=${STALWART_DIR:-/var/lib/stalwart}\nBIN=${STALWART_BIN:-/usr/local/bin/stalwart}\nCLI=${STALWART_CLI:-/usr/local/bin/stalwart-cli}\nRPORT=${STALWART_RECOVERY_PORT:-8799}\nCONF=$D/etc/config.json\nmkdir -p \"$D/etc\" \"$D/data\" \"$D/setup\"\nexport TOKIO_WORKER_THREADS=${TOKIO_WORKER_THREADS:-2}\n\nif [ ! -f \"$D/setup/bootstrap.json\" ]; then\n  echo \"O servidor de e-mail está instalado, mas ainda não configurado. Abra E-mail no painel para configurar seu domínio.\"\n  while [ ! -f \"$D/setup/bootstrap.json\" ]; do sleep 5; done\nfi\n\n# Starts the server on the loopback-only setup port and waits for it; $1 is the probe object.\ntemp_server() {\n  STALWART_RECOVERY_ADMIN=\"admin:$TMPPW\" STALWART_RECOVERY_MODE_PORT=$RPORT \\\n    STALWART_RECOVERY_MODE_BIND=127.0.0.1 \"$@\" \"$BIN\" --config \"$CONF\" &\n  TMPPID=$!\n  i=0\n  until \"$CLI\" --url \"http://127.0.0.1:$RPORT\" --user admin --password \"$TMPPW\" get \"$PROBE\" >/dev/null 2>&1; do\n    i=$((i + 1))\n    if [ $i -gt 90 ] || ! kill -0 \"$TMPPID\" 2>/dev/null; then echo \"O servidor de configuração não iniciou\"; return 1; fi\n    sleep 1\n  done\n}\nstop_temp() { kill \"$TMPPID\" 2>/dev/null; wait \"$TMPPID\" 2>/dev/null; }\n\nTMPPW=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 24)\n\nif [ ! -f \"$CONF\" ]; then\n  echo \"Primeira inicialização: criando o banco de dados do servidor de e-mail…\"\n  PROBE=Bootstrap\n  temp_server env || exit 1\n  out=$(\"$CLI\" --url \"http://127.0.0.1:$RPORT\" --user admin --password \"$TMPPW\" --no-color \\\n    update Bootstrap --file \"$D/setup/bootstrap.json\" 2>&1)\n  rc=$?\n  stop_temp\n  user=$(printf '%s\\n' \"$out\" | sed -n 's/^ *username: \"\\(.*\\)\"$/\\1/p')\n  pass=$(printf '%s\\n' \"$out\" | sed -n 's/^ *secret: \"\\(.*\\)\"$/\\1/p')\n  if [ $rc -ne 0 ] || [ -z \"$pass\" ] || [ ! -f \"$CONF\" ]; then\n    echo \"A configuração falhou: $out\"\n    rm -f \"$CONF\"\n    exit 1\n  fi\n  umask 077\n  printf '%s' \"$user\" > \"$D/admin-user\"\n  printf '%s' \"$pass\" > \"$D/admin-password\"\nfi\n\nif [ -f \"$D/setup/plan.ndjson\" ]; then\n  want=$(sha256sum \"$D/setup/plan.ndjson\" | cut -d' ' -f1)\n  if [ \"$(cat \"$D/etc/.plan-applied\" 2>/dev/null)\" != \"$want\" ]; then\n    echo \"Aplicando os ajustes de e-mail…\"\n    PROBE=SystemSettings\n    temp_server env STALWART_RECOVERY_MODE=1 || exit 1\n    \"$CLI\" --url \"http://127.0.0.1:$RPORT\" --user admin --password \"$TMPPW\" --no-color \\\n      apply --file \"$D/setup/plan.ndjson\" 2>&1\n    rc=$?\n    stop_temp\n    if [ $rc -ne 0 ]; then echo \"Falha ao aplicar os ajustes de e-mail\"; exit 1; fi\n    printf '%s' \"$want\" > \"$D/etc/.plan-applied\"\n  fi\nfi\n\necho \"Admin de e-mail — login: $(cat \"$D/admin-user\") / $(cat \"$D/admin-password\")\"\nexec \"$BIN\" --config \"$CONF\"\nSH\nchmod +x /usr/local/bin/homedroid-stalwart",
     "uninstall": "rm -f /usr/local/bin/stalwart /usr/local/bin/stalwart-cli /usr/local/bin/homedroid-stalwart /usr/local/share/stalwart.version",
     "data": [
       "/var/lib/stalwart"
@@ -543,11 +543,11 @@
     "env": {},
     "storage": {
       "path": "/var/lib/stalwart/data",
-      "label": "Mail"
+      "label": "E-mail"
     },
     "notice": {
-      "pattern": "Mail admin login: (.+)$",
-      "text": "Web admin login: $1 · open Mail in the dashboard for DNS records and mail app settings"
+      "pattern": "login: (.+)$",
+      "text": "Login do admin web: $1 · abra E-mail no painel para os registros DNS e os ajustes dos apps de e-mail"
     },
     "update": {
       "kind": "stamp",
@@ -558,7 +558,7 @@
   {
     "id": "syncthing",
     "name": "Syncthing",
-    "description": "Keeps folders in sync between this phone and your computers and other phones, directly and encrypted, with no cloud account. Add your other devices with this phone's device ID (Actions → Show ID in its web UI); new folders go in Synced folders. Sync on port 22000.",
+    "description": "Mantém pastas sincronizadas entre este celular e seus computadores e outros celulares, direto e com criptografia, sem conta na nuvem. Adicione seus outros dispositivos com o ID deste celular (Actions → Show ID na interface web dele); pastas novas vão para Pastas sincronizadas. Sincronização na porta 22000.",
     "port": 8384,
     "size": "≈ 35 MB",
     "install": "apk add --no-cache syncthing\nmkdir -p /var/lib/syncthing /sync\n# Only on first install, so the user's own settings are kept. The web UI listens on all\n# addresses (it is the only way to manage Syncthing here), so it gets a login. New folders\n# are suggested under /sync, the storage path, and don't copy file permissions (SD cards and\n# USB drives can't keep them). No default folder: you add the folders you want.\n# Anonymous usage reports and crash reports stay off; discovery and relays stay on, as\n# Syncthing needs them to find your other devices.\nif [ ! -e /var/lib/syncthing/config.xml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  ( umask 077; printf '%s' \"$pw\" > /var/lib/syncthing/.initial-password )\n  STNODEFAULTFOLDER=1 syncthing generate --home=/var/lib/syncthing --gui-user=admin --gui-password=\"$pw\" --no-port-probing || exit 1\n  sed -i \\\n    -e 's#<address>127\\.0\\.0\\.1:8384</address>#<address>0.0.0.0:8384</address>#' \\\n    -e 's#<urAccepted>[^<]*</urAccepted>#<urAccepted>-1</urAccepted>#' \\\n    -e 's#<crashReportingEnabled>[^<]*</crashReportingEnabled>#<crashReportingEnabled>false</crashReportingEnabled>#' \\\n    -e 's#<folder id=\"\" label=\"\" path=\"\" #<folder id=\"\" label=\"\" path=\"/sync\" #' \\\n    -e '/<defaults>/,/<\\/defaults>/s#ignorePerms=\"false\"#ignorePerms=\"true\"#' \\\n    /var/lib/syncthing/config.xml\nfi",
@@ -569,18 +569,18 @@
     "run": [
       "/bin/sh",
       "-c",
-      "[ -e /var/lib/syncthing/.initial-password ] && echo \"Syncthing login: admin / $(cat /var/lib/syncthing/.initial-password)\"\n# Android's app sandbox can't enumerate network interfaces: netlink dumps fail or, under\n# proot, block forever with no timeout, hanging Syncthing's web UI (/rest/system/status),\n# local announcements and dialing. Syncthing only enumerates interfaces for an unspecified\n# listen address, so pin to the current LAN IP (read via ifconfig/ioctl, never netlink) and\n# track our pin in .homedroid-listen-ip so DHCP changes refresh automatically while custom\n# user listen addresses stay untouched. alwaysLocalNet keeps the dialer off netlink too.\ncfg=/var/lib/syncthing/config.xml\npin=/var/lib/syncthing/.homedroid-listen-ip\nif [ -f \"$cfg\" ]; then\n  ip=$(ifconfig 2>/dev/null | awk '/^[a-zA-Z0-9]/{i=$1} /inet addr:/{sub(/.*inet addr:/,\"\");sub(/[^0-9.].*/,\"\");if($0~/^127\\.|^169\\.254\\./||$0==\"\")next;if(i~/^(wlan|eth|en)/&&!l)l=$0;if($0~/^(192\\.168\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)/&&!p)p=$0;if(!a)a=$0} END{print(l?l:(p?p:a))}')\n  if [ -n \"$ip\" ]; then\n    if grep -q '<listenAddress>default</listenAddress>' \"$cfg\"; then\n      sed -i \"s#<listenAddress>default</listenAddress>#<listenAddress>tcp://$ip:22000</listenAddress><listenAddress>quic://$ip:22000</listenAddress><listenAddress>dynamic+https://relays.syncthing.net/endpoint</listenAddress>#\" \"$cfg\"\n      printf '%s\\n' \"$ip\" > \"$pin\"\n    elif [ -f \"$pin\" ]; then\n      old=$(head -n1 \"$pin\" | tr -d '\\r')\n      case $old in [0-9]*.[0-9]*.[0-9]*.[0-9]*)\n        if [ \"$old\" != \"$ip\" ] && grep -q \"<listenAddress>tcp://$old:22000</listenAddress>\" \"$cfg\"; then\n          re=$(printf '%s' \"$old\" | sed 's/\\./\\\\./g')\n          sed -i \"s#<listenAddress>tcp://$re:22000</listenAddress>#<listenAddress>tcp://$ip:22000</listenAddress>#g; s#<listenAddress>quic://$re:22000</listenAddress>#<listenAddress>quic://$ip:22000</listenAddress>#g\" \"$cfg\"\n          printf '%s\\n' \"$ip\" > \"$pin\"\n        fi\n      ;; esac\n    fi\n  fi\n  grep -q '<alwaysLocalNet>' \"$cfg\" || sed -i 's#<options>#<options><alwaysLocalNet>0.0.0.0/0</alwaysLocalNet><alwaysLocalNet>::/0</alwaysLocalNet>#' \"$cfg\"\nfi\nexec /usr/bin/syncthing serve --home=/var/lib/syncthing --no-browser --no-restart --no-upgrade"
+      "[ -e /var/lib/syncthing/.initial-password ] && echo \"Syncthing — login: admin / $(cat /var/lib/syncthing/.initial-password)\"\n# Android's app sandbox can't enumerate network interfaces: netlink dumps fail or, under\n# proot, block forever with no timeout, hanging Syncthing's web UI (/rest/system/status),\n# local announcements and dialing. Syncthing only enumerates interfaces for an unspecified\n# listen address, so pin to the current LAN IP (read via ifconfig/ioctl, never netlink) and\n# track our pin in .homedroid-listen-ip so DHCP changes refresh automatically while custom\n# user listen addresses stay untouched. alwaysLocalNet keeps the dialer off netlink too.\ncfg=/var/lib/syncthing/config.xml\npin=/var/lib/syncthing/.homedroid-listen-ip\nif [ -f \"$cfg\" ]; then\n  ip=$(ifconfig 2>/dev/null | awk '/^[a-zA-Z0-9]/{i=$1} /inet addr:/{sub(/.*inet addr:/,\"\");sub(/[^0-9.].*/,\"\");if($0~/^127\\.|^169\\.254\\./||$0==\"\")next;if(i~/^(wlan|eth|en)/&&!l)l=$0;if($0~/^(192\\.168\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)/&&!p)p=$0;if(!a)a=$0} END{print(l?l:(p?p:a))}')\n  if [ -n \"$ip\" ]; then\n    if grep -q '<listenAddress>default</listenAddress>' \"$cfg\"; then\n      sed -i \"s#<listenAddress>default</listenAddress>#<listenAddress>tcp://$ip:22000</listenAddress><listenAddress>quic://$ip:22000</listenAddress><listenAddress>dynamic+https://relays.syncthing.net/endpoint</listenAddress>#\" \"$cfg\"\n      printf '%s\\n' \"$ip\" > \"$pin\"\n    elif [ -f \"$pin\" ]; then\n      old=$(head -n1 \"$pin\" | tr -d '\\r')\n      case $old in [0-9]*.[0-9]*.[0-9]*.[0-9]*)\n        if [ \"$old\" != \"$ip\" ] && grep -q \"<listenAddress>tcp://$old:22000</listenAddress>\" \"$cfg\"; then\n          re=$(printf '%s' \"$old\" | sed 's/\\./\\\\./g')\n          sed -i \"s#<listenAddress>tcp://$re:22000</listenAddress>#<listenAddress>tcp://$ip:22000</listenAddress>#g; s#<listenAddress>quic://$re:22000</listenAddress>#<listenAddress>quic://$ip:22000</listenAddress>#g\" \"$cfg\"\n          printf '%s\\n' \"$ip\" > \"$pin\"\n        fi\n      ;; esac\n    fi\n  fi\n  grep -q '<alwaysLocalNet>' \"$cfg\" || sed -i 's#<options>#<options><alwaysLocalNet>0.0.0.0/0</alwaysLocalNet><alwaysLocalNet>::/0</alwaysLocalNet>#' \"$cfg\"\nfi\nexec /usr/bin/syncthing serve --home=/var/lib/syncthing --no-browser --no-restart --no-upgrade"
     ],
     "env": {
       "STMONITORED": "1"
     },
     "storage": {
       "path": "/sync",
-      "label": "Synced folders"
+      "label": "Pastas sincronizadas"
     },
     "notice": {
-      "pattern": "Syncthing login: admin / (\\S+)",
-      "text": "Web UI login: admin / $1 · show this phone's device ID under Actions → Show ID to pair your other devices"
+      "pattern": "login: admin / (\\S+)",
+      "text": "Login da interface web: admin / $1 · mostre o ID deste celular em Actions → Show ID para parear seus outros dispositivos"
     },
     "update": {
       "kind": "apk",
@@ -592,7 +592,7 @@
   {
     "id": "vaultwarden",
     "name": "Vaultwarden",
-    "description": "Self-hosted Bitwarden password manager. Use with Bitwarden mobile, desktop and browser apps. Open the setup guide for HTTPS access.",
+    "description": "Gerenciador de senhas Bitwarden hospedado no seu celular. Use com os apps Bitwarden de celular, computador e navegador. Abra o guia de configuração para o acesso HTTPS.",
     "port": 8000,
     "openable": false,
     "size": "≈ 200 MB",
@@ -615,7 +615,7 @@
     },
     "notice": {
       "pattern": "Rocket has launched from",
-      "text": "HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token. New installs have sign-up off: open /admin and invite your own email to create the first account"
+      "text": "HTTPS obrigatório (Cloudflare Tunnel ou Tailscale). Veja Painel web → Módulos → Vaultwarden → Guia de configuração; token de admin: /var/lib/vaultwarden/.admin-token. Instalações novas vêm com cadastros desligados: abra /admin e convide seu próprio e-mail para criar a primeira conta"
     },
     "update": {
       "kind": "apk",
@@ -628,7 +628,7 @@
   {
     "id": "minecraft",
     "name": "Minecraft (Paper)",
-    "description": "Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the module card, turn it on, and join this phone on TCP port 25565 with a matching Java Edition client.",
+    "description": "Hospede um servidor de Minecraft Java Edition com Paper. Escolha a versão do Paper, aceite o EULA do Minecraft no cartão do módulo, ligue-o e conecte-se a este telefone na porta TCP 25565 com um cliente Java Edition compatível.",
     "port": 25565,
     "openable": false,
     "size": "≈ 350 MB",
@@ -642,12 +642,12 @@
     "run": [
       "/bin/sh",
       "-ec",
-      "cd /srv/minecraft\n[ -f eula.txt ] || printf '%s\\n' '# https://aka.ms/MinecraftEULA' 'eula=false' > eula.txt\ntr -d '\\r' < eula.txt | grep -q '^eula=true$' || { echo 'Review https://aka.ms/MinecraftEULA and set eula=true in the Minecraft folder.'; exit 1; }\n[ -f server.properties ] || printf '%s\\n' 'online-mode=true' 'enable-rcon=false' 'max-players=5' 'view-distance=6' 'simulation-distance=4' > server.properties\nmem=$(sed -n 's/^xmx-mb=\\([0-9][0-9]*\\).*/\\1/p' homedroid.txt 2>/dev/null | head -n1)\ncase $mem in ''|*[!0-9]*) mem=1024;; esac\n[ \"${#mem}\" -gt 7 ] && mem=2048\n[ \"$mem\" -lt 512 ] && mem=512\n[ \"$mem\" -gt 2048 ] && mem=2048\ngc=$(tr -d '\\r' 2>/dev/null < homedroid.txt | sed -n 's/^gc-profile=\\([A-Za-z0-9-]*\\)$/\\1/p' | head -n1)\ncase \"$gc\" in\n  low-ram-g1gc) gcflags='-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=4M -XX:G1ReservePercent=15 -XX:InitiatingHeapOccupancyPercent=20' ;;\n  *) gcflags='' ;;\nesac\nj=$(cat /opt/homedroid-paper/.java 2>/dev/null)\ncase $j in 17|21|25) ;; *) j=25;; esac\njav=/usr/lib/jvm/java-${j}-openjdk/bin/java\n[ -x \"$jav\" ] || jav=java\nexec \"$jav\" -XX:-UseContainerSupport -XX:-UsePerfData $gcflags -Xms256M -Xmx${mem}M -jar /opt/homedroid-paper/paper.jar --nogui"
+      "cd /srv/minecraft\n[ -f eula.txt ] || printf '%s\\n' '# https://aka.ms/MinecraftEULA' 'eula=false' > eula.txt\ntr -d '\\r' < eula.txt | grep -q '^eula=true$' || { echo 'Aceite o EULA em https://aka.ms/MinecraftEULA e defina eula=true na pasta do Minecraft.'; exit 1; }\n[ -f server.properties ] || printf '%s\\n' 'online-mode=true' 'enable-rcon=false' 'max-players=5' 'view-distance=6' 'simulation-distance=4' > server.properties\nmem=$(sed -n 's/^xmx-mb=\\([0-9][0-9]*\\).*/\\1/p' homedroid.txt 2>/dev/null | head -n1)\ncase $mem in ''|*[!0-9]*) mem=1024;; esac\n[ \"${#mem}\" -gt 7 ] && mem=2048\n[ \"$mem\" -lt 512 ] && mem=512\n[ \"$mem\" -gt 2048 ] && mem=2048\ngc=$(tr -d '\\r' 2>/dev/null < homedroid.txt | sed -n 's/^gc-profile=\\([A-Za-z0-9-]*\\)$/\\1/p' | head -n1)\ncase \"$gc\" in\n  low-ram-g1gc) gcflags='-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=4M -XX:G1ReservePercent=15 -XX:InitiatingHeapOccupancyPercent=20' ;;\n  *) gcflags='' ;;\nesac\nj=$(cat /opt/homedroid-paper/.java 2>/dev/null)\ncase $j in 17|21|25) ;; *) j=25;; esac\njav=/usr/lib/jvm/java-${j}-openjdk/bin/java\n[ -x \"$jav\" ] || jav=java\nexec \"$jav\" -XX:-UseContainerSupport -XX:-UsePerfData $gcflags -Xms256M -Xmx${mem}M -jar /opt/homedroid-paper/paper.jar --nogui"
     ],
     "env": {},
     "notice": {
-      "pattern": "Review https://aka.ms/MinecraftEULA",
-      "text": "The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files."
+      "pattern": "Aceite o EULA em https://aka.ms/MinecraftEULA",
+      "text": "O EULA do Minecraft precisa ser aceito antes de o servidor iniciar. Aceite neste cartão, ou defina eula=true na pasta do Minecraft em Arquivos."
     },
     "storage": {
       "path": "/srv/minecraft",
@@ -660,14 +660,14 @@
   {
     "id": "filex",
     "name": "filex",
-    "description": "File manager and sharing in your browser. Share files and folders with links (PIN, expiry, download limit) and file requests, give people their own accounts with per-folder access, and mount the same files over WebDAV at /dav/Files/. Trash, version history and full-text search included.",
+    "description": "Gerenciador de arquivos e compartilhamento no navegador. Compartilhe arquivos e pastas com links (PIN, validade, limite de downloads) e solicitações de arquivos, dê contas próprias às pessoas com acesso por pasta e monte os mesmos arquivos por WebDAV em /dav/Files/. Lixeira, histórico de versões e busca no conteúdo inclusos.",
     "port": 5212,
     "size": "≈ 230 MB",
     "arches": [
       "arm64",
       "amd64"
     ],
-    "install": "# filex's static Linux builds from GitHub, pinned and checked against their SHA-256 (Alpine\n# has no filex package). It is one Go binary with SQLite built in, so nothing else is needed.\nVER=0.64.0\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=da61ce910466637312d2192b9edd7dbf45385425d235ccf93ee26cc450cb86eb ;;\n  x86_64)  T=linux_x86_64; SUM=146589896b4196462fc6e7f33ef931db22151062aaa46447107c834ff9cda81b ;;\n  *) echo \"filex has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/filex /srv/filex /usr/local/bin /usr/local/share\nchmod 700 /var/lib/filex\nif [ ! -s /var/lib/filex/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 32 ]\n   printf '%s\\n' \"$password\" > /var/lib/filex/.homedroid-password.new\n   mv /var/lib/filex/.homedroid-password.new /var/lib/filex/.homedroid-password)\nfi\nif [ \"$(cat /usr/local/share/filex.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/BRF-Tech/filex/releases/download/v$VER/filex_${VER}_$T.tar.gz\"\n  rm -rf /tmp/filex-dl\n  mkdir -p /tmp/filex-dl /usr/local/bin /usr/local/share\n  cd /tmp/filex-dl\n  wget -q -O filex.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  filex.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf filex.tgz filex || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 filex\n  mv filex /usr/local/bin/filex.new\n  mv /usr/local/bin/filex.new /usr/local/bin/filex\n  cd /\n  rm -rf /tmp/filex-dl\n  printf '%s' \"$VER\" > /usr/local/share/filex.version.new\n  mv /usr/local/share/filex.version.new /usr/local/share/filex.version\nfi",
+    "install": "# filex's static Linux builds from GitHub, pinned and checked against their SHA-256 (Alpine\n# has no filex package). It is one Go binary with SQLite built in, so nothing else is needed.\nVER=0.64.0\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=da61ce910466637312d2192b9edd7dbf45385425d235ccf93ee26cc450cb86eb ;;\n  x86_64)  T=linux_x86_64; SUM=146589896b4196462fc6e7f33ef931db22151062aaa46447107c834ff9cda81b ;;\n  *) echo \"O filex não tem uma versão para esta CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/filex /srv/filex /usr/local/bin /usr/local/share\nchmod 700 /var/lib/filex\nif [ ! -s /var/lib/filex/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 32 ]\n   printf '%s\\n' \"$password\" > /var/lib/filex/.homedroid-password.new\n   mv /var/lib/filex/.homedroid-password.new /var/lib/filex/.homedroid-password)\nfi\nif [ \"$(cat /usr/local/share/filex.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/BRF-Tech/filex/releases/download/v$VER/filex_${VER}_$T.tar.gz\"\n  rm -rf /tmp/filex-dl\n  mkdir -p /tmp/filex-dl /usr/local/bin /usr/local/share\n  cd /tmp/filex-dl\n  wget -q -O filex.tgz \"$URL\" || { echo \"O download falhou: $URL\"; exit 1; }\n  echo \"$SUM  filex.tgz\" | sha256sum -c - >/dev/null || { echo \"A soma de verificação não confere para $URL\"; exit 1; }\n  tar xzf filex.tgz filex || { echo \"Não foi possível descompactar $URL\"; exit 1; }\n  chmod 755 filex\n  mv filex /usr/local/bin/filex.new\n  mv /usr/local/bin/filex.new /usr/local/bin/filex\n  cd /\n  rm -rf /tmp/filex-dl\n  printf '%s' \"$VER\" > /usr/local/share/filex.version.new\n  mv /usr/local/share/filex.version.new /usr/local/share/filex.version\nfi",
     "uninstall": "rm -f /usr/local/bin/filex /usr/local/share/filex.version",
     "data": [
       "/var/lib/filex"
@@ -703,7 +703,7 @@
   {
     "id": "n8n",
     "name": "n8n",
-    "description": "Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.",
+    "description": "Plataforma visual de automação de fluxos. Conecte apps, webhooks, APIs e agendamentos em um editor visual. Entre com o login inicial em Dados de conexão e troque a senha após o primeiro acesso.",
     "port": 5678,
     "size": "≈ 1.5 GB",
     "arches": [
@@ -765,7 +765,7 @@
   {
     "id": "romm",
     "name": "Romm",
-    "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",
+    "description": "Biblioteca de ROMs para jogos retrô hospedada no seu celular. Busque capas e metadados, navegue pela coleção por plataforma e jogue no navegador. O MariaDB roda junto, e a primeira visita cria a conta de administrador.",
     "port": 8095,
     "setupNotice": true,
     "size": "≈ 1.1 GB",
@@ -938,7 +938,7 @@
     ],
     "storage": {
       "path": "/romm/library",
-      "label": "Game library"
+      "label": "Biblioteca de jogos"
     },
     "update": {
       "kind": "oci"
@@ -947,7 +947,7 @@
   {
     "id": "fireshare",
     "name": "Fireshare",
-    "description": "Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.",
+    "description": "Compartilhe clipes de jogos e vídeos em uma galeria navegável. O Fireshare analisa uma pasta de vídeos, cria miniaturas e serve links públicos, tags e páginas de jogos. Entre com a senha de administrador em Dados de conexão e troque-a após o primeiro acesso.",
     "port": 8010,
     "size": "≈ 550 MB",
     "arches": [
@@ -1025,7 +1025,7 @@
     ],
     "storage": {
       "path": "/videos",
-      "label": "Video library"
+      "label": "Biblioteca de vídeos"
     },
     "update": {
       "kind": "oci"

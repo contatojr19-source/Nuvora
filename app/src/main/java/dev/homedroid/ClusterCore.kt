@@ -153,13 +153,13 @@ object ClusterTls {
     @android.annotation.SuppressLint("CustomX509TrustManager")
     private class Trust(private val pin: String?, private val seen: (String) -> Unit) : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String?) {
-            if (chain.isEmpty()) throw CertificateException("no client certificate")
+            if (chain.isEmpty()) throw CertificateException("sem certificado de cliente")
         }
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String?) {
-            if (chain.isEmpty()) throw CertificateException("no server certificate")
+            if (chain.isEmpty()) throw CertificateException("sem certificado de servidor")
             val fp = ClusterIdentity.fingerprint(chain[0])
-            if (pin != null && fp != pin) throw CertificateException("this is not the phone that was paired")
+            if (pin != null && fp != pin) throw CertificateException("este não é o celular que foi pareado")
             seen(fp)
         }
 
@@ -193,7 +193,7 @@ object ClusterTls {
             raw.close()
             throw e
         }
-        return socket to (server ?: throw IOException("no server certificate"))
+        return socket to (server ?: throw IOException("sem certificado de servidor"))
     }
 
     private const val ALIAS = "node"
@@ -237,7 +237,7 @@ object PeerHttp {
             body?.invoke(out)
             out.flush()
             val input = BufferedInputStream(socket.inputStream)
-            val status = readLine(input)?.split(' ')?.getOrNull(1)?.toIntOrNull() ?: throw IOException("bad response from the phone")
+            val status = readLine(input)?.split(' ')?.getOrNull(1)?.toIntOrNull() ?: throw IOException("resposta inválida do celular")
             val h = HashMap<String, String>()
             while (true) {
                 val line = readLine(input) ?: throw IOException("truncated response")
@@ -266,7 +266,7 @@ object PeerHttp {
             bytes?.size?.toLong() ?: 0, bytes?.let { b -> { it.write(b) } }, timeoutMs, readTimeoutMs,
         ).use { r ->
             val text = r.text()
-            val json = try { JSONObject(text.ifEmpty { "{}" }) } catch (_: Exception) { JSONObject().put("error", "invalid response") }
+            val json = try { JSONObject(text.ifEmpty { "{}" }) } catch (_: Exception) { JSONObject().put("error", "resposta inválida") }
             return r.status to json
         }
     }
@@ -310,7 +310,7 @@ class Peer(
             val id = o.optString("id")
             val fp = o.optString("fingerprint")
             if (!ID.matches(id) || !FP.matches(fp)) return null
-            return Peer(id, cleanName(o.optString("name")).ifEmpty { "Phone" }, cleanName(o.optString("model")), fp,
+            return Peer(id, cleanName(o.optString("name")).ifEmpty { "Celular" }, cleanName(o.optString("model")), fp,
                 o.optString("address").takeIf(::validHost) ?: "", o.optInt("port", ClusterState.PORT).takeIf { it in 1..65535 } ?: ClusterState.PORT)
         }
 
@@ -383,10 +383,10 @@ class ClusterState(
     @Synchronized fun request(peer: Peer, address: String): Result<String> {
         val now = clock()
         expire(now)
-        if (peer.fingerprint == selfFingerprint || peer.id == id) return Result.failure(IllegalArgumentException("A phone can't pair with itself"))
+        if (peer.fingerprint == selfFingerprint || peer.id == id) return Result.failure(IllegalArgumentException("Um celular não pode parear consigo mesmo"))
         val recent = attempts.getOrPut(address) { mutableListOf() }.apply { removeAll { now - it > RATE_WINDOW } }
         if (recent.size >= RATE_LIMIT && pending[peer.fingerprint] == null) {
-            return Result.failure(IllegalStateException("Too many pairing requests; try again in a few minutes"))
+            return Result.failure(IllegalStateException("Solicitações de pareamento demais; tente de novo em alguns minutos"))
         }
         pending[peer.fingerprint]?.let { if (it.state == "pending") return Result.success(it.code) }
         recent.add(now)

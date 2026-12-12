@@ -24,15 +24,15 @@ class MacroAssets private constructor(ctx: Context) {
 
     /** Stores validated bytes and returns the new asset id. Fonts must also load as a typeface. */
     @Synchronized fun put(kind: String, bytes: ByteArray, name: String = ""): String {
-        require(bytes.isNotEmpty() && bytes.size <= MacroAssetsCore.MAX_BYTES) { "Files must be 1 byte–1 MB" }
+        require(bytes.isNotEmpty() && bytes.size <= MacroAssetsCore.MAX_BYTES) { "Os arquivos devem ter de 1 byte a 1 MB" }
         val ext = MacroAssetsCore.extension(kind, bytes) ?: throw IllegalArgumentException(
-            if (kind == "font") "Use a .ttf or .otf font file" else if (kind == "image") "Use a JPEG, PNG or WebP image" else "kind must be image or font")
-        if (files().size >= MacroAssetsCore.MAX_FILES) throw IllegalArgumentException("Too many images and fonts; remove unused ones first")
+            if (kind == "font") "Use um arquivo de fonte .ttf ou .otf" else if (kind == "image") "Use uma imagem JPEG, PNG ou WebP" else "kind deve ser image ou font")
+        if (files().size >= MacroAssetsCore.MAX_FILES) throw IllegalArgumentException("Imagens e fontes demais; remova as não usadas primeiro")
         val id = MacroAssetsCore.newId()
         val target = File(dir, "$id.$ext")
         target.writeBytes(bytes)
         if (kind == "font") try { Typeface.createFromFile(target) ?: error("bad font") } catch (_: Exception) {
-            target.delete(); throw IllegalArgumentException("That file is not a usable font")
+            target.delete(); throw IllegalArgumentException("Esse arquivo não é uma fonte utilizável")
         }
         name.trim().take(40).takeIf { it.isNotEmpty() }?.let { File(dir, "$id.name").writeText(it) }
         return id
@@ -59,9 +59,9 @@ class MacroAssets private constructor(ctx: Context) {
     }
     /** Stores the assets embedded by [export]; existing ids are kept. */
     fun import(assets: JSONObject) {
-        require(assets.length() <= MacroAssetsCore.MAX_FILES) { "Too many embedded files" }
+        require(assets.length() <= MacroAssetsCore.MAX_FILES) { "Arquivos incorporados demais" }
         assets.keys().forEach { id ->
-            require(MacroAssetsCore.isId(id)) { "Invalid asset id" }
+            require(MacroAssetsCore.isId(id)) { "ID de recurso inválido" }
             if (file(id) != null) return@forEach
             val o = assets.getJSONObject(id)
             val bytes = Base64.getDecoder().decode(o.getString("data"))

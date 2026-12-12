@@ -33,7 +33,7 @@ object WolCore {
 
     fun validIpv4(s: String) = Regex("""(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}""").matches(s)
 
-    /** An IPv4 address or a plain hostname, for the "is it on?" check. */
+    /** An IPv4 address or a plain hostname, for the "ele está ligado?" check. */
     fun validHost(s: String) = s.length in 1..253 && (validIpv4(s) || Regex("[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?").matches(s))
 
     fun cleanName(s: String) = s.filter { !it.isISOControl() }.trim().take(40)
@@ -41,12 +41,12 @@ object WolCore {
     /** The device from a dashboard form, or an error message. */
     fun device(o: JSONObject, id: String): Result<JSONObject> {
         val name = cleanName(o.optString("name"))
-        if (name.isEmpty()) return Result.failure(IllegalArgumentException("Give the device a name"))
-        val mac = parseMac(o.optString("mac")) ?: return Result.failure(IllegalArgumentException("Enter the MAC address, like 3c:7c:3f:12:34:56"))
+        if (name.isEmpty()) return Result.failure(IllegalArgumentException("Dê um nome ao aparelho"))
+        val mac = parseMac(o.optString("mac")) ?: return Result.failure(IllegalArgumentException("Digite o endereço MAC, como 3c:7c:3f:12:34:56"))
         val host = o.optString("host").trim()
-        if (host.isNotEmpty() && !validHost(host)) return Result.failure(IllegalArgumentException("The address should be an IP or a hostname, like 192.168.1.20"))
+        if (host.isNotEmpty() && !validHost(host)) return Result.failure(IllegalArgumentException("O endereço deve ser um IP ou um nome de host, como 192.168.1.20"))
         val broadcast = o.optString("broadcast").trim()
-        if (broadcast.isNotEmpty() && !validIpv4(broadcast)) return Result.failure(IllegalArgumentException("The broadcast address should look like 192.168.1.255"))
+        if (broadcast.isNotEmpty() && !validIpv4(broadcast)) return Result.failure(IllegalArgumentException("O endereço de broadcast deve ser como 192.168.1.255"))
         return Result.success(JSONObject().put("id", id).put("name", name).put("mac", mac).put("host", host).put("broadcast", broadcast))
     }
 
@@ -74,7 +74,7 @@ class WakeOnLan(ctx: Context, private val cfg: Config) {
     }
 
     fun handle(r: Request, seg: List<String>): Response {
-        if (!cfg.wolEnabled) return Response.error(409, "Turn on Wake on LAN in Modules first")
+        if (!cfg.wolEnabled) return Response.error(409, "Ligue o Wake on LAN em Módulos primeiro")
         return when {
             r.method == "GET" && seg.isEmpty() -> Response.json(JSONObject()
                 .put("devices", JSONArray(withStatus(load())))
@@ -82,12 +82,12 @@ class WakeOnLan(ctx: Context, private val cfg: Config) {
             r.method == "POST" && seg == listOf("devices") -> saveDevice(r.json())
             r.method == "DELETE" && seg.size == 2 && seg[0] == "devices" -> synchronized(this) {
                 val list = load()
-                if (!list.removeAll { it.optString("id") == seg[1] }) return Response.error(404, "No such device")
+                if (!list.removeAll { it.optString("id") == seg[1] }) return Response.error(404, "Aparelho não encontrado")
                 save(list)
                 Response.ok()
             }
             r.method == "POST" && seg == listOf("wake") -> wake(r.json())
-            else -> Response.error(404, "No such endpoint")
+            else -> Response.error(404, "Endpoint não encontrado")
         }
     }
 
@@ -95,10 +95,10 @@ class WakeOnLan(ctx: Context, private val cfg: Config) {
         val list = load()
         val id = body.optString("id").takeIf { id -> list.any { it.optString("id") == id } }
             ?: ByteArray(6).also(rnd::nextBytes).joinToString("") { "%02x".format(it) }
-        val d = WolCore.device(body, id).getOrElse { return Response.error(400, it.message ?: "Invalid device") }
+        val d = WolCore.device(body, id).getOrElse { return Response.error(400, it.message ?: "Aparelho inválido") }
         val i = list.indexOfFirst { it.optString("id") == id }
         if (i >= 0) list[i] = d else {
-            if (list.size >= WolCore.MAX_DEVICES) return Response.error(409, "That's the most devices this list holds")
+            if (list.size >= WolCore.MAX_DEVICES) return Response.error(409, "Esse é o máximo de aparelhos que esta lista comporta")
             list.add(d)
         }
         save(list)
@@ -107,8 +107,8 @@ class WakeOnLan(ctx: Context, private val cfg: Config) {
 
     /** Wakes a saved device ({"id"}) or any MAC ({"mac", "broadcast"?}), for scripts and shortcuts. */
     private fun wake(body: JSONObject): Response {
-        val d = body.optString("id").takeIf { it.isNotEmpty() }?.let { id -> load().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such device") }
-            ?: WolCore.device(body.put("name", body.optString("name").ifEmpty { "device" }), "").getOrElse { return Response.error(400, it.message ?: "Invalid request") }
+        val d = body.optString("id").takeIf { it.isNotEmpty() }?.let { id -> load().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "Aparelho não encontrado") }
+            ?: WolCore.device(body.put("name", body.optString("name").ifEmpty { "device" }), "").getOrElse { return Response.error(400, it.message ?: "Solicitação inválida") }
         val targets = d.optString("broadcast").takeIf { it.isNotEmpty() }?.let { listOf(InetAddress.getByName(it)) }
             ?: (broadcasts() + InetAddress.getByName("255.255.255.255")).distinct()
         val packet = WolCore.magicPacket(d.getString("mac"))
@@ -119,8 +119,8 @@ class WakeOnLan(ctx: Context, private val cfg: Config) {
                 try { s.send(DatagramPacket(packet, packet.size, t, port)); sent += "${t.hostAddress}:$port" } catch (_: Exception) {}
             }
         }
-        if (sent.isEmpty()) return Response.error(502, "Couldn't send on any network; is the phone on Wi-Fi or Ethernet?")
-        Jobs.line("Wake on LAN: woke ${d.optString("name")} (${d.getString("mac")})")
+        if (sent.isEmpty()) return Response.error(502, "Não foi possível enviar em nenhuma rede; o celular está no Wi-Fi ou Ethernet?")
+        Jobs.line("Wake on LAN: acordou ${d.optString("name")} (${d.getString("mac")})")
         return Response.json(JSONObject().put("sent", JSONArray(sent)))
     }
 

@@ -43,11 +43,11 @@ test('disabled module redirects to Modules and leaves the server off', async () 
   assert.equal(t.run('networkServer'), false);
 });
 
-test('quiet devices say not found and untrusted discovery names are escaped', async () => {
+test('quiet devices say não encontrado and untrusted discovery names are escaped', async () => {
   const t = setup();
   t.state({discovery: {running: true, devices: [{ip: '192.168.1.10', name: '<script>bad</script>', sources: ['SSDP'], ports: [80], lastSeen: 123, found: false}]}});
   await t.run('renderNetwork()');
-  assert.match(t.$('#netDevices').innerHTML, /not found in this scan/);
+  assert.match(t.$('#netDevices').innerHTML, /não encontrado nesta varredura/);
   assert.match(t.$('#netDevices').innerHTML, /&lt;script&gt;/);
   assert.doesNotMatch(t.$('#netDevices').innerHTML, /offline|<script>/);
   assert.equal(t.$('#netDiscover').disabled, true);

@@ -40,7 +40,7 @@ class SshAdmin(private val paths: Paths, private val alpine: Alpine) {
             alpineHistory.delete()
             Response.ok()
         }
-        else -> Response.error(404, "no such endpoint")
+        else -> Response.error(404, "endpoint não encontrado")
     }
 
     private fun keys(): List<Key> = paths.authorizedKeys.takeIf { it.exists() }?.readLines().orEmpty().mapNotNull(::parse)
@@ -63,8 +63,8 @@ class SshAdmin(private val paths: Paths, private val alpine: Alpine) {
     private fun addKey(o: JSONObject): Response {
         val text = o.optString("key").trim()
         val key = parse(text)?.takeIf { text.split(Regex("\\s+")).first() in TYPES }
-            ?: return Response.error(400, "that isn't a public key: paste a line like ssh-ed25519 AAAA… you@laptop (from ~/.ssh/id_ed25519.pub)")
-        if (keys().any { it.fingerprint == key.fingerprint }) return Response.error(409, "this key is already allowed")
+            ?: return Response.error(400, "isso não é uma chave pública: cole uma linha como ssh-ed25519 AAAA… you@laptop (de ~/.ssh/id_ed25519.pub)")
+        if (keys().any { it.fingerprint == key.fingerprint }) return Response.error(409, "esta chave já está permitida")
         val name = o.optString("name").trim().replace(Regex("[\\r\\n]"), " ").ifEmpty { key.comment }
         val line = listOf(key.type, Base64.getEncoder().encodeToString(key.blob), name).filter { it.isNotEmpty() }.joinToString(" ")
         val current = paths.authorizedKeys.takeIf { it.exists() }?.readText().orEmpty()
@@ -75,7 +75,7 @@ class SshAdmin(private val paths: Paths, private val alpine: Alpine) {
     private fun removeKey(fingerprint: String): Response {
         val lines = paths.authorizedKeys.takeIf { it.exists() }?.readLines().orEmpty()
         val kept = lines.filter { parse(it)?.fingerprint != fingerprint }
-        if (kept.size == lines.size) return Response.error(404, "no such key")
+        if (kept.size == lines.size) return Response.error(404, "chave não encontrada")
         write(kept.joinToString("\n", postfix = if (kept.isEmpty()) "" else "\n"))
         return Response.ok()
     }

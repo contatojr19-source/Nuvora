@@ -45,15 +45,15 @@ class CameraService : Service() {
             return manager.cameraIdList.map { id ->
                 val c = manager.getCameraCharacteristics(id)
                 val facing = when (c.get(CameraCharacteristics.LENS_FACING)) {
-                    CameraCharacteristics.LENS_FACING_FRONT -> "Front"
-                    CameraCharacteristics.LENS_FACING_BACK -> "Rear"
-                    else -> "External"
+                    CameraCharacteristics.LENS_FACING_FRONT -> "Frontal"
+                    CameraCharacteristics.LENS_FACING_BACK -> "Traseira"
+                    else -> "Externa"
                 }
                 JSONObject().put("id", id).put("name", "$facing camera ($id)")
                     .put("flash", c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true)
                     // The live view is sent as the sensor delivers it; the page rotates (and mirrors) it.
                     .put("rotation", c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0)
-                    .put("front", facing == "Front")
+                    .put("front", facing == "Frontal")
                     .put("settings", CameraPreferences(ctx).get(id).json())
             }
         }
@@ -121,7 +121,7 @@ class CameraService : Service() {
                 setSound(null, null)
                 enableVibration(false)
             })
-            val notification = notification("Camera ready for remote controls")
+            val notification = notification("Câmera pronta para controles remotos")
             if (Build.VERSION.SDK_INT >= 30) startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(2, notification)
             wakeLock = getSystemService(PowerManager::class.java)
@@ -130,9 +130,9 @@ class CameraService : Service() {
             instance = this
             speech = TextToSpeech(this) { speechReady = it == TextToSpeech.SUCCESS }
             monitorWanted = preferences.monitorId?.takeIf { it in manager.cameraIdList }
-            handler.post { runCatching { resumeLive() }.onFailure { fail(it.message ?: "Monitoring could not start") } }
+            handler.post { runCatching { resumeLive() }.onFailure { fail(it.message ?: "O monitoramento não conseguiu iniciar") } }
         } catch (e: Exception) {
-            Jobs.line("Camera could not start: ${e.message}")
+            Jobs.line("A câmera não conseguiu iniciar: ${e.message}")
             stopSelf()
         }
     }
@@ -146,20 +146,20 @@ class CameraService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 0, Intent(this, CameraService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Homedroid IPCam").setContentText(text).setContentIntent(open)
+            .setContentTitle("Nuvora IPCam").setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, "Stop IPCam", stop).build()).build()
+            .addAction(Notification.Action.Builder(null, "Parar a IPCam", stop).build()).build()
     }
 
     private fun notifyState(text: String) = getSystemService(NotificationManager::class.java).notify(2, notification(text))
 
     /** Short commands are serialized; asynchronous camera callbacks report completion via status. */
     fun request(action: String, body: JSONObject = JSONObject()): Response {
-        if (closing) return Response.error(409, "Camera access is stopping")
+        if (closing) return Response.error(409, "O acesso à câmera está parando")
         val result = CompletableFuture<Response>()
         handler.post {
             if (closing || !Config(this).cameraEnabled) {
-                result.complete(Response.error(409, "Camera module is disabled"))
+                result.complete(Response.error(409, "O módulo de câmera está desativado"))
                 return@post
             }
             try {
@@ -167,24 +167,24 @@ class CameraService : Service() {
                     "status" -> Unit
                     "settings" -> {
                         val id = body.getString("id")
-                        require(id in manager.cameraIdList) { "Unknown camera" }
-                        check(!busy && !recording) { "Stop manual capture before changing settings" }
+                        require(id in manager.cameraIdList) { "Câmera desconhecida" }
+                        check(!busy && !recording) { "Pare a captura manual antes de mudar as configurações" }
                         preferences.save(id, body)
                         if (selected == id) cleanup()
                     }
                     "storage" -> {
                         val quota = body.getInt("quotaMb")
-                        require(quota in 128..102400) { "Storage must be between 128 and 102400 MB" }
+                        require(quota in 128..102400) { "O armazenamento deve ficar entre 128 e 102400 MB" }
                         check(store.activeBytes() <= quota * 1024L * 1024) {
-                            "Stop active recordings before reducing the quota below their size"
+                            "Pare as gravações ativas antes de reduzir a cota abaixo do tamanho delas"
                         }
                         preferences.quotaMb = quota
-                        check(store.reserve(0)) { "Could not free enough capture storage" }
+                        check(store.reserve(0)) { "Não foi possível liberar armazenamento de captura suficiente" }
                     }
                     "monitor/start" -> {
                         val id = body.getString("id")
-                        require(id in manager.cameraIdList) { "Unknown camera" }
-                        check(!busy && !recording) { "Stop manual capture before starting monitoring" }
+                        require(id in manager.cameraIdList) { "Câmera desconhecida" }
+                        check(!busy && !recording) { "Pare a captura manual antes de iniciar o monitoramento" }
                         monitorWanted = id
                         preferences.monitorId = id
                         if (liveWanted != id) liveWanted = null
@@ -197,21 +197,21 @@ class CameraService : Service() {
                     }
                     "announce" -> {
                         val text = body.getString("text").trim()
-                        require(text.isNotEmpty() && text.length <= 500) { "Enter an announcement of 1–500 characters" }
-                        check(speechReady) { "Text-to-speech is unavailable or still starting; check the phone speech settings" }
+                        require(text.isNotEmpty() && text.length <= 500) { "Digite um anúncio de 1 a 500 caracteres" }
+                        check(speechReady) { "A conversão de texto em fala está indisponível ou ainda iniciando; veja as configurações de fala do celular" }
                         speech?.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                        check(speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ipcam-announce") == TextToSpeech.SUCCESS) { "Announcement failed" }
+                        check(speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ipcam-announce") == TextToSpeech.SUCCESS) { "O anúncio falhou" }
                     }
                     "microphone/start" -> {
                         microphone.start(body.optBoolean("record"))
-                        notifyState("IPCam microphone active")
+                        notifyState("Microfone da IPCam ativo")
                     }
-                    "microphone/stop" -> { microphone.stop(); notifyState(if (recording) "Recording video" else "IPCam ready") }
+                    "microphone/stop" -> { microphone.stop(); notifyState(if (recording) "Gravando vídeo" else "IPCam pronta") }
                     "stop" -> { finishRecording(); cleanup() }
                     "live/start" -> {
                         val id = body.getString("id")
-                        require(manager.cameraIdList.contains(id)) { "Unknown camera" }
-                        check(monitorWanted == null || monitorWanted == id) { "Stop monitoring the other camera first" }
+                        require(manager.cameraIdList.contains(id)) { "Câmera desconhecida" }
+                        check(monitorWanted == null || monitorWanted == id) { "Pare o monitoramento da outra câmera primeiro" }
                         lastViewer = SystemClock.elapsedRealtime()
                         if (liveWanted != id) liveTorch = false
                         liveWanted = id
@@ -221,40 +221,40 @@ class CameraService : Service() {
                     }
                     "live/stop" -> stopLive()
                     "photo", "record" -> {
-                        check(monitorWanted == null) { "Stop continuous monitoring before manual capture" }
-                        check(!busy && !recording) { "Camera is busy; stop the current capture first" }
+                        check(monitorWanted == null) { "Pare o monitoramento contínuo antes da captura manual" }
+                        check(!busy && !recording) { "A câmera está ocupada; pare a captura atual primeiro" }
                         begin(body.getString("id"), action == "record", body.optBoolean("flash"))
                     }
                     "torch" -> {
-                        check(!busy && !recording) { "Stop capture before changing the torch" }
+                        check(!busy && !recording) { "Pare a captura antes de mexer na lanterna" }
                         val id = body.getString("id")
-                        require(cameras(this).any { it.getString("id") == id && it.getBoolean("flash") }) { "This camera has no flash" }
+                        require(cameras(this).any { it.getString("id") == id && it.getBoolean("flash") }) { "Esta câmera não tem flash" }
                         if (liveActive && liveWanted == id) {
                             // The camera is open, so the torch goes through the live request instead.
                             liveTorch = body.getBoolean("enabled")
                             startLive(id)
                         } else {
-                            check(!liveActive) { "Stop the other camera's live view before changing its torch" }
+                            check(!liveActive) { "Pare a visualização ao vivo da outra câmera antes de mexer na lanterna dela" }
                             torchId?.let { manager.setTorchMode(it, false) }
                             torchId = null
                             CameraOwnership.release(this)
                             if (body.getBoolean("enabled")) {
-                                check(CameraOwnership.acquire(this)) { "Desktop webcam is using the camera" }
+                                check(CameraOwnership.acquire(this)) { "A webcam do computador está usando a câmera" }
                                 try { manager.setTorchMode(id, true); torchId = id }
                                 catch (e: Exception) { CameraOwnership.release(this); throw e }
                             }
-                            notifyState(if (torchId == null) "Camera ready for remote controls" else "Camera $id torch on")
+                            notifyState(if (torchId == null) "Câmera pronta para controles remotos" else "Lanterna da câmera $id ligada")
                         }
                     }
-                    else -> throw IllegalArgumentException("Unknown camera action")
+                    else -> throw IllegalArgumentException("Ação de câmera desconhecida")
                 }
                 result.complete(Response.json(status()))
             } catch (e: Exception) {
-                result.complete(Response.error(if (e is IllegalArgumentException) 400 else 409, e.message ?: "Camera operation failed"))
+                result.complete(Response.error(if (e is IllegalArgumentException) 400 else 409, e.message ?: "A operação da câmera falhou"))
             }
         }
         return try { result.get(5, TimeUnit.SECONDS) } catch (_: Exception) {
-            Response.error(503, "Camera is not responding; check its status before retrying")
+            Response.error(503, "A câmera não está respondendo; veja o estado dela antes de tentar de novo")
         }
     }
 
@@ -272,14 +272,14 @@ class CameraService : Service() {
 
     @Suppress("MissingPermission", "DEPRECATION")
     private fun begin(id: String, video: Boolean, useFlash: Boolean) {
-        require(manager.cameraIdList.contains(id)) { "Unknown camera" }
+        require(manager.cameraIdList.contains(id)) { "Câmera desconhecida" }
         val characteristics = manager.getCameraCharacteristics(id)
         val options = preferences.get(id)
-        require(!useFlash || characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) { "This camera has no flash" }
-        check(directory(this).usableSpace > 128L * 1024 * 1024) { "At least 128 MB free storage is required" }
-        check(store.reserve(if (video) 4L * 1024 * 1024 else 16L * 1024 * 1024)) { "Capture storage is full" }
+        require(!useFlash || characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) { "Esta câmera não tem flash" }
+        check(directory(this).usableSpace > 128L * 1024 * 1024) { "São necessários pelo menos 128 MB de armazenamento livre" }
+        check(store.reserve(if (video) 4L * 1024 * 1024 else 16L * 1024 * 1024)) { "O armazenamento de capturas está cheio" }
         cleanup()
-        check(CameraOwnership.acquire(this)) { "Desktop webcam is using the camera; stop its stream first" }
+        check(CameraOwnership.acquire(this)) { "A webcam do computador está usando a câmera; pare a transmissão dela primeiro" }
         error = null
         selected = id
         busy = true
@@ -288,7 +288,7 @@ class CameraService : Service() {
         output = File(directory(this), "${System.currentTimeMillis()}-${UUID.randomUUID()}.${if (video) "mp4" else "jpg"}.partial")
         try {
             val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                ?: error("No supported camera outputs")
+                ?: error("Nenhuma saída de câmera suportada")
             val orientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val surfaces = mutableListOf<Surface>()
             val surface: Surface
@@ -306,14 +306,14 @@ class CameraService : Service() {
                     setOrientationHint((orientation + options.rotation) % 360)
                     setMaxDuration(options.clipSeconds * 1000)
                     val maxBytes = minOf(1024L * 1024 * 1024, preferences.quotaMb * 1024L * 1024 - store.used(), directory(this@CameraService).usableSpace - 64L * 1024 * 1024)
-                    check(maxBytes >= 1024 * 1024) { "Not enough recording space" }
+                    check(maxBytes >= 1024 * 1024) { "Espaço de gravação insuficiente" }
                     setMaxFileSize(maxBytes)
                     setOnInfoListener { _, what, _ ->
                         if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED || what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
                             handler.post { if (generation == token) { finishRecording(); cleanup() } }
                         }
                     }
-                    setOnErrorListener { _, _, _ -> handler.post { if (generation == token) fail("Video recorder failed") } }
+                    setOnErrorListener { _, _, _ -> handler.post { if (generation == token) fail("O gravador de vídeo falhou") } }
                     prepare()
                 }
                 surface = recorder!!.surface
@@ -327,7 +327,7 @@ class CameraService : Service() {
             } else {
                 val sizes = map.getOutputSizes(ImageFormat.JPEG).orEmpty()
                 val size = sizes.filter { it.width.toLong() * it.height <= 12_000_000 }.maxByOrNull { it.width.toLong() * it.height }
-                    ?: sizes.minByOrNull { it.width.toLong() * it.height } ?: error("JPEG capture is unsupported")
+                    ?: sizes.minByOrNull { it.width.toLong() * it.height } ?: error("Captura JPEG não é suportada")
                 reader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2).apply {
                     setOnImageAvailableListener({ source ->
                         if (generation == token) {
@@ -341,21 +341,21 @@ class CameraService : Service() {
                                 }
                                 publish()
                                 cleanup()
-                            } catch (e: Exception) { fail(e.message ?: "Photo could not be saved") }
+                            } catch (e: Exception) { fail(e.message ?: "Não foi possível salvar a foto") }
                         }
                     }, handler)
                 }
                 surface = reader!!.surface
                 val previewSize = map.getOutputSizes(ImageFormat.YUV_420_888).orEmpty()
                     .minByOrNull { kotlin.math.abs(it.width.toLong() * it.height - 640L * 480) }
-                    ?: error("Photo metering is unsupported")
+                    ?: error("A medição de foto não é suportada")
                 previewReader = ImageReader.newInstance(previewSize.width, previewSize.height, ImageFormat.YUV_420_888, 2).apply {
                     setOnImageAvailableListener(::onPreviewFrame, handler)
                 }
                 surfaces += previewReader!!.surface
             }
             surfaces += surface
-            notifyState(if (video) "Starting video on camera $id" else "Taking photo on camera $id")
+            notifyState(if (video) "Iniciando vídeo na câmera $id" else "Tirando foto na câmera $id")
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     if (generation != token || closing) { camera.close(); return }
@@ -381,7 +381,7 @@ class CameraService : Service() {
                                         recorder!!.start()
                                         recording = true
                                         busy = false
-                                        notifyState("Recording video on camera $id")
+                                        notifyState("Gravando vídeo na câmera $id")
                                         checkRecordingSpace(token)
                                     } else {
                                         var captured = false
@@ -392,10 +392,10 @@ class CameraService : Service() {
                                                     s.stopRepeating()
                                                     s.capture(request, object : CameraCaptureSession.CaptureCallback() {
                                                         override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, failure: CaptureFailure) {
-                                                            if (generation == token) fail("Photo capture failed (${failure.reason})")
+                                                            if (generation == token) fail("A captura de foto falhou (${failure.reason})")
                                                         }
                                                     }, handler)
-                                                } catch (e: Exception) { fail(e.message ?: "Photo capture failed") }
+                                                } catch (e: Exception) { fail(e.message ?: "A captura de foto falhou") }
                                             }
                                         }
                                         val preview = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
@@ -416,42 +416,42 @@ class CameraService : Service() {
                                         }, handler)
                                         handler.postDelayed({ capture() }, 1500)
                                     }
-                                } catch (e: Exception) { fail(e.message ?: "Capture failed") }
+                                } catch (e: Exception) { fail(e.message ?: "A captura falhou") }
                             }
                             override fun onConfigureFailed(s: CameraCaptureSession) {
                                 s.close()
                                 // Some cameras can't record and stream at once: record without the live view.
                                 if (withLive && generation == token && !closing) {
                                     withLive = false
-                                    try { camera.createCaptureSession(listOf(surface), this, handler) } catch (e: Exception) { fail(e.message ?: "Camera setup failed") }
+                                    try { camera.createCaptureSession(listOf(surface), this, handler) } catch (e: Exception) { fail(e.message ?: "A configuração da câmera falhou") }
                                     return
                                 }
-                                if (generation == token) fail("Camera does not support this capture configuration")
+                                if (generation == token) fail("A câmera não suporta esta configuração de captura")
                             }
                         }, handler)
-                    } catch (e: Exception) { fail(e.message ?: "Camera setup failed") }
+                    } catch (e: Exception) { fail(e.message ?: "A configuração da câmera falhou") }
                 }
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
-                    if (generation == token) fail("Camera disconnected or is in use by another app")
+                    if (generation == token) fail("A câmera desconectou ou está em uso por outro app")
                 }
                 override fun onError(camera: CameraDevice, code: Int) {
                     camera.close()
-                    if (generation == token) fail("Camera unavailable (error $code); check permission and Android camera privacy settings")
+                    if (generation == token) fail("Câmera indisponível (erro $code); veja a permissão e as configurações de privacidade de câmera do Android")
                 }
             }, handler)
-            handler.postDelayed({ if (generation == token && busy) fail("Camera capture timed out") }, 20_000)
+            handler.postDelayed({ if (generation == token && busy) fail("A captura da câmera esgotou o tempo") }, 20_000)
         } catch (e: Exception) {
-            fail(e.message ?: "Camera could not start")
+            fail(e.message ?: "A câmera não conseguiu iniciar")
             throw e
         }
     }
 
     private fun publish() {
         val file = output ?: return
-        check(file.renameTo(File(file.parentFile, file.name.removeSuffix(".partial")))) { "Could not finalize capture" }
+        check(file.renameTo(File(file.parentFile, file.name.removeSuffix(".partial")))) { "Não foi possível finalizar a captura" }
         output = null
-        check(store.reserve(0)) { "Capture quota is full" }
+        check(store.reserve(0)) { "A cota de capturas está cheia" }
     }
 
     private fun checkRecordingSpace(token: Int) {
@@ -470,7 +470,7 @@ class CameraService : Service() {
             recorder?.stop()
             recording = false
             publish()
-        } catch (e: Exception) { error = "Recording could not be saved: ${e.message}" }
+        } catch (e: Exception) { error = "Não foi possível salvar a gravação: ${e.message}" }
     }
 
     private fun fail(message: String) {
@@ -498,10 +498,10 @@ class CameraService : Service() {
         recording = false
         busy = false
         liveActive = false
-        if (!closing) notifyState(if (microphone.running) "IPCam microphone active" else "Camera ready for remote controls")
+        if (!closing) notifyState(if (microphone.running) "Microfone da IPCam ativo" else "Câmera pronta para controles remotos")
         // A photo or video interrupted the live view: bring it back once the camera is free.
         if (!closing && (liveWanted != null || monitorWanted != null)) handler.post {
-            runCatching { resumeLive() }.onFailure { fail(it.message ?: "Camera could not resume") }
+            runCatching { resumeLive() }.onFailure { fail(it.message ?: "A câmera não conseguiu retomar") }
         }
     }
 
@@ -531,7 +531,7 @@ class CameraService : Service() {
     private fun chooseSize(sizes: Array<out Size>, resolution: Int): Size {
         val maxWidth = when (resolution) { 240 -> 320; 480 -> 640; 720 -> 1280; else -> 1920 }
         return sizes.filter { it.width <= maxWidth && it.height <= resolution }.maxByOrNull { it.width.toLong() * it.height }
-            ?: sizes.minByOrNull { it.width.toLong() * it.height } ?: error("Camera output is unsupported")
+            ?: sizes.minByOrNull { it.width.toLong() * it.height } ?: error("A saída da câmera não é suportada")
     }
 
     private fun fpsRange(c: CameraCharacteristics, fps: Int): Range<Int> =
@@ -544,12 +544,12 @@ class CameraService : Service() {
     private fun startLive(id: String) {
         cleanup()
         try {
-            check(CameraOwnership.acquire(this)) { "Desktop webcam is using the camera; stop its stream first" }
+            check(CameraOwnership.acquire(this)) { "A webcam do computador está usando a câmera; pare a transmissão dela primeiro" }
             openLive(id)
         } catch (e: Exception) {
             // cleanup may have queued resumeLive; clear intent so a reservation conflict cannot loop.
             liveWanted = null
-            fail(e.message ?: "Live view failed")
+            fail(e.message ?: "A visualização ao vivo falhou")
             throw e
         }
     }
@@ -557,7 +557,7 @@ class CameraService : Service() {
     @Suppress("MissingPermission", "DEPRECATION")
     private fun openLive(id: String) {
         val characteristics = manager.getCameraCharacteristics(id)
-        val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: error("No supported camera outputs")
+        val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: error("Nenhuma saída de câmera suportada")
         val size = liveSize(map)
         val options = preferences.get(id)
         val fps = fpsRange(characteristics, options.fps)
@@ -579,7 +579,7 @@ class CameraService : Service() {
                 ((characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0) + options.rotation) % 360) { fail(it) }
         }
         val surfaces = listOfNotNull(reader.surface, motionRecorder?.surface)
-        notifyState(if (monitorWanted == id) "Continuous monitoring on camera $id" else "Live view on camera $id")
+        notifyState(if (monitorWanted == id) "Monitoramento contínuo na câmera $id" else "Visualização ao vivo na câmera $id")
         manager.openCamera(id, object : CameraDevice.StateCallback() {
             override fun onOpened(camera: CameraDevice) {
                 if (generation != token || closing) { camera.close(); return }
@@ -601,14 +601,14 @@ class CameraService : Service() {
                                         set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
                                     }
                                 }.build(), null, handler)
-                            } catch (e: Exception) { fail(e.message ?: "Live view failed") }
+                            } catch (e: Exception) { fail(e.message ?: "A visualização ao vivo falhou") }
                         }
-                        override fun onConfigureFailed(s: CameraCaptureSession) { s.close(); if (generation == token) fail("Live view is unsupported on this camera") }
+                        override fun onConfigureFailed(s: CameraCaptureSession) { s.close(); if (generation == token) fail("A visualização ao vivo não é suportada nesta câmera") }
                     }, handler)
-                } catch (e: Exception) { fail(e.message ?: "Live view failed") }
+                } catch (e: Exception) { fail(e.message ?: "A visualização ao vivo falhou") }
             }
-            override fun onDisconnected(camera: CameraDevice) { camera.close(); if (generation == token) fail("Camera disconnected or is in use by another app") }
-            override fun onError(camera: CameraDevice, code: Int) { camera.close(); if (generation == token) fail("Camera unavailable (error $code)") }
+            override fun onDisconnected(camera: CameraDevice) { camera.close(); if (generation == token) fail("A câmera desconectou ou está em uso por outro app") }
+            override fun onError(camera: CameraDevice, code: Int) { camera.close(); if (generation == token) fail("Câmera indisponível (erro $code)") }
         }, handler)
     }
 
@@ -627,7 +627,7 @@ class CameraService : Service() {
                     y.buffer.get(row * y.rowStride + col * y.pixelStride).toInt() and 255
                 }
                 if (detector.changed(samples, preferences.get(monitorWanted!!).sensitivity)) {
-                    runCatching { motionRecorder?.motion() }.onFailure { fail(it.message ?: "Motion recording failed") }
+                    runCatching { motionRecorder?.motion() }.onFailure { fail(it.message ?: "A gravação por movimento falhou") }
                 }
             }
             val options = preferences.get(selected ?: "0")

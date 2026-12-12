@@ -20,7 +20,7 @@ const TAB_PATHS = ['overview', 'modules', 'deploys', 'mail', 'files', 'databases
   'domains', 'request-logs', 'ddns', 'firewall', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'ai', 'ssh', 'settings'];
 const isTabPath = pathname => TAB_PATHS.includes(pathname.replace(/\/$/, '').slice(1));
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
-const need = (value, message = 'Not found') => value || fail(404, message);
+const need = (value, message = 'Não encontrado') => value || fail(404, message);
 const ok = {ok: true};
 function send(res, data, code = 200, headers = {}) {
   const binary = Buffer.isBuffer(data);
@@ -30,7 +30,7 @@ function send(res, data, code = 200, headers = {}) {
 }
 async function readBody(req) {
   const parts = []; let bytes = 0;
-  for await (const part of req) { bytes += part.length; if (bytes > 32 * 1024 * 1024) fail(413, 'Mock uploads are limited to 32 MB'); parts.push(part); }
+  for await (const part of req) { bytes += part.length; if (bytes > 32 * 1024 * 1024) fail(413, 'Os uploads do mock são limitados a 32 MB'); parts.push(part); }
   const raw = Buffer.concat(parts);
   if (!(req.headers['content-type'] || '').toLowerCase().includes('application/json')) return {raw, body: {}};
   try { return {raw, body: raw.length ? JSON.parse(raw) : {}}; } catch { fail(400, 'Invalid JSON'); }
@@ -77,20 +77,20 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   function clusterJson() {
     const p = cluster.self;
     return {self: {id: p.id, name: p.name, model: p.model, version: p.version, fingerprint: p.fingerprint.slice(0, 16), ips: p.ips},
-      members: cluster.members.map(m => ({id: m.id, name: m.name, model: m.model, address: m.ips[0], port: 8801, online: m.online, status: m.online ? F.status(m) : null, error: m.online ? null : 'Phone is offline or unreachable'})),
+      members: cluster.members.map(m => ({id: m.id, name: m.name, model: m.model, address: m.ips[0], port: 8801, online: m.online, status: m.online ? F.status(m) : null, error: m.online ? null : 'O celular está offline ou inalcançável'})),
       pending: cluster.pending, outgoing: cluster.outgoing, discovering: cluster.discovering, discovered: cluster.discovered};
   }
   function saveSettings(p, b, req, res) {
     if (b.password && b.currentPassword !== p.password) fail(403, 'Wrong current password');
-    if (b.password && (b.password.length < 12 || b.password.length > 128 || /[\x00-\x1f\x7f]/.test(b.password))) fail(400, 'Use 12–128 characters without control characters');
-    if ('autostart' in b && typeof b.autostart !== 'boolean') fail(400, 'Invalid startup preference');
+    if (b.password && (b.password.length < 12 || b.password.length > 128 || /[\x00-\x1f\x7f]/.test(b.password))) fail(400, 'Use de 12 a 128 caracteres, sem caracteres de controle');
+    if ('autostart' in b && typeof b.autostart !== 'boolean') fail(400, 'Preferência de inicialização inválida');
     if ('sshPort' in b) {
-      if (!Number.isInteger(b.sshPort) || b.sshPort < 1024 || b.sshPort > 65535 || [8800, 8801, 8080].includes(b.sshPort)) fail(400, "Choose a port between 1024 and 65535 that Homedroid doesn't use");
-      if (p.apps.some(a => a.installed && a.enabled && a.def.port === b.sshPort)) fail(409, `Another app on the phone is already using port ${b.sshPort}`);
+      if (!Number.isInteger(b.sshPort) || b.sshPort < 1024 || b.sshPort > 65535 || [8800, 8801, 8080].includes(b.sshPort)) fail(400, "Escolha uma porta entre 1024 e 65535 que o Nuvora não use");
+      if (p.apps.some(a => a.installed && a.enabled && a.def.port === b.sshPort)) fail(409, `Outro app no celular já está usando a porta ${b.sshPort}`);
     }
     if ('appsDns' in b) {
       const ips = String(b.appsDns).trim().split(/[,\s]+/).filter(Boolean);
-      if (ips.length > 3 || ips.some(ip => !net.isIP(ip))) fail(400, 'Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9');
+      if (ips.length > 3 || ips.some(ip => !net.isIP(ip))) fail(400, 'Digite até três endereços IP, como 1.1.1.1, 9.9.9.9');
       p.appsDns = ips.join(', ');
     }
     for (const k of ['autostart', 'sshPort']) if (k in b) p[k] = b[k];
@@ -113,7 +113,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     const core = F.CORE.find(c => c.id === id);
     if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
-      if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
+      if (!['enable', 'disable'].includes(action)) fail(400, 'Módulos integrados só podem ser ativados ou desativados');
       const on = action === 'enable';
       if (core) { p.core[id] = on; if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); } if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
       else if (id === 'camera') p.cameraEnabled = on;
@@ -126,40 +126,40 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
     if (action === 'enable' || action === 'disable') { a.enabled = action === 'enable'; return ok; }
     if (action === 'dismiss-setup-notice') {
-      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      if (!a.installed) fail(409, `${a.def.name} não está instalado`);
       a.setupNoticeDismissed = true;
       return ok;
     }
     if (action === 'setup-login') {
       if (!a.def.authSetup) fail(400, `${a.def.name} does not support dashboard login setup`);
-      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
-      if (!a.enabled) fail(409, `Turn ${a.def.name} on first`);
-      if (p.job.running) fail(409, 'another install is running');
-      if (!a.loginPending) fail(409, `${a.def.name} login is already configured`);
+      if (!a.installed) fail(409, `${a.def.name} não está instalado`);
+      if (!a.enabled) fail(409, `Ligue o ${a.def.name} primeiro`);
+      if (p.job.running) fail(409, 'outra instalação está em andamento');
+      if (!a.loginPending) fail(409, `O login do ${a.def.name} já está configurado`);
       const rawUsername = b.username == null ? '' : String(b.username);
-      if (/[\u0000-\u001f\u007f]/.test(rawUsername)) fail(400, 'Username contains invalid control characters');
+      if (/[\u0000-\u001f\u007f]/.test(rawUsername)) fail(400, 'O nome de usuário contém caracteres de controle inválidos');
       const username = rawUsername.trim();
       const password = b.password == null ? '' : String(b.password);
       const confirm = b.confirmPassword == null ? null : String(b.confirmPassword);
-      if (!username) fail(400, 'Enter a username');
-      if (username.length > 64) fail(400, 'Username must be 64 characters or fewer');
-      if (!password) fail(400, 'Enter a password');
-      if (password.length < 8) fail(400, 'Use a password of at least 8 characters');
-      if (password.length > 128) fail(400, 'Password must be 128 characters or fewer');
-      if (/[\u0000-\u001f\u007f]/.test(password)) fail(400, 'Password contains invalid control characters');
-      if (confirm !== null && password !== confirm) fail(400, 'Passwords do not match');
+      if (!username) fail(400, 'Digite um nome de usuário');
+      if (username.length > 64) fail(400, 'O nome de usuário deve ter no máximo 64 caracteres');
+      if (!password) fail(400, 'Digite uma senha');
+      if (password.length < 8) fail(400, 'Use uma senha de pelo menos 8 caracteres');
+      if (password.length > 128) fail(400, 'A senha deve ter no máximo 128 caracteres');
+      if (/[\u0000-\u001f\u007f]/.test(password)) fail(400, 'A senha contém caracteres de controle inválidos');
+      if (confirm !== null && password !== confirm) fail(400, 'As senhas não conferem');
       a.loginPending = false;
-      a.notice = `Admin account created; ${a.def.name} is now reachable on your network.`;
+      a.notice = `Conta de administrador criada; o ${a.def.name} já está acessível na sua rede.`;
       F.serviceNames(a.def).forEach(n => F.bump(p, n));
       return {ok: true, configured: true, exposedToLan: true, ready: true};
     }
-    if (!['install', 'update', 'remove', 'clear'].includes(action)) fail(404, 'Unknown module action');
-    if (['update', 'clear'].includes(action) && !a.installed) fail(409, `${a.def.name} isn't installed`);
+    if (!['install', 'update', 'remove', 'clear'].includes(action)) fail(404, 'Ação de módulo desconhecida');
+    if (['update', 'clear'].includes(action) && !a.installed) fail(409, `${a.def.name} não está instalado`);
     // As LibraryDeleteCore: deleting a library takes the typed word too.
-    if (['remove', 'clear'].includes(action) && b.deleteLibrary && String(b.confirmLibrary ?? '').trim().toLowerCase() !== 'delete') {
-      fail(400, 'Type "delete" to confirm deleting everything in the library');
+    if (['remove', 'clear'].includes(action) && b.deleteLibrary && String(b.confirmLibrary ?? '').trim().toLowerCase() !== 'apagar') {
+      fail(400, 'Digite "apagar" para confirmar a exclusão de tudo na biblioteca');
     }
-    const verb = {install: 'Installing', update: 'Updating', remove: 'Removing', clear: 'Clearing'}[action];
+    const verb = {install: 'Instalando', update: 'Atualizando', remove: 'Removendo', clear: 'Limpando os dados de'}[action];
     return job(p, `${verb} ${a.def.name}`, () => {
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
       if (action === 'install' || action === 'clear' || (action === 'remove' && b.deleteData)) {
@@ -187,7 +187,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     for (const part of parts) {
       let next = dir.children.find(x => x.name === part);
       if (!next && create) { next = {name: part, dir: true, size: 0, modified: Date.now(), children: []}; dir.children.push(next); }
-      if (!next?.dir) fail(404, 'Parent folder not found'); dir = next;
+      if (!next?.dir) fail(404, 'Pasta pai não encontrada'); dir = next;
     }
     return {dir, name};
   }
@@ -204,7 +204,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     const roots = visibleFileRoots(p);
     if (!s.length && method === 'GET') return send(res, roots.map(({tree, ...r}) => r));
     if (s[0] === 'transfers' && method === 'GET') return send(res, p.transfers);
-    const root = need(roots.find(x => x.id === s[0]), 'No such location'), rel = url.searchParams.get('path') || '';
+    const root = need(roots.find(x => x.id === s[0]), 'Local não encontrado'), rel = url.searchParams.get('path') || '';
     if (rel.split('/').some(x => x === '..' || x === '.')) fail(403, 'Outside this location');
     const f = F.walk(root, rel), action = s[1];
     if (method === 'GET' && !action) {
@@ -234,7 +234,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method === 'POST' && action === 'move') {
       need(f); if (F.walk(root, b.to)) fail(409, 'Destination already exists');
-      if (b.to.startsWith(rel + '/')) fail(400, 'Cannot move a folder inside itself');
+      if (b.to.startsWith(rel + '/')) fail(400, 'Não é possível mover uma pasta para dentro dela mesma');
       const dest = parent(root, b.to, true), src = parent(root, rel); src.dir.children = src.dir.children.filter(x => x !== f); f.name = dest.name; dest.dir.children.push(f); return send(res, ok);
     }
     if (method === 'DELETE' && !action) { need(f); const src = parent(root, rel); src.dir.children = src.dir.children.filter(x => x !== f); return send(res, ok); }
@@ -251,10 +251,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   }
   function addCapture(p, ext) { const name = `${Date.now()}-${crypto.randomUUID()}.${ext}`; p.camera.files.unshift({name, bytes: ext === 'jpg' ? 412331 : ext === 'wav' ? 64044 : 18220114}); return name; }
   async function cameraRoute(p, s, method, b, req, res, url) {
-    if (!p.cameraEnabled) fail(409, 'Enable the IPCam module first');
+    if (!p.cameraEnabled) fail(409, 'Ative o módulo IPCam primeiro');
     const c = p.camera, action = s.join('/');
     if (method === 'GET' && !action) return send(res, F.cameraState(p));
-    if (method === 'GET' && s[0] === 'files') { const f = need(c.files.find(x => x.name === s[1]), 'No such capture'); return download(req, res, url, f.name, fileData(f), fileType(f.name)); }
+    if (method === 'GET' && s[0] === 'files') { const f = need(c.files.find(x => x.name === s[1]), 'Captura não encontrada'); return download(req, res, url, f.name, fileData(f), fileType(f.name)); }
     if (method === 'GET' && action === 'audio') {
       const sequence = Math.floor((Date.now() - c.mic.startedAt) / 100), after = +(url.searchParams.get('after') || sequence);
       return send(res, {running: c.mic.running, rate: 16000, sequence, chunks: c.mic.running ? Array.from({length: Math.min(4, Math.max(0, sequence - after))}, (_, i) => ({sequence: sequence - i, pcm: F.pcm(1600, (sequence - i) * 1600).toString('base64')})).reverse() : []});
@@ -266,11 +266,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method !== 'POST') return false;
     if (!['photo', 'record', 'stop', 'torch', 'live/start', 'live/stop', 'microphone/start', 'microphone/stop', 'announce', 'settings', 'storage', 'monitor/start', 'monitor/stop'].includes(action)) return false;
-    if (['photo', 'record', 'torch', 'live/start', 'monitor/start', 'settings'].includes(action)) need(c.cameras.find(x => x.id === b.id), 'Unknown camera');
-    if (!c.armed && !['settings', 'storage'].includes(action)) fail(409, 'Enable IPCam access in the phone app');
+    if (['photo', 'record', 'torch', 'live/start', 'monitor/start', 'settings'].includes(action)) need(c.cameras.find(x => x.id === b.id), 'Câmera desconhecida');
+    if (!c.armed && !['settings', 'storage'].includes(action)) fail(409, 'Ative o acesso à IPCam no app do celular');
     switch (action) {
-      case 'photo': if (c.busy || c.recording || c.monitor.id) fail(409, 'Camera is busy'); c.busy = true; later(() => { c.busy = false; addCapture(p, 'jpg'); }); break;
-      case 'record': if (c.busy || c.recording || c.monitor.id) fail(409, 'Camera is busy'); c.recording = true; c.selected = b.id; break;
+      case 'photo': if (c.busy || c.recording || c.monitor.id) fail(409, 'A câmera está ocupada'); c.busy = true; later(() => { c.busy = false; addCapture(p, 'jpg'); }); break;
+      case 'record': if (c.busy || c.recording || c.monitor.id) fail(409, 'A câmera está ocupada'); c.recording = true; c.selected = b.id; break;
       case 'stop': if (c.recording) addCapture(p, 'mp4'); c.recording = c.busy = false; c.selected = null; break;
       case 'torch': c.torch = b.enabled ? b.id : null; break;
       case 'live/start': c.live = b.id; break;
@@ -279,9 +279,9 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       case 'monitor/stop': c.monitor.id = null; c.monitor.recording = false; break;
       case 'microphone/start': Object.assign(c.mic, {running: true, recording: !!b.record, startedAt: Date.now()}); break;
       case 'microphone/stop': if (c.mic.recording) addCapture(p, 'wav'); c.mic.running = c.mic.recording = false; break;
-      case 'announce': if (!b.text?.trim() || b.text.length > 500) fail(400, 'Enter a message of up to 500 characters'); break;
+      case 'announce': if (!b.text?.trim() || b.text.length > 500) fail(400, 'Digite uma mensagem de até 500 caracteres'); break;
       case 'settings': { const {id, ...settings} = b; Object.assign(c.settings[id], settings); return send(res, {saved: true}); }
-      case 'storage': if (!Number.isInteger(b.quotaMb) || b.quotaMb < 128 || b.quotaMb > 102400) fail(400, 'Storage must be between 128 and 102400 MB'); c.quotaMb = b.quotaMb; return send(res, {saved: true});
+      case 'storage': if (!Number.isInteger(b.quotaMb) || b.quotaMb < 128 || b.quotaMb > 102400) fail(400, 'O armazenamento deve ficar entre 128 e 102400 MB'); c.quotaMb = b.quotaMb; return send(res, {saved: true});
     }
     send(res, F.cameraJson(p));
   }
@@ -300,29 +300,29 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method !== 'POST') return false;
     if (action === 'chat') {
-      if (!a.enabled) fail(409, 'Turn on AI first');
-      const model = need(F.aiModels(p).find(x => x.id === b.model), 'No such model');
+      if (!a.enabled) fail(409, 'Ligue a IA primeiro');
+      const model = need(F.aiModels(p).find(x => x.id === b.model), 'Modelo não encontrado');
       res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Homedroid-Where': model.local ? 'local' : 'cloud', 'X-Homedroid-Model': model.name, 'X-Homedroid-Note': 'Simulated response for visual testing'});
       const words = 'This is a simulated reply from your Homedroid demo. **Your server is online.** You can manage services in Modules, browse Files, or check the Cluster for other phones. No message was sent to a cloud service.'.split(' ');
       let i = 0;
       const tick = () => { if (res.destroyed) return; if (i === words.length) return res.end('data: [DONE]\n\n'); res.write('data: ' + JSON.stringify({choices: [{delta: {content: words[i++] + ' '}}]}) + '\n\n'); later(tick, 35); }; tick(); return;
     }
     if (action === 'settings') {
-      if (b.localModel && !a.files.some(x => x.file === b.localModel)) fail(400, 'Download that model first');
-      if ('contextSize' in b && (b.contextSize < 512 || b.contextSize > 32768)) fail(400, 'Context must be 512–32768 tokens');
+      if (b.localModel && !a.files.some(x => x.file === b.localModel)) fail(400, 'Baixe esse modelo primeiro');
+      if ('contextSize' in b && (b.contextSize < 512 || b.contextSize > 32768)) fail(400, 'O contexto deve ter entre 512 e 32768 tokens');
       for (const k of ['localModel', 'contextSize', 'threads', 'device', 'modelsDir', 'fallback']) if (k in b) a[k] = b[k];
       a.loadingUntil = Date.now() + delayMs; return send(res, ok);
     }
     if (action === 'key') { a.key = 'hd-' + F.hex(40); return send(res, ok); }
     if (action === 'providers') {
-      if (!['openai', 'gemini', 'compatible'].includes(b.type)) fail(400, 'Pick a service type');
-      if (b.type !== 'compatible' && !b.apiKey) fail(400, 'Paste an API key');
+      if (!['openai', 'gemini', 'compatible'].includes(b.type)) fail(400, 'Escolha um tipo de serviço');
+      if (b.type !== 'compatible' && !b.apiKey) fail(400, 'Cole uma chave de API');
       const provider = {id: b.id || F.hex(8), type: b.type, name: b.name || (b.type === 'gemini' ? 'Google Gemini' : 'OpenAI'), baseUrl: b.baseUrl || 'https://api.openai.com/v1', hasKey: !!b.apiKey, models: ['demo-model']};
       a.providers = a.providers.filter(x => x.id !== provider.id).concat(provider); return send(res, provider);
     }
     if (s[0] === 'providers' && s[2] === 'refresh') return send(res, need(a.providers.find(x => x.id === s[1])));
     if (action === 'download') {
-      if (a.download?.state === 'running') fail(409, 'Another model is downloading');
+      if (a.download?.state === 'running') fail(409, 'Outro modelo está sendo baixado');
       const entry = F.AI_CATALOG.find(x => x.id === b.id);
       const file = entry?.file || String(b.url || '').split('/').pop().split('?')[0];
       if (!entry && (!String(b.url).startsWith('https://') || !/^[\w.-]+\.gguf$/.test(file))) fail(400, 'Paste an https:// link to a .gguf file');
@@ -332,14 +332,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return send(res, d);
     }
     if (action === 'download/cancel') { if (a.download) a.download.state = 'cancelled'; return send(res, ok); }
-    if (action === 'runtime/install' || action === 'runtime/upload') return send(res, job(p, 'Installing llama.cpp', () => { a.runtimeInstalled = true; a.runtimeOutdated = false; }));
+    if (action === 'runtime/install' || action === 'runtime/upload') return send(res, job(p, 'Instalando llama.cpp', () => { a.runtimeInstalled = true; a.runtimeOutdated = false; }));
     if (action === 'benchmark') {
       const result = job(p, 'Benchmarking AI', () => { a.benchmarking = false; a.benchmark = {model: a.localModel, bytes: 1117320736, at: Date.now(), cpu: {pp: 61, tg: 12}, gpu: {pp: 142, tg: 17, name: 'Demo GPU', device: 'Vulkan0'}}; });
       a.benchmarking = true; return send(res, result);
     }
     if (action === 'speak') { p.lastSpoken = b.text; return send(res, ok); }
     if (action === 'routines') {
-      if (!b.name?.trim()) fail(400, 'Enter a name');
+      if (!b.name?.trim()) fail(400, 'Digite um nome');
       const routine = {...b, id: b.id || F.hex(8)};
       p.routines = p.routines.filter(x => x.id !== routine.id).concat(routine); return send(res, routine);
     }
@@ -353,9 +353,9 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return send(res, ok);
     }
     if (s[0] === 'routines' && s[2] === 'run') {
-      const r = need(p.routines.find(x => x.id === s[1])); if (p.routineRunning) fail(409, 'A routine is running');
+      const r = need(p.routines.find(x => x.id === s[1])); if (p.routineRunning) fail(409, 'Uma rotina está em andamento');
       p.routineRunning = r.id;
-      later(() => { p.routineRunning = null; r.lastRun = Date.now(); r.lastError = null; p.briefs.unshift({id: F.hex(8), routine: r.id, name: r.name, time: Date.now(), seconds: 2, model: r.model, where: 'local', text: '**Demo brief:** Your phone is online. Check Modules for services that need attention.', delivery: {}}); });
+      later(() => { p.routineRunning = null; r.lastRun = Date.now(); r.lastError = null; p.briefs.unshift({id: F.hex(8), routine: r.id, name: r.name, time: Date.now(), seconds: 2, model: r.model, where: 'local', text: '**Resumo de demonstração:** Seu celular está online. Veja em Módulos os serviços que precisam de atenção.', delivery: {}}); });
       return send(res, ok);
     }
     return false;
@@ -367,7 +367,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (n.serverUntil < Date.now() && n.jobs.server) n.jobs.server.running = false;
       return send(res, F.networkJson(p));
     }
-    if (!n.enabled) fail(409, 'Turn on Network tools in Modules first');
+    if (!n.enabled) fail(409, 'Ligue as ferramentas de rede em Módulos primeiro');
     if (method !== 'POST') return false;
     if (action === 'discover') {
       n.discovery.running = true; n.discovery.started = Date.now();
@@ -377,10 +377,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
         {ip: '192.168.1.40', name: 'Gaming PC', sources: ['tcp'], ports: [3389], lastSeen: Date.now() - 86400000}]; }); return send(res, ok);
     }
     if (action === 'discover/cancel') { n.discovery.running = false; return send(res, ok); }
-    if (action === 'server') { n.serverUntil = Date.now() + 15000; n.jobs.server = {kind: 'server', running: !!b.enabled, cancelled: false, output: b.enabled ? 'Server listening on 5201\nWaiting for a demo client…' : 'Server stopped', error: null}; return send(res, ok); }
+    if (action === 'server') { n.serverUntil = Date.now() + 15000; n.jobs.server = {kind: 'server', running: !!b.enabled, cancelled: false, output: b.enabled ? 'Servidor escutando em 5201\nAguardando um cliente de demonstração…' : 'Servidor parado', error: null}; return send(res, ok); }
     if (s[0] === 'cancel') { const j = need(n.jobs[s[1]]); j.running = false; j.cancelled = true; return send(res, ok); }
     if (s[0] === 'run' && ['ping', 'tcp', 'traceroute', 'dns', 'scan', 'http', 'whois', 'iperf', 'speed'].includes(s[1])) {
-      const kind = s[1]; if (n.jobs[kind]?.running) fail(409, 'Tool is already running');
+      const kind = s[1]; if (n.jobs[kind]?.running) fail(409, 'A ferramenta já está em andamento');
       if (kind !== 'speed' && !String(b.host || b.url || '').trim()) fail(400, 'Enter a host or URL');
       const j = n.jobs[kind] = {kind, running: true, cancelled: false, output: `Starting ${kind} (simulated)\n`, error: null, tcpFallback: false, result: null};
       later(() => {
@@ -389,7 +389,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
         j.output += outputs[kind];
         if (kind === 'http') j.result = {Status: 200, DNS: .004, Connect: .012, TLS: .024, FirstByte: .055, Total: .082, certExpiry: '2027-05-01'};
         if (kind === 'iperf') j.result = {sentMbps: 412, receivedMbps: 398};
-        if (kind === 'ping' && b.host === 'denied') { j.error = 'Operation not permitted'; j.tcpFallback = true; j.output = 'This phone does not allow ping from apps.'; }
+        if (kind === 'ping' && b.host === 'denied') { j.error = 'Operation not permitted'; j.tcpFallback = true; j.output = 'Este celular does not allow ping from apps.'; }
       }); return send(res, ok);
     }
     return false;
@@ -403,11 +403,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (url.pathname === S.API || url.pathname.startsWith(`${S.API}/`)) {
       const action = url.pathname.slice(S.API.length + 1);
-      if (method !== 'POST' || !S.ACTIONS.has(action)) fail(404, 'No such share endpoint');
-      if (!S.browserAllowed(req.headers)) fail(403, 'Use the share page from its own address');
+      if (method !== 'POST' || !S.ACTIONS.has(action)) fail(404, 'Endpoint de compartilhamento não encontrado');
+      if (!S.browserAllowed(req.headers)) fail(403, 'Use a página de compartilhamento pelo endereço dela mesma');
       const length = +req.headers['content-length'];
       if (url.search || !(length >= 2 && length <= 64 * 1024) || req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-        fail(400, 'Expected a small JSON share request');
+        fail(400, 'Esperava uma solicitação de compartilhamento JSON pequena');
       }
       if (action === 'create' && !authorized(req)) fail(401, 'Log in first');
       const {body} = await readBody(req);
@@ -415,15 +415,15 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return send(res, directShare(action, body, scope), 200, S.NO_STORE);
     }
     if (!url.pathname.startsWith('/api/')) {
-      if (method !== 'GET') fail(404, 'Not found');
+      if (method !== 'GET') fail(404, 'Não encontrado');
       let rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) || isTabPath(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
       // /nuvora serve o setup antes da configuração e o login depois dela (NuvoraApi.webPage).
       if (url.pathname === '/nuvora' || url.pathname === '/nuvora/') rel = `nuvora/${nuvora.state.setupDone ? 'login' : 'setup'}.html`;
       if (url.pathname === '/nuvora/pair') rel = 'nuvora/pair.html';
       const moduleIcon = /^module-icons\/[a-z0-9-]+\.png$/.test(rel);
       const nuvoraPage = /^nuvora\/(setup|login|pair)\.html$/.test(rel);
-      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !nuvoraPage && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
-      const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
+      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !nuvoraPage && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Não encontrado');
+      const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Não encontrado');
       const stat = fs.statSync(filename), key = stat.mtimeMs + ':' + stat.size;
       let entry = assets.get(filename);
       if (!entry || entry.key !== key) { const raw = fs.readFileSync(filename); entry = {key, raw, gzip: zlib.gzipSync(raw)}; assets.set(filename, entry); }
@@ -440,17 +440,17 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (!authorized(req)) fail(401, 'Log in first');
     let s = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), p = cluster.self;
-    if (s[0] === 'nodes') { p = phoneById(s[1]); if (!p.online) fail(502, `${p.name} is offline or unreachable`); s = s.slice(2); }
+    if (s[0] === 'nodes') { p = phoneById(s[1]); if (!p.online) fail(502, `${p.name} está offline ou inalcançável`); s = s.slice(2); }
     const action = s.join('/');
     if (method === 'POST' && action === 'logout') { cluster.self.sessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
     if (action === 'ui/prefs') {
       // Dashboard customization, as the phone stores it. MOCK_NO_PREFS=1 behaves like an older phone without the endpoint.
-      if (process.env.MOCK_NO_PREFS) fail(404, 'Not found');
+      if (process.env.MOCK_NO_PREFS) fail(404, 'Não encontrado');
       if (method === 'GET') return send(res, cluster.uiPrefs || {});
       if (req.headers['x-homedroid-request'] !== '1') fail(403, 'Missing X-Homedroid-Request header');
       if (method === 'PUT') {
-        if (!b || typeof b !== 'object' || Array.isArray(b)) fail(400, 'Preferences must be a JSON object');
-        if (raw.length > 256 * 1024) fail(413, 'Preferences are limited to 256 KB');
+        if (!b || typeof b !== 'object' || Array.isArray(b)) fail(400, 'As preferências devem ser um objeto JSON');
+        if (raw.length > 256 * 1024) fail(413, 'As preferências são limitadas a 256 KB');
         cluster.uiPrefs = {...b, updated: Date.now()};
         return send(res, cluster.uiPrefs);
       }
@@ -460,10 +460,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (s[0] === 'cluster') {
       if (method === 'GET' && s.length === 1) return send(res, clusterJson());
       if (method === 'POST') {
-        if (action === 'cluster/name') { if (!b.name?.trim()) fail(400, 'Enter a name'); cluster.self.name = b.name.trim(); }
+        if (action === 'cluster/name') { if (!b.name?.trim()) fail(400, 'Digite um nome'); cluster.self.name = b.name.trim(); }
         else if (action === 'cluster/discover') { cluster.discovering = true; later(() => { cluster.discovering = false; cluster.discovered = [{id: 'new-phone', name: 'Kitchen phone', address: '192.168.1.52', port: 8801, member: cluster.members.some(m => m.id === 'new-phone')}]; }); }
         else if (action === 'cluster/pair') {
-          if (!b.address?.trim()) fail(400, 'Enter the other phone’s address');
+          if (!b.address?.trim()) fail(400, 'Digite o endereço do outro celular');
           const outgoing = cluster.outgoing = {name: 'Kitchen phone', state: 'waiting', code: '4829163057'};
           later(() => { if (cluster.outgoing !== outgoing) return; outgoing.state = 'approved'; if (!cluster.members.some(m => m.id === 'new-phone')) cluster.members.push(F.createPhone({id: 'new-phone', name: 'Kitchen phone', model: 'Google Pixel 6', ips: ['192.168.1.52'], variant: 'member'})); }, delayMs * 3);
         } else if (action === 'cluster/pair/cancel') cluster.outgoing = null;
@@ -476,7 +476,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method === 'GET' && action === 'diagnostics') {
       const t = new Date(), pad = n => String(n).padStart(2, '0');
-      const name = `homedroid-diagnostics-${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}-${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}${pad(t.getUTCSeconds())}.txt`;
+      const name = `nuvora-diagnostico-${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}-${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}${pad(t.getUTCSeconds())}.txt`;
       const body = Buffer.from(F.diagnostics(p, t));
       res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'Content-Length': body.length});
       return res.end(body);
@@ -487,7 +487,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method === 'POST' && action === 'settings') return saveSettings(p, b, req, res);
     if (method === 'POST' && action === 'modules/check-updates') {
-      if (p.job.running) fail(409, 'another install is running');
+      if (p.job.running) fail(409, 'outra instalação está em andamento');
       if (!p.updateChecking) {
         p.updateChecking = true;
         later(() => {
@@ -502,12 +502,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return send(res, F.modules(p));
     }
     if (method === 'POST' && action === 'modules/update-all') {
-      if (p.job.running) fail(409, 'another install is running');
+      if (p.job.running) fail(409, 'outra instalação está em andamento');
       const requested = Array.isArray(b.ids) && b.ids.length ? new Set(b.ids) : null;
       const targets = p.apps.filter(a => a.installed && a.update?.status === 'outdated' && (!requested || requested.has(a.def.id)));
-      if (!targets.length) fail(409, 'No apps have updates available');
-      const lines = targets.flatMap((a, i) => [`── Updating (${i + 1}/${targets.length}): ${a.def.name}`, ...F.installLines(a.def.name)]);
-      job(p, `Updating ${targets.length} app${targets.length === 1 ? '' : 's'}`, () => {
+      if (!targets.length) fail(409, 'Nenhum app tem atualizações disponíveis');
+      const lines = targets.flatMap((a, i) => [`── Atualizando (${i + 1}/${targets.length}): ${a.def.name}`, ...F.installLines(a.def.name)]);
+      job(p, `Atualizando ${targets.length} app${targets.length === 1 ? '' : 's'}`, () => {
         const t = Math.floor(Date.now() / 1000);
         for (const a of targets) {
           a.updatedAt = Date.now();
@@ -520,20 +520,20 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     // The Paper server's settings and version picker, matching Dashboard.kt.
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'server' && (method === 'GET' || method === 'POST')) {
-      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'O Minecraft não está instalado');
       if (method === 'GET') return send(res, F.minecraftServer(p));
       const m = p.minecraft;
-      if (b.acceptEula != null && typeof b.acceptEula !== 'boolean') fail(400, 'acceptEula must be true or false');
-      if (b.onlineMode != null && typeof b.onlineMode !== 'boolean') fail(400, 'onlineMode must be true or false');
-      if (b.memoryMb != null && !Number.isInteger(b.memoryMb)) fail(400, 'memoryMb must be a whole number');
-      if (b.players != null && !Number.isInteger(b.players)) fail(400, 'players must be a whole number');
-      if (b.motd !== undefined && b.motd !== null && typeof b.motd !== 'string') fail(400, 'Server name must be text');
-      if (b.memoryMb != null && (b.memoryMb < 512 || b.memoryMb > 2048)) fail(400, 'Memory must be between 512 and 2048 MB');
-      if (b.players != null && (b.players < 1 || b.players > 100)) fail(400, 'Players must be between 1 and 100');
+      if (b.acceptEula != null && typeof b.acceptEula !== 'boolean') fail(400, 'acceptEula deve ser true ou false');
+      if (b.onlineMode != null && typeof b.onlineMode !== 'boolean') fail(400, 'onlineMode deve ser true ou false');
+      if (b.memoryMb != null && !Number.isInteger(b.memoryMb)) fail(400, 'memoryMb deve ser um número inteiro');
+      if (b.players != null && !Number.isInteger(b.players)) fail(400, 'players deve ser um número inteiro');
+      if (b.motd !== undefined && b.motd !== null && typeof b.motd !== 'string') fail(400, 'O nome do servidor deve ser texto');
+      if (b.memoryMb != null && (b.memoryMb < 512 || b.memoryMb > 2048)) fail(400, 'A memória deve ficar entre 512 e 2048 MB');
+      if (b.players != null && (b.players < 1 || b.players > 100)) fail(400, 'Os jogadores devem ficar entre 1 e 100');
       let cleanMotd;
       if (b.motd !== undefined) {
         cleanMotd = b.motd === null ? '' : String(b.motd).trim().replace(/[\r\n]+/g, ' ');
-        if (cleanMotd.length > 59) fail(400, 'The server name must be 59 characters or fewer');
+        if (cleanMotd.length > 59) fail(400, 'O nome do servidor deve ter no máximo 59 caracteres');
       }
       if (b.acceptEula === true) m.eula = true;
       if (b.memoryMb != null) m.memoryMb = b.memoryMb;
@@ -542,26 +542,26 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (cleanMotd !== undefined) m.motd = cleanMotd;
       // The optimization knobs, the resource pack and the profile, as MinecraftCore.parsePatch/apply.
       const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
-      if (b.performanceProfile != null && !['low-ram', 'balanced', 'custom'].includes(b.performanceProfile)) fail(400, 'The performance profile must be low-ram, balanced or custom');
-      if (b.viewDistance != null && !whole(b.viewDistance, 2, 10)) fail(400, 'View distance must be between 2 and 10');
-      if (b.simulationDistance != null && !whole(b.simulationDistance, 2, 8)) fail(400, 'Simulation distance must be between 2 and 8');
-      if (b.allowNether != null && typeof b.allowNether !== 'boolean') fail(400, 'allowNether must be true or false');
-      if (b.networkCompressionThreshold != null && !(b.networkCompressionThreshold === -1 || whole(b.networkCompressionThreshold, 64, 1024))) fail(400, 'Network compression must be -1 or between 64 and 1024');
-      if (b.gcProfile != null && !['default', 'low-ram-g1gc'].includes(b.gcProfile)) fail(400, 'The GC profile must be default or low-ram-g1gc');
-      if (b.entityDensity != null && !['minimal', 'reduced', 'default'].includes(b.entityDensity)) fail(400, 'Entity density must be minimal, reduced or default');
-      if (b.requireResourcePack != null && typeof b.requireResourcePack !== 'boolean') fail(400, 'requireResourcePack must be true or false');
+      if (b.performanceProfile != null && !['low-ram', 'balanced', 'custom'].includes(b.performanceProfile)) fail(400, 'O perfil de desempenho deve ser low-ram, balanced ou custom');
+      if (b.viewDistance != null && !whole(b.viewDistance, 2, 10)) fail(400, 'A distância de visão deve ficar entre 2 e 10');
+      if (b.simulationDistance != null && !whole(b.simulationDistance, 2, 8)) fail(400, 'A distância de simulação deve ficar entre 2 e 8');
+      if (b.allowNether != null && typeof b.allowNether !== 'boolean') fail(400, 'allowNether deve ser true ou false');
+      if (b.networkCompressionThreshold != null && !(b.networkCompressionThreshold === -1 || whole(b.networkCompressionThreshold, 64, 1024))) fail(400, 'A compressão de rede deve ser -1 ou ficar entre 64 e 1024');
+      if (b.gcProfile != null && !['default', 'low-ram-g1gc'].includes(b.gcProfile)) fail(400, 'O perfil de GC deve ser default ou low-ram-g1gc');
+      if (b.entityDensity != null && !['minimal', 'reduced', 'default'].includes(b.entityDensity)) fail(400, 'A densidade de entidades deve ser minimal, reduced ou default');
+      if (b.requireResourcePack != null && typeof b.requireResourcePack !== 'boolean') fail(400, 'requireResourcePack deve ser true ou false');
       let cleanPack, cleanSha1, cleanPrompt;
       if (b.resourcePack !== undefined) {
         cleanPack = b.resourcePack === null ? '' : String(b.resourcePack).trim();
-        if (cleanPack && (!/^https?:\/\//.test(cleanPack) || cleanPack.length > 512 || /[\x00-\x1f\x7f]/.test(cleanPack))) fail(400, 'The resource pack link must start with http:// or https:// and be 512 characters or fewer');
+        if (cleanPack && (!/^https?:\/\//.test(cleanPack) || cleanPack.length > 512 || /[\x00-\x1f\x7f]/.test(cleanPack))) fail(400, 'O link do pacote de recursos deve começar com http:// ou https:// e ter no máximo 512 caracteres');
       }
       if (b.resourcePackSha1 !== undefined) {
         cleanSha1 = b.resourcePackSha1 === null ? '' : String(b.resourcePackSha1).trim().toLowerCase();
-        if (cleanSha1 && !/^[0-9a-f]{40}$/.test(cleanSha1)) fail(400, 'The resource pack SHA-1 must be 40 lowercase hex characters');
+        if (cleanSha1 && !/^[0-9a-f]{40}$/.test(cleanSha1)) fail(400, 'O SHA-1 do pacote de recursos deve ter 40 caracteres hexadecimais minúsculos');
       }
       if (b.resourcePackPrompt !== undefined) {
         cleanPrompt = b.resourcePackPrompt === null ? '' : String(b.resourcePackPrompt).replace(/[\r\n]+/g, ' ').trim();
-        if (cleanPrompt.length > 120) fail(400, 'The resource pack prompt must be 120 characters or fewer');
+        if (cleanPrompt.length > 120) fail(400, 'O aviso do pacote de recursos deve ter no máximo 120 caracteres');
       }
       const knobs = ['viewDistance', 'simulationDistance', 'allowNether', 'networkCompressionThreshold', 'gcProfile', 'entityDensity'];
       if (b.performanceProfile != null) m.performanceProfile = b.performanceProfile;
@@ -590,14 +590,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     // Plugins in the Minecraft folder: .jar files are enabled, .jar.disabled files are not.
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'plugin' && s.length === 3 && method === 'POST') {
-      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
-      if (typeof b.name !== 'string') fail(400, 'name must be text');
-      if (typeof b.enabled !== 'boolean') fail(400, 'enabled must be true or false');
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'O Minecraft não está instalado');
+      if (typeof b.name !== 'string') fail(400, 'name deve ser texto');
+      if (typeof b.enabled !== 'boolean') fail(400, 'enabled deve ser true ou false');
       const name = b.name.trim().replace(/\.disabled$/, '');
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(name)) fail(400, 'Plugin name must be a .jar file name');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(name)) fail(400, 'O nome do plugin deve ser um nome de arquivo .jar');
       const plugins = p.minecraft.plugins ||= [];
       const found = plugins.find(pl => pl.name === name);
-      if (!found) fail(400, `Plugin not found: ${name}`);
+      if (!found) fail(400, `Plugin não encontrado: ${name}`);
       const changed = found.enabled !== b.enabled;
       found.enabled = b.enabled;
       // Plugins load on the next start, so only a real change on a running server needs a restart.
@@ -606,12 +606,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     // A .jar upload arrives as raw bytes; the form names it in the query string.
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'plugin' && s[3] === 'upload' && method === 'POST') {
-      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'O Minecraft não está instalado');
       const name = (url.searchParams.get('name') || '').trim();
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(name)) fail(400, 'Plugin name must be a .jar file name');
-      if (raw.length > 64 * 1024 * 1024) fail(400, 'Plugins must be 64 MB or smaller');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(name)) fail(400, 'O nome do plugin deve ser um nome de arquivo .jar');
+      if (raw.length > 64 * 1024 * 1024) fail(400, 'Os plugins devem ter no máximo 64 MB');
       // Every jar is a ZIP, so a real upload starts with "PK\u0003\u0004".
-      if (raw.length < 4 || raw.subarray(0, 4).toString('latin1') !== 'PK\u0003\u0004') fail(400, "That file isn't a plugin .jar");
+      if (raw.length < 4 || raw.subarray(0, 4).toString('latin1') !== 'PK\u0003\u0004') fail(400, "Esse arquivo não é um .jar de plugin");
       const plugins = p.minecraft.plugins ||= [];
       const entry = {name, enabled: true, sizeBytes: raw.length};
       const at = plugins.findIndex(pl => pl.name === name);
@@ -619,28 +619,28 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       const d = F.daemon(p, 'minecraft');
       return send(res, {plugin: {...entry}, plugins: plugins.map(pl => ({...pl})), restart: !!(d && d.state === 'running')});
     }
-    // Removing a .jar: the name is validated like MinecraftCore.deletePlugin validates it.
+    // Removendo a .jar: the name is validated like MinecraftCore.deletePlugin validates it.
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'plugin' && s[3] === 'delete' && method === 'POST') {
-      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
-      if (typeof b.name !== 'string' || !b.name.trim()) fail(400, 'name must be text');
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'O Minecraft não está instalado');
+      if (typeof b.name !== 'string' || !b.name.trim()) fail(400, 'name deve ser texto');
       const jar = b.name.trim().replace(/\.disabled$/, '');
-      if (/[\\/]/.test(jar) || jar.includes('..') || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(jar)) fail(400, 'Plugin name must be a .jar file name');
+      if (/[\\/]/.test(jar) || jar.includes('..') || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(jar)) fail(400, 'O nome do plugin deve ser um nome de arquivo .jar');
       const plugins = p.minecraft.plugins ||= [];
       const at = plugins.findIndex(pl => pl.name === jar);
-      if (at < 0) fail(400, `Plugin not found: ${jar}`);
+      if (at < 0) fail(400, `Plugin não encontrado: ${jar}`);
       const [deleted] = plugins.splice(at, 1);
       const d = F.daemon(p, 'minecraft');
       return send(res, {deleted: {...deleted}, plugins: plugins.map(pl => ({...pl})), restart: !!(deleted.enabled && d && d.state === 'running')});
     }
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'versions' && method === 'GET') {
-      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
-      if (p.paperOffline) fail(502, 'Could not reach PaperMC');
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'O Minecraft não está instalado');
+      if (p.paperOffline) fail(502, 'Não foi possível alcançar o PaperMC');
       return send(res, F.minecraftVersions(p));
     }
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'version' && method === 'POST') {
-      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
-      if (p.job && p.job.running) fail(409, 'Another job is already running');
-      if (typeof b.version !== 'string') fail(400, 'version must be text');
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'O Minecraft não está instalado');
+      if (p.job && p.job.running) fail(409, 'Outra tarefa já está em andamento');
+      if (typeof b.version !== 'string') fail(400, 'version deve ser texto');
       const v = b.version.trim();
       const parts = v.split('.').map(Number);
       const supported = /^\d+\.\d+(?:\.\d+)?$/.test(v) && (parts[0] > 1 || (parts[0] === 1 && (parts[1] > 17 || (parts[1] === 17 && (parts[2] || 0) >= 1))));
@@ -654,14 +654,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }, [
         `── Resolving Paper ${v}`,
         `Resolved Paper ${stamp} (Java ${j})`,
-        `── Installing Java ${j} and Paper ${stamp}`,
+        `── Instalando Java ${j} and Paper ${stamp}`,
         `OK: openjdk${j}-jre-headless`,
         `paper.jar: OK`,
       ]);
       return send(res, {ok: true, version: v, job: true});
     }
     if (method === 'GET' && s[0] === 'modules' && s.length === 3 && s[2] === 'connection') {
-      const a = need(p.apps.find(a => a.def.id === s[1] && a.installed && a.def.connection), 'No module connection details');
+      const a = need(p.apps.find(a => a.def.id === s[1] && a.installed && a.def.connection), 'Sem detalhes de conexão do módulo');
       return send(res, {port: a.def.port, username: a.def.connection.username, password: 'mock-default-password'});
     }
     if (method === 'POST' && s[0] === 'modules' && s.length === 3) return send(res, moduleAction(p, s[1], s[2], b));
@@ -669,8 +669,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return send(res, {name: 'solver', lines: p.solverEnabled ? ['04:12:01 Listening on 127.0.0.1:8191', '04:12:09 GET example.org (up to 60s)', '04:12:09   page: challenge', '04:12:13   page: clear', '04:12:13   page ready, 2 cookies (cf_clearance included)', '04:12:13 example.org: answered in 4120 ms'] : []});
     }
     if (s[0] === 'services' && s.length === 3) {
-      if (method === 'GET' && s[2] === 'logs') return send(res, need(F.logs(p, s[1]), 'Service is not running'));
-      if (method === 'POST' && s[2] === 'restart') { need(F.daemon(p, s[1]), 'Service is not running'); F.bump(p, s[1], true); return send(res, ok); }
+      if (method === 'GET' && s[2] === 'logs') return send(res, need(F.logs(p, s[1]), 'O serviço não está em execução'));
+      if (method === 'POST' && s[2] === 'restart') { need(F.daemon(p, s[1]), 'O serviço não está em execução'); F.bump(p, s[1], true); return send(res, ok); }
     }
     // Console pages: databases, documents, domains, logs, DDNS, firewall, MCP, deployment settings and hooks, MacroPads, desktop.
     if (['db', 'docs', 'domains', 'ddns', 'firewall', 'mcp', 'macropads', 'desktop', 'mail', 'repeater'].includes(s[0]) || (s[0] === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2]))) {
@@ -680,21 +680,21 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (s[0] === 'deploys') {
       if (method === 'POST' && s.length === 1) {
         const upload = b.source === 'upload';
-        if (!b.name?.trim() || (!upload && !b.repo) || !(b.port >= 1024 && b.port <= 65535)) fail(400, upload ? 'Enter a name and port' : 'Enter a name, repository URL and port');
-        if (p.deploys.some(x => x.port === b.port || x.balanced?.port === b.port)) fail(400, `port ${b.port} is already used`);
-        if (p.job.running) fail(409, 'Another job is running');
+        if (!b.name?.trim() || (!upload && !b.repo) || !(b.port >= 1024 && b.port <= 65535)) fail(400, upload ? 'Digite um nome and port' : 'Digite um nome, repository URL and port');
+        if (p.deploys.some(x => x.port === b.port || x.balanced?.port === b.port)) fail(400, `a porta ${b.port} já está em uso`);
+        if (p.job.running) fail(409, 'Outra tarefa está em andamento');
         const d = {...b, id: b.name.toLowerCase().replace(/[^\w-]/g, '-'), repo: upload ? '' : b.repo, source: b.source || 'git', branch: b.branch || 'main', env: b.env || {}, commit: null, detected: b.runtime === 'auto' ? 'node' : b.runtime, error: null,
           token: 'hd_' + F.hex(40), webhookSecret: upload ? '' : 'whsec_' + F.hex(40), balanced: b.balanced || null, pipeline: b.pipeline || []};
         if (p.deploys.some(x => x.id === d.id)) fail(400, `a deployment called ${d.id} already exists`); p.deploys.push(d);
         const created = {...F.deployJson(p, d), token: d.token, webhookSecret: d.webhookSecret};
-        if (!upload) job(p, `Deploying ${d.name}`, () => { d.commit = F.hex(40); });
+        if (!upload) job(p, `Publicando ${d.name}`, () => { d.commit = F.hex(40); });
         return send(res, created);
       }
       if (method === 'POST' && s[2] === 'move') {
         const from = phoneById(b.from), d = need(from.deploys.find(x => x.id === s[1]));
         return send(res, job(p, `Moving ${d.name}`, () => { p.deploys.push(structuredClone(d)); if (b.removeSource) from.deploys = from.deploys.filter(x => x !== d); }));
       }
-      if (method === 'POST' && s[2] === 'redeploy') { const d = need(p.deploys.find(x => x.id === s[1])); return send(res, job(p, `Deploying ${d.name}`, () => { d.commit = F.hex(40); d.error = null; F.bump(p, 'deploy-' + d.id); })); }
+      if (method === 'POST' && s[2] === 'redeploy') { const d = need(p.deploys.find(x => x.id === s[1])); return send(res, job(p, `Publicando ${d.name}`, () => { d.commit = F.hex(40); d.error = null; F.bump(p, 'deploy-' + d.id); })); }
       if (method === 'DELETE' && s.length === 2) { need(p.deploys.find(x => x.id === s[1])); p.deploys = p.deploys.filter(x => x.id !== s[1]); return send(res, ok); }
     }
     if (s[0] === 'ssh' && s.length === 2 && ['keys', 'sessions', 'history'].includes(s[1])) {
@@ -719,46 +719,46 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (method === 'GET' && s.length === 1) return send(res, F.batteryGuardJson(p));
       if (method === 'POST' && s.length === 1) {
         const low = 'low' in b ? b.low : g.low, high = 'high' in b ? b.high : g.high, m = 'method' in b ? String(b.method).toUpperCase() : g.method;
-        if (!Number.isInteger(low) || low < 5 || low > 90) bad(400, 'low_range', 'Start charging between 5% and 90%');
-        if (!Number.isInteger(high) || high < 20 || high > 100) bad(400, 'high_range', 'Stop charging between 20% and 100%');
-        if (high - low < 10) bad(400, 'gap', 'Leave at least 10% between the two levels, so the plug isn\'t switched every few minutes');
-        if (!['GET', 'POST'].includes(m)) bad(400, 'method', 'The request method must be GET or POST');
+        if (!Number.isInteger(low) || low < 5 || low > 90) bad(400, 'low_range', 'Começar a carregar entre 5% e 90%');
+        if (!Number.isInteger(high) || high < 20 || high > 100) bad(400, 'high_range', 'Parar de carregar entre 20% e 100%');
+        if (high - low < 10) bad(400, 'gap', 'Deixe pelo menos 10% entre os dois níveis, para a tomada não ficar ligando e desligando a cada poucos minutos');
+        if (!['GET', 'POST'].includes(m)) bad(400, 'method', 'O método da solicitação deve ser GET ou POST');
         const urls = {};
         for (const [k, what] of [['onUrl', 'on'], ['offUrl', 'off']]) {
           urls[k] = k in b && b[k] !== null ? String(b[k]).trim() : g[k];
-          if (urls[k] && !urlOk(urls[k])) bad(400, what + '_url', `The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
+          if (urls[k] && !urlOk(urls[k])) bad(400, what + '_url', `O endereço "${what}" deve ser um endereço web, como http://192.168.1.50/relay/0?turn=${what}`);
         }
         Object.assign(g, {low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
         return send(res, F.batteryGuardJson(p));
       }
       if (method === 'POST' && s[1] === 'test' && s.length === 2) {
-        if (!['on', 'off'].includes(b.action)) bad(400, 'action', 'Test "on" or "off"');
+        if (!['on', 'off'].includes(b.action)) bad(400, 'action', 'Teste "on" ou "off"');
         const url = b.action === 'on' ? g.onUrl : g.offUrl;
-        if (!url) bad(409, `no_${b.action}_url`, `Save the "${b.action}" address first`);
+        if (!url) bad(409, `no_${b.action}_url`, `Salve primeiro o endereço "${b.action}"`);
         // The demo plug answers. Stand-ins for the failures: a host on .invalid can't be reached, and a path
         // with /redirect or /denied answers 302 or 401. No result ever quotes the address.
         const outcome = /\.invalid([:\/]|$)/i.test(url) ? {ok: false, code: 'unreachable', status: 0, text: 'Couldn\'t reach the plug'}
-          : /\/redirect/.test(url) ? {ok: false, code: 'redirect', status: 302, text: 'The plug answered with a redirect (HTTP 302), which is not followed'}
-          : /\/denied/.test(url) ? {ok: false, code: 'refused', status: 401, text: 'The plug answered HTTP 401, so it did not switch'}
+          : /\/redirect/.test(url) ? {ok: false, code: 'redirect', status: 302, text: 'A tomada respondeu com um redirecionamento (HTTP 302), que não é seguido'}
+          : /\/denied/.test(url) ? {ok: false, code: 'refused', status: 401, text: 'A tomada respondeu HTTP 401, então ela não comutou'}
           : {ok: true, code: 'answered', status: 200};
         g.last = {action: b.action, time: Math.floor(Date.now() / 1000), ok: outcome.ok, code: outcome.code, status: outcome.status};
         if (outcome.ok) p.charging = b.action === 'on';
         return outcome.ok ? send(res, F.batteryGuardJson(p)) : send(res, {...F.batteryGuardJson(p), error: outcome.text, code: outcome.code}, 502);
       }
-      bad(404, 'not_found', 'No such battery guard endpoint');
+      bad(404, 'not_found', 'Endpoint de proteção de bateria não encontrado');
     }
     if (s[0] === 'wol') {
-      if (!p.wolEnabled) fail(409, 'Enable Wake on LAN first');
+      if (!p.wolEnabled) fail(409, 'Ative o Wake on LAN primeiro');
       if (method === 'GET' && s.length === 1) return send(res, F.wolJson(p));
       if (method === 'POST' && s[1] === 'devices') {
-        if (!b.name?.trim() || !/^([\da-f]{2}[:-]){5}[\da-f]{2}$/i.test(b.mac || '')) fail(400, 'Enter a name and a valid MAC address');
+        if (!b.name?.trim() || !/^([\da-f]{2}[:-]){5}[\da-f]{2}$/i.test(b.mac || '')) fail(400, 'Digite um nome and a valid MAC address');
         const d = {...b, id: b.id || F.hex(12)}; p.wol = p.wol.filter(x => x.id !== d.id).concat(d); return send(res, d);
       }
       if (method === 'DELETE' && s[1] === 'devices' && s.length === 3) { p.wol = p.wol.filter(x => x.id !== s[2]); return send(res, ok); }
       if (method === 'POST' && s[1] === 'wake') { if (b.id) need(p.wol.find(x => x.id === b.id)); return send(res, {sent: ['192.168.1.255']}); }
     }
     if (s[0] === 'update' && method === 'POST' && ['install', 'upload'].includes(s[1])) {
-      if (['downloading', 'installing'].includes(p.update.state)) fail(409, 'An update is already running');
+      if (['downloading', 'installing'].includes(p.update.state)) fail(409, 'Uma atualização já está em andamento');
       p.update.state = 'downloading'; p.update.done = 0; p.update.total = p.update.latest.size;
       later(() => { p.update.done = p.update.total; p.update.state = 'installing'; later(() => { p.version = p.update.latest.version; p.update.state = 'idle'; }); }); return send(res, ok);
     }
@@ -786,7 +786,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
     const frame = (data, op = 2) => { data = Buffer.from(data); const h = Buffer.alloc(data.length < 126 ? 2 : 4); h[0] = 0x80 | op; h[1] = data.length < 126 ? data.length : 126; if (h.length === 4) h.writeUInt16BE(data.length, 2); if (!socket.destroyed) socket.write(Buffer.concat([h, data])); };
-    frame('\x1b[36mHomedroid demo terminal\x1b[0m\r\nSimulated shell; try help, whoami, uptime or ls.\r\n$ ');
+    frame('\x1b[36mTerminal de demonstração do Nuvora\x1b[0m\r\nShell simulado; tente help, whoami, uptime ou ls.\r\n$ ');
     let buffer = head, line = '';
     const parse = () => {
       while (buffer.length >= 2) {

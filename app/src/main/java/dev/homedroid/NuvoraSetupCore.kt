@@ -87,12 +87,12 @@ object NuvoraSetupCore {
     /** Problemas de um único volume: não gravável, pouco espaço livre, limite FAT32. */
     fun volumeIssues(volume: VolumeInfo): List<String> {
         val issues = mutableListOf<String>()
-        if (!volume.writable) issues += "Drive ${volume.label} is not writable"
+        if (!volume.writable) issues += "A unidade ${volume.label} não é gravável"
         if (volume.writable && volume.freeBytes < MIN_HD_FREE_BYTES) {
-            issues += "Drive ${volume.label} needs at least 1 GB free"
+            issues += "A unidade ${volume.label} precisa de pelo menos 1 GB livre"
         }
         if (fileSizeLimitFor(volume.filesystem) != null) {
-            issues += "Drive ${volume.label} is FAT32: files are limited to 4 GB"
+            issues += "A unidade ${volume.label} é FAT32: os arquivos são limitados a 4 GB"
         }
         return issues
     }
@@ -104,9 +104,9 @@ object NuvoraSetupCore {
     fun diagnose(model: String, abi: String, ramMb: Long, volumes: List<VolumeInfo>): DiagnoseResult {
         val issues = mutableListOf<String>()
         if (volumes.isEmpty()) {
-            issues += "No storage drive found: connect the USB drive and try again"
+            issues += "Nenhuma unidade de armazenamento encontrada: conecte o HD USB e tente de novo"
         } else {
-            if (volumes.none { it.writable }) issues += "No writable drive found"
+            if (volumes.none { it.writable }) issues += "Nenhuma unidade gravável encontrada"
             for (volume in volumes) issues += volumeIssues(volume)
         }
         return DiagnoseResult(
@@ -120,10 +120,10 @@ object NuvoraSetupCore {
 
     /** Valida o nome do administrador: 1–64 caracteres, sem caracteres de controle. */
     fun validateName(name: String): String? {
-        if (name.any { it.code < 0x20 || it.code == 0x7f }) return "Name contains invalid control characters"
+        if (name.any { it.code < 0x20 || it.code == 0x7f }) return "O nome contém caracteres de controle inválidos"
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return "Enter a name"
-        if (trimmed.length > MAX_NAME_LENGTH) return "Name must be 64 characters or fewer"
+        if (trimmed.isEmpty()) return "Digite um nome"
+        if (trimmed.length > MAX_NAME_LENGTH) return "O nome deve ter no máximo 64 caracteres"
         return null
     }
 
@@ -132,19 +132,19 @@ object NuvoraSetupCore {
     /** Valida o e-mail do administrador (formato mínimo; a unicidade é checada no Store). */
     fun validateEmail(email: String): String? {
         val trimmed = email.trim()
-        if (trimmed.isEmpty()) return "Enter an email address"
-        if (trimmed.length > 254) return "Email address is too long"
+        if (trimmed.isEmpty()) return "Digite um endereço de e-mail"
+        if (trimmed.length > 254) return "O endereço de e-mail é longo demais"
         if (trimmed.any { it.code < 0x20 || it.code == 0x7f || it == ' ' }) {
-            return "Email address contains invalid characters"
+            return "O endereço de e-mail contém caracteres inválidos"
         }
-        if (!emailRegex.matches(trimmed)) return "Enter a valid email address"
+        if (!emailRegex.matches(trimmed)) return "Digite um endereço de e-mail válido"
         val local = trimmed.substringBefore('@')
         val domain = trimmed.substringAfter('@')
         if (local.startsWith('.') || local.endsWith('.') || ".." in trimmed) {
-            return "Enter a valid email address"
+            return "Digite um endereço de e-mail válido"
         }
         if (domain.startsWith('.') || domain.startsWith('-') || domain.endsWith('.') || domain.endsWith('-')) {
-            return "Enter a valid email address"
+            return "Digite um endereço de e-mail válido"
         }
         return null
     }
@@ -155,10 +155,10 @@ object NuvoraSetupCore {
      * `AppAuthCore.validateCredentials()`, que usa 8 como mínimo genérico).
      */
     fun validatePassword(password: String): String? {
-        if (password.isEmpty()) return "Enter a password"
-        if (password.length < MIN_ADMIN_PASSWORD_LENGTH) return "Use a password of at least 12 characters"
-        if (password.length > MAX_PASSWORD_LENGTH) return "Password must be 128 characters or fewer"
-        if (password.any { it.code < 0x20 || it.code == 0x7f }) return "Password contains invalid control characters"
+        if (password.isEmpty()) return "Digite uma senha"
+        if (password.length < MIN_ADMIN_PASSWORD_LENGTH) return "Use uma senha de pelo menos 12 caracteres"
+        if (password.length > MAX_PASSWORD_LENGTH) return "A senha deve ter no máximo 128 caracteres"
+        if (password.any { it.code < 0x20 || it.code == 0x7f }) return "A senha contém caracteres de controle inválidos"
         return null
     }
 
@@ -184,7 +184,7 @@ object NuvoraSetupCore {
         (nameValidator ?: ::validateName)(name)?.let { errors += it }
         (emailValidator ?: ::validateEmail)(email)?.let { errors += it }
         (passwordValidator ?: ::validatePassword)(password)?.let { errors += it }
-        if (confirmPassword == null || password != confirmPassword) errors += "Passwords do not match"
+        if (confirmPassword == null || password != confirmPassword) errors += "As senhas não conferem"
         return errors
     }
 
@@ -195,11 +195,11 @@ object NuvoraSetupCore {
      */
     fun validateHdSelection(uuid: String, volumes: List<VolumeInfo>): String? {
         val trimmed = uuid.trim()
-        if (trimmed.isEmpty()) return "Select a drive"
+        if (trimmed.isEmpty()) return "Selecione uma unidade"
         val volume = volumes.firstOrNull { it.uuid.equals(trimmed, ignoreCase = true) }
-            ?: return "Selected drive was not found"
-        if (!volume.writable) return "Selected drive is not writable"
-        if (volume.freeBytes < MIN_HD_FREE_BYTES) return "Selected drive needs at least 1 GB free"
+            ?: return "A unidade selecionada não foi encontrada"
+        if (!volume.writable) return "A unidade selecionada não é gravável"
+        if (volume.freeBytes < MIN_HD_FREE_BYTES) return "A unidade selecionada precisa de pelo menos 1 GB livre"
         return null
     }
 

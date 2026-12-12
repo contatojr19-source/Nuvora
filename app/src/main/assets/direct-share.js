@@ -24,7 +24,7 @@ const shareCopy = {
     connected: 'Direct encrypted connection active.', connectedTo: 'Connected to {name}.',
     noPath: 'A direct connection could not be established. Check that both devices are on the same network and can reach each other.',
     closed: 'Connection closed.',
-    offline: 'Could not reach Homedroid to finish pairing. Try a new invitation.',
+    offline: 'Could not reach Nuvora to finish pairing. Try a new invitation.',
     protocol: 'The transfer was interrupted. Reconnect to try again.',
     sendTitle: 'Send files', receiveTitle: 'Incoming transfer', choose: 'Choose files', send: 'Send',
     batchName: '{count} files', selectionLimit: 'Choose up to {limit} files per transfer.',
@@ -60,7 +60,7 @@ const shareCopy = {
     connected: 'Conexão direta e criptografada ativa.', connectedTo: 'Conectado a {name}.',
     noPath: 'Não foi possível estabelecer uma conexão direta. Confira se os dispositivos estão na mesma rede e conseguem se comunicar.',
     closed: 'Conexão encerrada.',
-    offline: 'Não foi possível acessar o Homedroid para concluir o pareamento. Tente um novo convite.',
+    offline: 'Não foi possível acessar o Nuvora para concluir o pareamento. Tente um novo convite.',
     protocol: 'A transferência foi interrompida. Reconecte para tentar novamente.',
     sendTitle: 'Enviar arquivos', receiveTitle: 'Transferência a receber', choose: 'Escolher arquivos', send: 'Enviar',
     batchName: '{count} arquivos', selectionLimit: 'Escolha até {limit} arquivos por transferência.',
@@ -96,7 +96,7 @@ const shareCopy = {
     connected: 'الاتصال المباشر المشفّر يعمل.', connectedTo: 'متصل بـ {name}.',
     noPath: 'تعذّر إنشاء اتصال مباشر. تأكد أن الجهازين على الشبكة نفسها ويستطيع كل منهما الوصول إلى الآخر.',
     closed: 'أُغلق الاتصال.',
-    offline: 'تعذّر الوصول إلى Homedroid لإكمال الإقران. جرّب دعوة جديدة.',
+    offline: 'تعذّر الوصول إلى Nuvora لإكمال الإقران. جرّب دعوة جديدة.',
     protocol: 'انقطع النقل. أعد الاتصال للمحاولة مجددًا.',
     sendTitle: 'إرسال ملفات', receiveTitle: 'نقل وارد', choose: 'اختيار ملفات', send: 'إرسال',
     batchName: 'عدد الملفات: {count}', selectionLimit: 'اختر ما يصل إلى {limit} ملفًا لكل عملية نقل.',
@@ -490,7 +490,7 @@ function directShare() {
   };
   document.documentElement.lang = locale;
   document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
-  document.title = `${copy('title')} · Homedroid`;
+  document.title = `${copy('title')} · Nuvora`;
   document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy(node.dataset.copy); });
 
   if (!window.RTCPeerConnection) { status('unsupported', true); return; }

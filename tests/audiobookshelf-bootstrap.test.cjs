@@ -92,7 +92,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   res.writeHead(404);
-  res.end('Not found');
+  res.end('Não encontrado');
 });
 
 let sigintCount = 0;
@@ -205,7 +205,7 @@ async function waitFor(predicate, timeoutMs = 8000, label = 'condition') {
     if (value) return value;
     await new Promise((r) => setTimeout(r, 30));
   }
-  throw new Error(`Timed out waiting for ${label}`);
+  throw new Error(`Tempo esgotado waiting for ${label}`);
 }
 
 async function setupEnv(t) {
@@ -310,7 +310,7 @@ test('fresh setup binds private Unix socket with closed TCP port, promotes to LA
   assert.equal(fs.statSync(ctx.setupDir).mode & 0o777, 0o700, '.setup directory must stay 0700');
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'pending');
   assert.match(proc.getOutput(), ctx.noticeRe);
-  assert.match(proc.getOutput(), /First-run setup required — port 13378 stays closed/);
+  assert.match(proc.getOutput(), /Configuração inicial necessária — a porta 13378 fica fechada/);
 
   await assertTcpRefused(ctx.port);
 
@@ -338,7 +338,7 @@ test('fresh setup binds private Unix socket with closed TCP port, promotes to LA
   assert.equal(secondListening.address.port, ctx.port);
   assert.equal(fs.existsSync(ctx.setupDir), false, '.setup directory and socket must be removed after promotion');
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'configured');
-  assert.match(proc.getOutput(), /Admin account created; Audiobookshelf is now reachable on your network\./);
+  assert.match(proc.getOutput(), /Conta de administrador criada; o Audiobookshelf já está acessível na sua rede\./);
 
   const afterInit = await httpRequest({ port: ctx.port, reqPath: '/status' });
   assert.equal(afterInit.status, 200);
@@ -381,7 +381,7 @@ test('normal LAN access starts directly without setup socket when root admin alr
   assert.notEqual(listening.address.address, '127.0.0.1');
   assert.equal(fs.existsSync(ctx.setupDir), false);
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'configured');
-  assert.doesNotMatch(proc.getOutput(), /First-run setup required/);
+  assert.doesNotMatch(proc.getOutput(), /Configuração inicial necessária/);
 
   const statusReply = await httpRequest({ port: ctx.port, reqPath: '/status' });
   assert.equal(statusReply.status, 200);

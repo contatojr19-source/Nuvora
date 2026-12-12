@@ -11,7 +11,7 @@ class CameraPreferences(ctx: Context) {
         set(value) { prefs.edit().putString("monitor", value).apply() }
     var quotaMb: Int
         get() = prefs.getInt("quotaMb", 2048)
-        set(value) { require(value in 128..102400) { "Storage must be between 128 and 102400 MB" }; prefs.edit().putInt("quotaMb", value).apply() }
+        set(value) { require(value in 128..102400) { "O armazenamento deve ficar entre 128 e 102400 MB" }; prefs.edit().putInt("quotaMb", value).apply() }
 
     fun get(id: String) = CameraOptions.parse(JSONObject(prefs.getString("camera:$id", "{}")!!))
     fun save(id: String, body: JSONObject): CameraOptions {
@@ -32,13 +32,13 @@ data class CameraOptions(
         fun parse(o: JSONObject): CameraOptions {
             val v = CameraOptions(o.optInt("resolution", 480), o.optInt("fps", 5), o.optInt("rotation", 0),
                 o.optString("mode", "motion"), o.optInt("sensitivity", 10), o.optInt("quietSeconds", 10), o.optInt("clipSeconds", 60))
-            require(v.resolution in setOf(240, 480, 720, 1080)) { "Choose 240p, 480p, 720p or 1080p" }
-            require(v.fps in setOf(2, 5, 10, 15, 30)) { "Choose 2, 5, 10, 15 or 30 FPS" }
-            require(v.rotation in setOf(0, 90, 180, 270)) { "Choose a rotation of 0, 90, 180 or 270 degrees" }
-            require(v.mode in setOf("motion", "watch")) { "Choose motion recording or monitoring only" }
-            require(v.sensitivity in 1..50) { "Motion threshold must be 1–50 percent" }
-            require(v.quietSeconds in 2..120) { "Quiet period must be 2–120 seconds" }
-            require(v.clipSeconds in 5..1800) { "Maximum clip length must be 5–1800 seconds" }
+            require(v.resolution in setOf(240, 480, 720, 1080)) { "Escolha 240p, 480p, 720p ou 1080p" }
+            require(v.fps in setOf(2, 5, 10, 15, 30)) { "Escolha 2, 5, 10, 15 ou 30 FPS" }
+            require(v.rotation in setOf(0, 90, 180, 270)) { "Escolha uma rotação de 0, 90, 180 ou 270 graus" }
+            require(v.mode in setOf("motion", "watch")) { "Escolha gravação por movimento ou só monitoramento" }
+            require(v.sensitivity in 1..50) { "O limite de movimento deve ser de 1 a 50 por cento" }
+            require(v.quietSeconds in 2..120) { "O período de silêncio deve ser de 2 a 120 segundos" }
+            require(v.clipSeconds in 5..1800) { "A duração máxima do clipe deve ser de 5 a 1800 segundos" }
             return v
         }
     }

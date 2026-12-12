@@ -34,7 +34,7 @@ class MotionRecorder(
     private val drain = object : Runnable {
         override fun run() {
             if (closed) return
-            try { drainFrames() } catch (e: Exception) { onError(e.message ?: "Motion recording failed"); return }
+            try { drainFrames() } catch (e: Exception) { onError(e.message ?: "A gravação por movimento falhou"); return }
             if (!closed) handler.postDelayed(this, 40)
         }
     }
@@ -73,7 +73,7 @@ class MotionRecorder(
                 if (info.size == 0 || info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) return@repeat
                 if (!recording && wanted && info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0 && format != null) {
                     if (!store.reserve(1024 * 1024)) {
-                        storageError = "Motion saving paused: active captures occupy the storage limit, or the phone is low on space"
+                        storageError = "Salvamento de movimento pausado: as capturas ativas ocupam o limite de armazenamento, ou o celular está com pouco espaço"
                         return@repeat
                     }
                     storageError = null
@@ -112,7 +112,7 @@ class MotionRecorder(
             val file = output
             output = null
             if (saved && file != null) {
-                if (!file.renameTo(File(dir, file.name.removeSuffix(".partial")))) { file.delete(); error("Could not finalize motion clip") }
+                if (!file.renameTo(File(dir, file.name.removeSuffix(".partial")))) { file.delete(); error("Não foi possível finalizar o clipe de movimento") }
             } else file?.delete()
         }
     }

@@ -25,7 +25,7 @@ class Volume(val label: String, val root: File, val removable: Boolean, val appD
 
 /**
  * Where apps keep their bulk data (media, photos). By default that is private storage inside
- * the app and needs no permission; a visible folder on any volume needs "All files access"
+ * the app and needs no permission; a visible folder on any volume needs "Acesso a todos os arquivos"
  * (Android 11+) or the storage permission (Android 10).
  */
 object Storage {

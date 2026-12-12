@@ -35,11 +35,11 @@ object NuvoraDbCore {
      * controle (inclui `\0`) ou com mais de [MAX_NAME_LENGTH] caracteres.
      */
     fun validateName(name: String): String? = when {
-        name.isBlank() -> "Name must not be empty"
-        name.length > MAX_NAME_LENGTH -> "Name is too long (max $MAX_NAME_LENGTH characters)"
-        name == "." || name == ".." -> "Name must not be . or .."
-        '/' in name -> "Name must not contain /"
-        name.any { it.code < 32 } -> "Name must not contain control characters"
+        name.isBlank() -> "O nome não pode ficar vazio"
+        name.length > MAX_NAME_LENGTH -> "O nome é longo demais (máximo $MAX_NAME_LENGTH caracteres)"
+        name == "." || name == ".." -> "O nome não pode ser . nem .."
+        '/' in name -> "O nome não pode conter /"
+        name.any { it.code < 32 } -> "O nome não pode conter caracteres de controle"
         else -> null
     }
 
@@ -90,7 +90,7 @@ object NuvoraDbCore {
     fun sumReserved(activeTotals: List<Long>): Long {
         var total = 0L
         for (v in activeTotals) {
-            require(v >= 0) { "Upload totals must not be negative" }
+            require(v >= 0) { "Os totais de upload não podem ser negativos" }
             total = if (Long.MAX_VALUE - total < v) Long.MAX_VALUE else total + v
         }
         return total

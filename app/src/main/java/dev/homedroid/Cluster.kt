@@ -77,18 +77,18 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
     // --- the cluster port -----------------------------------------------------------------
 
     private fun handle(r: Request): Response {
-        val fp = r.peer ?: return Response.error(403, "A certificate is required")
+        val fp = r.peer ?: return Response.error(403, "Um certificado é obrigatório")
         when {
             r.method == "GET" && r.path == "/cluster/hello" -> return Response.json(self())
             r.method == "POST" && r.path == "/cluster/pair" -> return pairRequest(r, fp)
             r.method == "GET" && r.path == "/cluster/pair" -> return pairStatus(fp)
         }
-        val peer = state.byFingerprint(fp) ?: return Response.error(403, "This phone isn't in the cluster")
+        val peer = state.byFingerprint(fp) ?: return Response.error(403, "Este celular não está no cluster")
         state.seen(peer, r.remote)
         return when {
             r.method == "POST" && r.path == "/cluster/members" -> {
                 val added = state.addMembers(r.json().optJSONArray("members"))
-                if (added.isNotEmpty()) Jobs.line("Cluster: ${peer.name} added ${added.joinToString { it.name }}")
+                if (added.isNotEmpty()) Jobs.line("Cluster: ${peer.name} adicionou ${added.joinToString { it.name }}")
                 Response.ok()
             }
             r.method == "POST" && r.path == "/cluster/remove" -> {
@@ -99,26 +99,26 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
             r.path.startsWith("/api/") -> {
                 // Pairing and forwarding stay with the phone they happen on.
                 val first = r.path.removePrefix("/api/").substringBefore('/')
-                if (first in setOf("nodes", "cluster", "login", "logout")) Response.error(403, "Not available between phones")
+                if (first in setOf("nodes", "cluster", "login", "logout")) Response.error(403, "Não disponível entre celulares")
                 else route(r, peer)
             }
-            else -> Response.error(404, "no such endpoint")
+            else -> Response.error(404, "endpoint não encontrado")
         }
     }
 
     private fun pairRequest(r: Request, fp: String): Response {
         val body = r.json()
         if (body.optInt("protocol") != ClusterState.PROTOCOL) {
-            return Response.error(409, "Update both phones to the same Homedroid version first (this one runs ${version()})")
+            return Response.error(409, "Atualize os dois celulares para a mesma versão do Nuvora primeiro (este roda ${version()})")
         }
         state.byFingerprint(fp)?.let { return Response.json(self().put("state", "approved")) }
         val peer = Peer.from(JSONObject().put("id", body.optString("id")).put("name", body.optString("name"))
             .put("model", body.optString("model")).put("fingerprint", fp).put("address", r.remote.takeUnless(Peer::isLocal) ?: "")
             .put("port", body.optInt("port", ClusterState.PORT)))
-            ?: return Response.error(400, "Invalid pairing request")
+            ?: return Response.error(400, "Solicitação de pareamento inválida")
         // Too many requests is a rate limit; anything else (pairing with itself) is a bad request.
         val code = state.request(peer, r.remote).getOrElse {
-            return Response.error(if (it is IllegalStateException) 429 else 400, it.message ?: "Try again later")
+            return Response.error(if (it is IllegalStateException) 429 else 400, it.message ?: "Tente de novo mais tarde")
         }
         notifyRequest(peer, code)
         return Response.json(self().put("state", "pending").put("code", code))
@@ -135,7 +135,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
 
     /** Asks the phone at [host] to join; the user then approves it there. */
     fun pair(host: String, port: Int): Response {
-        if (!Peer.validHost(host) || port !in 1..65535) return Response.error(400, "Enter the other phone's address, like 192.168.1.20")
+        if (!Peer.validHost(host) || port !in 1..65535) return Response.error(400, "Digite o endereço do outro celular, como 192.168.1.20")
         val hello = self().toString().toByteArray()
         val (status, reply, fp) = try {
             PeerHttp.request(identity, host, port, null, "POST", "/cluster/pair", mapOf("Content-Type" to "application/json"),
@@ -143,10 +143,10 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
                 Triple(res.status, try { JSONObject(res.text()) } catch (_: Exception) { JSONObject() }, res.fingerprint)
             }
         } catch (e: Exception) {
-            return Response.error(502, "Couldn't reach Homedroid at $host:$port. Is its server running on the same network? (${e.message ?: e.javaClass.simpleName})")
+            return Response.error(502, "Não foi possível alcançar o Nuvora em $host:$port. O servidor dele está rodando na mesma rede? (${e.message ?: e.javaClass.simpleName})")
         }
-        if (status != 200) return Response.error(status, reply.optString("error", "The other phone refused"))
-        if (fp == identity.fingerprint) return Response.error(400, "That's this phone")
+        if (status != 200) return Response.error(status, reply.optString("error", "O outro celular recusou"))
+        if (fp == identity.fingerprint) return Response.error(400, "Esse é este celular")
         val o = JSONObject().put("address", host).put("port", port).put("id", reply.optString("id"))
             .put("name", reply.optString("name")).put("model", reply.optString("model"))
             // Computed here, not taken from the reply: only matches B's screen if nobody is in between.
@@ -178,10 +178,10 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
 
     private fun finishPairing(o: JSONObject, fp: String, members: JSONArray?) {
         val peer = Peer.from(JSONObject(o.toString()).put("fingerprint", fp))
-        if (peer == null || !state.add(peer)) { o.put("state", "failed").put("error", "That phone's identity conflicts with another member"); return }
+        if (peer == null || !state.add(peer)) { o.put("state", "failed").put("error", "A identidade desse celular conflita com outro membro"); return }
         state.addMembers(members)
         o.put("state", "approved")
-        Jobs.line("Cluster: paired with ${peer.name}")
+        Jobs.line("Cluster: pareado com ${peer.name}")
         announceMembers()
     }
 
@@ -260,7 +260,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         }
         val out = JSONArray()
         for ((p, f) in futures) {
-            val o = try { f.get(8, TimeUnit.SECONDS) } catch (_: Exception) { JSONObject().put("online", false).put("error", "No answer") }
+            val o = try { f.get(8, TimeUnit.SECONDS) } catch (_: Exception) { JSONObject().put("online", false).put("error", "Sem resposta") }
             out.put(o.put("id", p.id).put("name", p.name).put("model", p.model).put("address", p.address).put("port", p.port)
                 .put("fingerprint", p.fingerprint.take(16)))
         }
@@ -301,7 +301,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
      * downloads with ranges, uploads, live frames and the terminal work like on this phone.
      */
     fun proxy(r: Request, id: String, rest: List<String>, authorized: () -> Boolean): Response {
-        val p = state.peer(id) ?: return Response.error(404, "That phone isn't in the cluster")
+        val p = state.peer(id) ?: return Response.error(404, "Esse celular não está no cluster")
         if (p.address.isEmpty()) { discovery.discover(); return Response.error(502, "${p.name}'s address isn't known yet") }
         val query = r.query.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
         val path = "/api/" + rest.joinToString("/", transform = ::enc) + if (query.isEmpty()) "" else "?$query"
@@ -313,7 +313,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
                 timeoutMs = 4000, readTimeoutMs = if (ws) 0 else 120_000)
         } catch (e: Exception) {
             discovery.discover()
-            return Response.error(502, "${p.name} isn't reachable right now (${e.message ?: e.javaClass.simpleName})")
+            return Response.error(502, "${p.name} não está alcançável agora (${e.message ?: e.javaClass.simpleName})")
         }
         state.seen(p, p.address)
         val back = RETURN.mapNotNull { h -> res.headers[h]?.let { canonical(h) to it } }.toMap()
@@ -350,7 +350,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
 
     private fun notifyRequest(peer: Peer, code: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Cluster pairing", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Pareamento do cluster", NotificationManager.IMPORTANCE_HIGH))
         fun action(what: String) = PendingIntent.getBroadcast(
             ctx, (peer.id + what).hashCode(),
             Intent(ctx, ClusterReceiver::class.java).setAction(what).putExtra("id", peer.id),
@@ -358,15 +358,15 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         )
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Add ${peer.name} to your cluster?")
+            .setContentTitle("Adicionar ${peer.name} ao seu cluster?")
             .setStyle(Notification.BigTextStyle().bigText(
-                "${peer.name} (${peer.address}) wants to join. Approve only if the other dashboard shows code $code. " +
-                    "A cluster member can fully control this phone."))
-            .setContentText("Code $code · approve only if it matches")
+                ${peer.name} (${peer.address}) quer entrar. Aprove só se o outro painel mostrar o código $code. " +
+                    "Um membro do cluster pode controlar este celular por completo."))
+            .setContentText("Código $code · aprove só se conferir")
             .setTimeoutAfter(ClusterState.PAIR_TIMEOUT)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Approve", action(ClusterReceiver.APPROVE)).build())
-            .addAction(Notification.Action.Builder(null, "Reject", action(ClusterReceiver.REJECT)).build())
+            .addAction(Notification.Action.Builder(null, "Aprovar", action(ClusterReceiver.APPROVE)).build())
+            .addAction(Notification.Action.Builder(null, "Rejeitar", action(ClusterReceiver.REJECT)).build())
             .build()
         nm.notify(notificationId(peer.id), n)
     }
@@ -441,7 +441,7 @@ class Discovery(private val ctx: Context, private val cluster: Cluster) {
         }
         val l = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(i: NsdServiceInfo) {}
-            override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) { Jobs.line("Cluster: couldn't announce this phone on the network ($code)") }
+            override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) { Jobs.line("Cluster: não foi possível anunciar este celular na rede ($code)") }
             override fun onServiceUnregistered(i: NsdServiceInfo) {}
             override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) {}
         }

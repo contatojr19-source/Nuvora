@@ -29,19 +29,19 @@ object SolverCore {
 
     /** Reads the body of a `POST /v1` request. Only `request.get` and `request.post` are supported. */
     fun parse(body: String): Parsed {
-        val o = try { JSONObject(body) } catch (_: Exception) { return Parsed(error = "The request must be a JSON object") }
+        val o = try { JSONObject(body) } catch (_: Exception) { return Parsed(error = "A solicitação deve ser um objeto JSON") }
         val cmd = o.optString("cmd")
         val method = when (cmd) {
             "request.get" -> "GET"
             "request.post" -> "POST"
-            "" -> return Parsed(error = "Missing cmd")
-            else -> return Parsed(error = "Unsupported command: $cmd")
+            "" -> return Parsed(error = "Falta o cmd")
+            else -> return Parsed(error = "Comando não suportado: $cmd")
         }
         val url = o.optString("url")
         checkUrl(url)?.let { return Parsed(error = it) }
         val post = if (method == "POST") o.optString("postData").takeIf { it.isNotEmpty() } else null
-        if (method == "POST" && post == null) return Parsed(error = "request.post needs postData")
-        if (post != null && post.length > 64 * 1024) return Parsed(error = "postData is too large")
+        if (method == "POST" && post == null) return Parsed(error = "request.post precisa de postData")
+        if (post != null && post.length > 64 * 1024) return Parsed(error = "postData é grande demais")
         val timeout = o.optLong("maxTimeout", DEFAULT_TIMEOUT_MS).coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)
         return Parsed(Job(method, url, post, timeout))
     }
@@ -51,12 +51,12 @@ object SolverCore {
      * reachable by every app on the phone, so it must not become a way into the home network.
      */
     fun checkUrl(url: String): String? {
-        if (url.isBlank() || url.length > 4096) return "A url is required"
-        val uri = try { URI(url) } catch (_: Exception) { return "The url is not valid" }
-        if (uri.scheme?.lowercase() !in setOf("http", "https")) return "Only http and https addresses are supported"
-        if (uri.userInfo != null) return "Addresses with a login are not supported"
-        val host = uri.host?.lowercase()?.trim('[', ']') ?: return "The url has no host"
-        if (isPrivateHost(host)) return "Addresses on this phone or your home network are not allowed"
+        if (url.isBlank() || url.length > 4096) return "Uma url é obrigatória"
+        val uri = try { URI(url) } catch (_: Exception) { return "A url não é válida" }
+        if (uri.scheme?.lowercase() !in setOf("http", "https")) return "Só endereços http e https são suportados"
+        if (uri.userInfo != null) return "Endereços com login não são suportados"
+        val host = uri.host?.lowercase()?.trim('[', ']') ?: return "A url não tem host"
+        if (isPrivateHost(host)) return "Endereços neste celular ou na sua rede doméstica não são permitidos"
         return null
     }
 

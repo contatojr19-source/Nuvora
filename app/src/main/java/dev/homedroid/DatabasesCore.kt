@@ -70,10 +70,10 @@ object Sql {
     fun single(sql: String): String {
         val toks = tokens(sql).filter { it.kind != 'c' }
         val semi = toks.indexOfFirst { it.kind == 'p' && it.text == ";" }
-        if (semi >= 0) require(toks.drop(semi + 1).all { it.kind == 'p' && it.text == ";" }) { "Run one statement at a time" }
+        if (semi >= 0) require(toks.drop(semi + 1).all { it.kind == 'p' && it.text == ";" }) { "Execute um comando por vez" }
         val text = stripComments(if (semi >= 0) sql.substring(0, toks[semi].start) else sql)
-        require(text.isNotEmpty()) { "Enter an SQL statement" }
-        require(text.length <= 100_000) { "That statement is too long" }
+        require(text.isNotEmpty()) { "Digite um comando SQL" }
+        require(text.length <= 100_000) { "Esse comando é longo demais" }
         return text
     }
 
@@ -123,8 +123,8 @@ object Sql {
      * and blobs cut to a preview, then its full length.
      */
     fun browse(table: String, columns: List<String>, order: String?, desc: Boolean, limit: Int, offset: Long): String {
-        require(columns.isNotEmpty()) { "That table has no columns" }
-        require(order == null || order in columns) { "No column $order" }
+        require(columns.isNotEmpty()) { "Essa tabela não tem colunas" }
+        require(order == null || order in columns) { "Coluna $order não encontrada" }
         val select = columns.joinToString(", ") { c ->
             val q = quote(c)
             "CASE typeof($q) WHEN 'blob' THEN substr($q, 1, ${DbValues.BLOB_PREVIEW}) " +
@@ -166,20 +166,20 @@ object DbValues {
         null, JSONObject.NULL -> null
         is Boolean -> if (v) 1L else 0L
         is Int, is Long, is Short, is Byte -> (v as Number).toLong()
-        is BigInteger -> { require(v.bitLength() < 64) { "Number too large" }; v.toLong() }
+        is BigInteger -> { require(v.bitLength() < 64) { "Número grande demais" }; v.toLong() }
         is Number -> v.toDouble()
         is String -> v
         is JSONObject -> {
             val h = v.optString("hex")
-            require(v.length() == 1 && v.has("hex") && Regex("([0-9a-fA-F]{2})*").matches(h)) { "Parameters must be values or {\"hex\": …} for a blob" }
+            require(v.length() == 1 && v.has("hex") && Regex("([0-9a-fA-F]{2})*").matches(h)) { "Os parâmetros devem ser valores ou {\"hex\": …} para um blob" }
             ByteArray(h.length / 2) { h.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         }
-        else -> throw IllegalArgumentException("Parameters must be strings, numbers, booleans, null or {\"hex\": …}")
+        else -> throw IllegalArgumentException("Os parâmetros devem ser textos, números, booleanos, nulos ou {\"hex\": …}")
     }
 
     fun params(a: JSONArray?): List<Any?> {
         if (a == null) return emptyList()
-        require(a.length() <= 999) { "Too many parameters" }
+        require(a.length() <= 999) { "Parâmetros demais" }
         return (0 until a.length()).map { param(a.opt(it)) }
     }
 }
@@ -192,12 +192,12 @@ object Docs {
     val META = setOf("_id", "_created", "_updated")
 
     fun table(collection: String): String {
-        require(NAME.matches(collection)) { "Collection names use letters, digits, - and _ (up to 64)" }
+        require(NAME.matches(collection)) { "Nomes de coleção usam letras, dígitos, - e _ (até 64)" }
         return Sql.quote(PREFIX + collection)
     }
 
     fun id(s: String): String {
-        require(ID.matches(s)) { "Ids use letters, digits and . _ : - (up to 128)" }
+        require(ID.matches(s)) { "Os IDs usam letras, dígitos e . _ : - (até 128)" }
         return s
     }
 
@@ -211,7 +211,7 @@ object Docs {
         JSONObject(data).put("_id", id).put("_created", created).put("_updated", updated)
 
     private fun path(key: String): String {
-        require(key.isNotEmpty() && key.length <= 128 && key.none { it == '"' || it == '\\' || it.code < 32 }) { "Invalid filter field $key" }
+        require(key.isNotEmpty() && key.length <= 128 && key.none { it == '"' || it == '\\' || it.code < 32 }) { "Campo de filtro inválido $key" }
         return "$.\"$key\""
     }
 
@@ -229,7 +229,7 @@ object Docs {
                 is Boolean -> { parts += "json_type(data, ?) = ?"; args += p; args += v.toString() }
                 is Number -> { parts += "json_type(data, ?) IN ('integer', 'real') AND json_extract(data, ?) = ?"; args += p; args += p; args += DbValues.param(v) }
                 is String -> { parts += "json_type(data, ?) = 'text' AND json_extract(data, ?) = ?"; args += p; args += p; args += v }
-                else -> throw IllegalArgumentException("Filter values must be strings, numbers, booleans or null")
+                else -> throw IllegalArgumentException("Os valores de filtro devem ser textos, números, booleanos ou nulos")
             }
         }
         return (if (parts.isEmpty()) "" else " WHERE " + parts.joinToString(" AND ")) to args
@@ -245,7 +245,7 @@ object Docs {
             is Boolean -> have == want
             is Number -> have is Number && have.toDouble() == want.toDouble()
             is String -> have == want
-            else -> throw IllegalArgumentException("Filter values must be strings, numbers, booleans or null")
+            else -> throw IllegalArgumentException("Os valores de filtro devem ser textos, números, booleanos ou nulos")
         }
     }
 }

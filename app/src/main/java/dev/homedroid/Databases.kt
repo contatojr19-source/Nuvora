@@ -50,8 +50,8 @@ class Databases(
 
     fun roots(): List<FileRoot> = buildList {
         addAll(files.roots())
-        if (alpine.root.isDirectory) add(FileRoot("alpine", "Alpine (app settings and databases)", alpine.root))
-        add(FileRoot("homedroid", "Homedroid documents", docsDir.apply { mkdirs() }))
+        if (alpine.root.isDirectory) add(FileRoot("alpine", "Alpine (configurações e bancos de dados dos apps)", alpine.root))
+        add(FileRoot("homedroid", "Documentos do Nuvora", docsDir.apply { mkdirs() }))
     }.distinctBy { it.id }
 
     fun handle(r: Request, seg: List<String>): Response = guard {
@@ -60,7 +60,7 @@ class Databases(
             r.method == "GET" && seg == listOf("schema") -> open(r.query) { db, f -> schema(db, f) }
             r.method == "GET" && seg == listOf("rows") -> open(r.query) { db, _ -> rows(db, r.query) }
             r.method == "POST" && seg == listOf("query") -> query(r.json())
-            else -> Response.error(404, "no such endpoint")
+            else -> Response.error(404, "endpoint não encontrado")
         }
     }
 
@@ -69,14 +69,14 @@ class Databases(
         val id = seg.getOrNull(1)?.let(Docs::id)
         when {
             col == null && r.method == "GET" -> Response.json(collections())
-            col == null || seg.size > 2 -> Response.error(404, "no such endpoint")
+            col == null || seg.size > 2 -> Response.error(404, "endpoint não encontrado")
             r.method == "GET" && id == null -> findDocs(col, r.query)
-            r.method == "GET" -> getDoc(col, id!!)?.let { Response.json(it) } ?: Response.error(404, "No document $id")
+            r.method == "GET" -> getDoc(col, id!!)?.let { Response.json(it) } ?: Response.error(404, "Documento $id não encontrado")
             r.method == "POST" && id == null -> insertDoc(col, r.json())
             r.method == "PUT" && id != null -> replaceDoc(col, id, r.json())
             r.method == "DELETE" && id != null -> deleteDoc(col, id)
             r.method == "DELETE" -> dropCollection(col)
-            else -> Response.error(404, "no such endpoint")
+            else -> Response.error(404, "endpoint não encontrado")
         }
     }
 
@@ -88,13 +88,13 @@ class Databases(
     private fun guard(block: () -> Response): Response = try {
         block()
     } catch (e: IllegalArgumentException) {
-        Response.error(400, e.message ?: "invalid request")
+        Response.error(400, e.message ?: "solicitação inválida")
     } catch (_: OperationCanceledException) {
-        Response.error(408, "Stopped after $TIMEOUT_S seconds; narrow the query down")
+        Response.error(408, "Parou depois de $TIMEOUT_S segundos; restrinja a consulta")
     } catch (_: SQLiteDatabaseLockedException) {
-        Response.error(409, "The database is busy; try again")
+        Response.error(409, "O banco de dados está ocupado; tente de novo")
     } catch (e: SQLiteException) {
-        Response.error(400, e.message?.substringBefore(" (code")?.ifBlank { null } ?: "SQLite error")
+        Response.error(400, e.message?.substringBefore(" (code")?.ifBlank { null } ?: "Erro do SQLite")
     }
 
     // --- finding database files ----------------------------------------------------------
@@ -159,11 +159,11 @@ class Databases(
     private class Target(val root: FileRoot, val rel: String, val file: File, val header: ByteArray)
 
     private fun target(q: Map<String, String>): Target {
-        val root = roots().firstOrNull { it.id == q["root"] } ?: throw IllegalArgumentException("No such location")
+        val root = roots().firstOrNull { it.id == q["root"] } ?: throw IllegalArgumentException("Local não encontrado")
         val rel = q["path"].orEmpty()
         val f = DbFiles.resolve(root.dir, rel) ?: throw IllegalArgumentException("Pick a file inside ${root.label}")
         val header = f.takeIf { it.isFile }?.let(::header)?.takeIf(DbFiles::isSqlite)
-            ?: throw IllegalArgumentException("${f.name} is not an SQLite database")
+            ?: throw IllegalArgumentException("${f.name} não é um banco de dados SQLite")
         return Target(root, f.relativeTo(root.dir.canonicalFile).path, f, header)
     }
 
@@ -296,7 +296,7 @@ class Databases(
 
     private fun rows(db: SQLiteDatabase, q: Map<String, String>): JSONObject {
         val table = q["table"].orEmpty()
-        require(strings(db, "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?", listOf(table)).isNotEmpty()) { "No table $table" }
+        require(strings(db, "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?", listOf(table)).isNotEmpty()) { "Tabela $table não encontrada" }
         val cols = cursor(db, "PRAGMA table_info(${Sql.quote(table)})").use { c ->
             buildList { while (c.moveToNext()) add(c.getString(1) to c.getString(2).orEmpty()) }
         }
@@ -334,13 +334,13 @@ class Databases(
         val args = DbValues.params(body.optJSONArray("params"))
         val read = Sql.isRead(stmt)
         val write = body.optBoolean("write")
-        if (!write) require(read) { "Only SELECT, WITH, PRAGMA and EXPLAIN run read-only; turn on writing to change the database" }
+        if (!write) require(read) { "Só SELECT, WITH, PRAGMA e EXPLAIN rodam em modo de leitura; ative a escrita para alterar o banco de dados" }
         if (write) {
-            require(body.optBoolean("confirm")) { "Writing changes the database: confirm it first" }
+            require(body.optBoolean("confirm")) { "Escrever altera o banco de dados: confirme primeiro" }
             DbFiles.owner(t.rel, owners()[t.root.id].orEmpty())?.takeIf(::running)?.let {
-                return Response.error(409, "${it.name} is running and uses this database; stop it before writing to it")
+                return Response.error(409, "${it.name} está em execução e usa este banco de dados; pare-o antes de escrever nele")
             }
-            require(t.file.canWrite()) { "${t.file.name} can't be written" }
+            require(t.file.canWrite()) { "Não é possível escrever em ${t.file.name}" }
             listed = null
         }
         val started = System.nanoTime()
@@ -390,7 +390,7 @@ class Databases(
     private fun findDocs(col: String, q: Map<String, String>): Response {
         val table = Docs.table(col)
         val db = docsDb()
-        if (!exists(db, col)) return Response.error(404, "No collection $col")
+        if (!exists(db, col)) return Response.error(404, "Coleção $col não encontrada")
         val filter = q["q"]?.takeIf { it.isNotBlank() }?.let(::JSONObject) ?: JSONObject()
         val limit = (q["limit"]?.toIntOrNull() ?: 50).coerceIn(1, MAX_PAGE)
         val offset = (q["offset"]?.toLongOrNull() ?: 0).coerceAtLeast(0)
@@ -429,32 +429,32 @@ class Databases(
                 bind(st, listOf(id, data, now, now)); st.executeInsert()
             }
         } catch (_: SQLiteConstraintException) {
-            return Response.error(409, "A document $id already exists in $col")
+            return Response.error(409, "Já existe um documento $id em $col")
         }
         return Response.json(Docs.output(id, data, now, now), 201)
     }
 
     private fun replaceDoc(col: String, id: String, body: JSONObject): Response {
         val db = docsDb()
-        if (!exists(db, col)) return Response.error(404, "No collection $col")
+        if (!exists(db, col)) return Response.error(404, "Coleção $col não encontrada")
         val now = System.currentTimeMillis()
         val data = Docs.clean(body).toString()
         val changed = db.compileStatement("UPDATE ${Docs.table(col)} SET data = ?, updated = ? WHERE id = ?").use { st ->
             bind(st, listOf(data, now, id)); st.executeUpdateDelete()
         }
-        return if (changed == 0) Response.error(404, "No document $id") else Response.json(getDoc(col, id)!!)
+        return if (changed == 0) Response.error(404, "Documento $id não encontrado") else Response.json(getDoc(col, id)!!)
     }
 
     private fun deleteDoc(col: String, id: String): Response {
         val db = docsDb()
-        if (!exists(db, col)) return Response.error(404, "No collection $col")
+        if (!exists(db, col)) return Response.error(404, "Coleção $col não encontrada")
         val changed = db.compileStatement("DELETE FROM ${Docs.table(col)} WHERE id = ?").use { st -> bind(st, listOf(id)); st.executeUpdateDelete() }
-        return if (changed == 0) Response.error(404, "No document $id") else Response.ok()
+        return if (changed == 0) Response.error(404, "Documento $id não encontrado") else Response.ok()
     }
 
     private fun dropCollection(col: String): Response {
         val db = docsDb()
-        if (!exists(db, col)) return Response.error(404, "No collection $col")
+        if (!exists(db, col)) return Response.error(404, "Coleção $col não encontrada")
         db.execSQL("DROP TABLE ${Docs.table(col)}")
         return Response.ok()
     }

@@ -6,12 +6,12 @@ package dev.homedroid
  * enough: the phone, the web dashboard and the API all require the word [PHRASE] as well.
  */
 object LibraryDeleteCore {
-    const val PHRASE = "delete"
+    const val PHRASE = "apagar"
 
     /** The JSON field carrying the typed word in `POST /api/modules/<id>/remove` and `/clear`. */
     const val FIELD = "confirmLibrary"
 
-    const val REFUSED = "Type \"$PHRASE\" to confirm deleting everything in the library"
+    const val REFUSED = "Digite \"$PHRASE\" para confirmar a exclusão de tudo na biblioteca"
 
     /** Whether [typed] is the confirmation word, ignoring case and surrounding spaces. */
     fun confirmed(typed: String?): Boolean = typed?.trim()?.equals(PHRASE, ignoreCase = true) == true
@@ -21,10 +21,10 @@ object LibraryDeleteCore {
         val what = label.lowercase()
         val others = when (sharing.size) {
             0 -> ""
-            1 -> " ${sharing[0]} uses it too and will lose it as well."
-            else -> " ${sharing.dropLast(1).joinToString(", ")} and ${sharing.last()} use it too and will lose it as well."
+            1 -> " ${sharing[0]} também usa e vai perder também."
+            else -> " ${sharing.dropLast(1).joinToString(", ")} e ${sharing.last()} também usam e vão perder também."
         }
-        return "Every file in the $what is deleted: ${dir ?: "inside the app"}.$others This can't be undone."
+        return "Todos os arquivos em $what são apagados: ${dir ?: "dentro do app"}.$others Isso não pode ser desfeito."
     }
 
     /** Top-level folders of a storage volume that belong to the user or Android, never to one app. */
@@ -44,16 +44,16 @@ object LibraryDeleteCore {
      * [volumeRoots] are the mounted volumes' root paths. Paths are compared after normalising.
      */
     fun refuseWipe(library: String, volumeRoots: List<String>): String? {
-        val path = normalize(library) ?: return "The library path is not absolute"
+        val path = normalize(library) ?: return "O caminho da biblioteca não é absoluto"
         val roots = (SYSTEM_ROOTS + volumeRoots.mapNotNull(::normalize)).distinct()
         for (root in roots) {
-            if (path == root) return "The library is the whole volume $root"
-            if (root.startsWith(if (path == "/") "/" else "$path/")) return "The library $path contains the volume $root"
+            if (path == root) return "A biblioteca é o volume inteiro $root"
+            if (root.startsWith(if (path == "/") "/" else "$path/")) return "A biblioteca $path contém o volume $root"
         }
         for (root in roots) {
             if (root == "/") continue
             val rest = path.removePrefix("$root/").takeIf { it != path } ?: continue
-            if ('/' !in rest && rest.lowercase() in SHARED_TOP) return "The library is the shared folder $path"
+            if ('/' !in rest && rest.lowercase() in SHARED_TOP) return "A biblioteca é a pasta compartilhada $path"
         }
         return null
     }
