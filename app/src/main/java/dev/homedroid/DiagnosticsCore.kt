@@ -195,7 +195,7 @@ object DiagnosticsCore {
         section("Módulos")
         if (report.modules.isEmpty()) out.add("(nenhum instalado)")
         for (m in report.modules) {
-            out.add("${field(m.id)}: ${field(m.state)}${m.update?.let { , atualização: ${field(it)}" }.orEmpty()}")
+            out.add("${field(m.id)}: ${field(m.state)}${m.update?.let { ", atualização: ${field(it)}" }.orEmpty()}")
         }
         section("Tarefa")
         val job = report.job

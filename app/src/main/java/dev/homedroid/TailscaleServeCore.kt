@@ -89,7 +89,7 @@ object TailscaleServeCore {
     fun conflicts(routes: List<Route>): List<String> = routes.groupBy { it.listen }
         .filterValues { it.size > 1 }
         .toSortedMap()
-        .map { (_, onPort) -> "${onPort.map { it.app }.joinToString(", "} usam a porta ${onPort.first().listen}" }
+        .map { (_, onPort) -> "${onPort.map { it.app }.joinToString(", ")} usam a porta ${onPort.first().listen}" }
 
     /**
      * Builds the saved-route list from a dashboard [bodyAppRoutes] map of {appId: mode}.

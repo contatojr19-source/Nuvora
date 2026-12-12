@@ -111,9 +111,9 @@ object RoutineText {
         fun first(k: String) = day.optJSONArray(k)?.opt(0)
         val code = now.optInt("weather_code", -1)
         return buildString {
-            append(Clima em $place agora: ${WEATHER[code] ?: "condições desconhecidas"}, ${now.optDouble("temperature_2m")} °C, vento ${now.optDouble("wind_speed_10m")} km/h. ")
-            append(Hoje: ${WEATHER[(first("weather_code") as? Number)?.toInt() ?: -1] ?: "variável"}, ")
-            append(${first("temperature_2m_min")} a ${first("temperature_2m_max")} °C, ")
+            append("Clima em $place agora: ${WEATHER[code] ?: "condições desconhecidas"}, ${now.optDouble("temperature_2m")} °C, vento ${now.optDouble("wind_speed_10m")} km/h. ")
+            append("Hoje: ${WEATHER[(first("weather_code") as? Number)?.toInt() ?: -1] ?: "variável"}, ")
+            append("${first("temperature_2m_min")} a ${first("temperature_2m_max")} °C, ")
             append("chance de chuva ${first("precipitation_probability_max")}%.")
         }
     }

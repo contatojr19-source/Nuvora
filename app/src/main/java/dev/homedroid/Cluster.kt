@@ -360,7 +360,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Adicionar ${peer.name} ao seu cluster?")
             .setStyle(Notification.BigTextStyle().bigText(
-                ${peer.name} (${peer.address}) quer entrar. Aprove só se o outro painel mostrar o código $code. " +
+                "${peer.name} (${peer.address}) quer entrar. Aprove só se o outro painel mostrar o código $code. " +
                     "Um membro do cluster pode controlar este celular por completo."))
             .setContentText("Código $code · aprove só se conferir")
             .setTimeoutAfter(ClusterState.PAIR_TIMEOUT)

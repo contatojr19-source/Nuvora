@@ -191,9 +191,9 @@ class Routines(context: Context, private val ai: Ai) {
         val d = Device(ctx)
         val daemons = ServerService.supervisor?.daemons.orEmpty()
         return buildString {
-            append(${d.model}, bateria ${d.batteryPercent}%${if (d.charging) " (carregando)" else ""}, ${d.batteryTempC} °C. ")
+            append("${d.model}, bateria ${d.batteryPercent}%${if (d.charging) " (carregando)" else ""}, ${d.batteryTempC} °C. ")
             append("Armazenamento livre ${d.storageFreeMb / 1024} GB de ${d.storageTotalMb / 1024} GB, memória livre ${d.ramFreeMb} MB. ")
-            append(Ligado há ${d.uptimeS / 3600} horas. ")
+            append("Ligado há ${d.uptimeS / 3600} horas. ")
             val bad = daemons.filter { it.state != Supervisor.State.RUNNING || it.restarts > 0 }
             append(if (bad.isEmpty()) "Todos os ${daemons.size} serviços estão rodando normalmente." else
                 "Serviços precisando de atenção: " + bad.joinToString { "${it.spec.name} (${it.state.name.lowercase()}, ${it.restarts} reinicializações)" } + ".")
