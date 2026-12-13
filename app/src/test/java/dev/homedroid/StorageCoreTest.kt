@@ -31,7 +31,7 @@ class StorageCoreTest {
         assertEquals("USB drive", StorageCore.label(null, true))
         assertEquals("USB drive", StorageCore.label("  ", true))
         assertEquals("SanDisk USB", StorageCore.label("SanDisk USB", true))
-        assertEquals("USB drive (Kingston)", StorageCore.label("Kingston", true))
+        assertEquals("Unidade USB (Kingston)", StorageCore.label("Kingston", true))
         assertEquals("SD card", StorageCore.label("SD card", false))
         assertEquals("Storage", StorageCore.label(null, false))
     }
@@ -103,7 +103,7 @@ class StorageCoreTest {
         val merged = StorageCore.merge(declared, listOf(visible), listOf(visibleRaw, missingRaw, ntfs))
 
         assertEquals(listOf(missingRaw, visible, ntfs), merged.map { it.root })
-        assertEquals("USB drive (Samsung HDD)", StorageCore.label(merged.first().description, merged.first().usb))
+        assertEquals("Unidade USB (Samsung HDD)", StorageCore.label(merged.first().description, merged.first().usb))
     }
 
     @Test fun mountInfoOnlyNamesDirectRawStorageMounts() {

@@ -219,7 +219,7 @@ class MinecraftCoreTest {
     fun savePluginRejectsUnsafeNamesInsteadOfTrimmingThem() {
         val plugins = File(MinecraftCore.dir(tmp.root), "plugins")
         for (bad in listOf("", " ", "..", "../escape.jar", "nested/evil.jar", "..\\escape.jar", "notes.txt", ".hidden.jar", "a".repeat(3) + "/x.jar")) {
-            assertThrowsMessage("Plugin name must be a .jar file name") {
+            assertThrowsMessage("O nome do plugin deve ser um nome de arquivo .jar") {
                 MinecraftCore.savePlugin(tmp.root, filename = bad, stream = ByteArrayInputStream(JAR_HEADER))
             }
         }
@@ -231,7 +231,7 @@ class MinecraftCoreTest {
     fun checkPluginNameAcceptsPlainJarNamesOnly() {
         assertEquals("WorldEdit-7.3.jar", MinecraftCore.checkPluginName(" WorldEdit-7.3.jar "))
         for (bad in listOf("", "../x.jar", "a/b.jar", "a\\b.jar", "Plugin.JAR", "x.zip", "My Plugin.jar")) {
-            assertThrowsMessage("Plugin name must be a .jar file name") { MinecraftCore.checkPluginName(bad) }
+            assertThrowsMessage("O nome do plugin deve ser um nome de arquivo .jar") { MinecraftCore.checkPluginName(bad) }
         }
     }
 
@@ -244,7 +244,7 @@ class MinecraftCoreTest {
     fun savePluginRejectsFilesThatAreNotJars() {
         // Empty, short and non-ZIP payloads are refused, and nothing is written.
         for (bytes in listOf(ByteArray(0), byteArrayOf(0x50, 0x4B), "not a jar".toByteArray(), byteArrayOf(0x50, 0x4B, 0x05, 0x06))) {
-            assertThrowsMessage("That file isn't a plugin .jar") {
+            assertThrowsMessage("Esse arquivo não é um .jar de plugin") {
                 MinecraftCore.savePlugin(tmp.root, filename = "Fake.jar", stream = ByteArrayInputStream(bytes), contentLength = bytes.size.toLong())
             }
         }
@@ -256,7 +256,7 @@ class MinecraftCoreTest {
     @Test
     fun savePluginEnforcesTheSixtyFourMegabyteCapOnTheDeclaredLengthAndWhileStreaming() {
         val jar = JAR_HEADER + "payload".toByteArray()
-        assertThrowsMessage("Plugins must be 64 MB or smaller") {
+        assertThrowsMessage("Os plugins devem ter no máximo 64 MB") {
             MinecraftCore.savePlugin(
                 tmp.root, filename = "Huge.jar", stream = ByteArrayInputStream(jar), contentLength = MinecraftCore.PLUGIN_MAX_BYTES + 1,
             )
@@ -274,7 +274,7 @@ class MinecraftCoreTest {
                 return n
             }
         }
-        assertThrowsMessage("Plugins must be 64 MB or smaller") {
+        assertThrowsMessage("Os plugins devem ter no máximo 64 MB") {
             MinecraftCore.savePlugin(tmp.root, filename = "Endless.jar", stream = endless)
         }
         assertTrue(MinecraftCore.listPlugins(tmp.root).isEmpty())
@@ -300,10 +300,10 @@ class MinecraftCoreTest {
         assertFalse(File(plugins, "WorldEdit.jar.disabled").exists())
         assertTrue(MinecraftCore.listPlugins(tmp.root).isEmpty())
 
-        assertThrowsMessage("Plugin not found: Missing.jar") {
+        assertThrowsMessage("Plugin não encontrado: Missing.jar") {
             MinecraftCore.deletePlugin(tmp.root, name = "Missing.jar")
         }
-        assertThrowsMessage("Plugin not found: Missing.jar") {
+        assertThrowsMessage("Plugin não encontrado: Missing.jar") {
             MinecraftCore.deletePlugin(MinecraftCore.dir(tmp.newFolder("bare-root")), name = "Missing.jar")
         }
     }
@@ -314,7 +314,7 @@ class MinecraftCoreTest {
         File(plugins, "notes.txt").writeText("not a plugin")
         File(tmp.root, "outside.jar").writeText("not a plugin")
         for (bad in listOf("", " ", "..", "../outside.jar", "nested/x.jar", "..\\outside.jar", "notes.txt", "\\outside.jar")) {
-            assertThrowsMessage("Plugin name must be a .jar file name") {
+            assertThrowsMessage("O nome do plugin deve ser um nome de arquivo .jar") {
                 MinecraftCore.deletePlugin(tmp.root, name = bad)
             }
         }
@@ -329,13 +329,13 @@ class MinecraftCoreTest {
         assertEquals("WorldEdit.jar", MinecraftCore.parsePluginDelete(JSONObject("""{"name":" WorldEdit.jar "}""")))
         // The route hands the name on untouched; the `.disabled` suffix belongs to deletePlugin.
         assertEquals("WorldEdit.jar.disabled", MinecraftCore.parsePluginDelete(JSONObject("""{"name":"WorldEdit.jar.disabled"}""")))
-        assertThrowsMessage("name must be text") {
+        assertThrowsMessage("name deve ser texto") {
             MinecraftCore.parsePluginDelete(JSONObject("""{"name":42}"""))
         }
-        assertThrowsMessage("name must be text") {
+        assertThrowsMessage("name deve ser texto") {
             MinecraftCore.parsePluginDelete(JSONObject("{}"))
         }
-        assertThrowsMessage("name must be text") {
+        assertThrowsMessage("name deve ser texto") {
             MinecraftCore.parsePluginDelete(JSONObject("""{"name":"   "}"""))
         }
     }
@@ -417,7 +417,7 @@ class MinecraftCoreTest {
         assertFalse(lowRam.containsKey("memoryMb"))
         assertFalse(lowRam.containsKey("players"))
         assertFalse(lowRam.containsKey("onlineMode"))
-        assertThrowsMessage("The performance profile must be low-ram, balanced or custom") {
+        assertThrowsMessage("O perfil de desempenho deve ser low-ram, balanced ou custom") {
             MinecraftCore.presetValues("turbo")
         }
     }
@@ -499,28 +499,28 @@ class MinecraftCoreTest {
         val dir = MinecraftCore.dir(tmp.root)
         val urlError =
             "The resource pack link must start with http:// or https:// and be 512 characters or fewer"
-        assertThrowsMessage("The performance profile must be low-ram, balanced or custom") {
+        assertThrowsMessage("O perfil de desempenho deve ser low-ram, balanced ou custom") {
             MinecraftCore.apply(tmp.root, performanceProfile = "turbo")
         }
-        assertThrowsMessage("View distance must be between 2 and 10") {
+        assertThrowsMessage("A distância de visão deve ficar entre 2 e 10") {
             MinecraftCore.apply(tmp.root, viewDistance = 11)
         }
-        assertThrowsMessage("View distance must be between 2 and 10") {
+        assertThrowsMessage("A distância de visão deve ficar entre 2 e 10") {
             MinecraftCore.apply(tmp.root, memoryMb = 1536, viewDistance = 1)
         }
-        assertThrowsMessage("Simulation distance must be between 2 and 8") {
+        assertThrowsMessage("A distância de simulação deve ficar entre 2 e 8") {
             MinecraftCore.apply(tmp.root, simulationDistance = 9)
         }
-        assertThrowsMessage("Network compression must be -1 or between 64 and 1024") {
+        assertThrowsMessage("A compressão de rede deve ser -1 ou ficar entre 64 e 1024") {
             MinecraftCore.apply(tmp.root, networkCompressionThreshold = 63)
         }
-        assertThrowsMessage("Network compression must be -1 or between 64 and 1024") {
+        assertThrowsMessage("A compressão de rede deve ser -1 ou ficar entre 64 e 1024") {
             MinecraftCore.apply(tmp.root, networkCompressionThreshold = 2048)
         }
-        assertThrowsMessage("The GC profile must be default or low-ram-g1gc") {
+        assertThrowsMessage("O perfil de GC deve ser default ou low-ram-g1gc") {
             MinecraftCore.apply(tmp.root, gcProfile = "zgc")
         }
-        assertThrowsMessage("Entity density must be minimal, reduced or default") {
+        assertThrowsMessage("A densidade de entidades deve ser minimal, reduced ou default") {
             MinecraftCore.apply(tmp.root, entityDensity = "insane")
         }
         assertThrowsMessage(urlError) {
@@ -532,10 +532,10 @@ class MinecraftCoreTest {
         assertThrowsMessage(urlError) {
             MinecraftCore.apply(tmp.root, resourcePack = "https://example.com/pa\u0000ck.zip")
         }
-        assertThrowsMessage("The resource pack SHA-1 must be 40 lowercase hex characters") {
+        assertThrowsMessage("O SHA-1 do pacote de recursos deve ter 40 caracteres hexadecimais minúsculos") {
             MinecraftCore.apply(tmp.root, resourcePackSha1 = "abc123")
         }
-        assertThrowsMessage("The resource pack prompt must be 120 characters or fewer") {
+        assertThrowsMessage("O aviso do pacote de recursos deve ter no máximo 120 caracteres") {
             MinecraftCore.apply(tmp.root, resourcePackPrompt = "a".repeat(121))
         }
 
@@ -598,28 +598,28 @@ class MinecraftCoreTest {
             MinecraftCore.parsePatch(JSONObject("""{"resourcePackPrompt":"Download\r\nthe pack"}""")).resourcePackPrompt,
         )
 
-        assertThrowsMessage("The performance profile must be low-ram, balanced or custom") {
+        assertThrowsMessage("O perfil de desempenho deve ser low-ram, balanced ou custom") {
             MinecraftCore.parsePatch(JSONObject("""{"performanceProfile":"fast"}"""))
         }
-        assertThrowsMessage("View distance must be between 2 and 10") {
+        assertThrowsMessage("A distância de visão deve ficar entre 2 e 10") {
             MinecraftCore.parsePatch(JSONObject("""{"viewDistance":0}"""))
         }
-        assertThrowsMessage("viewDistance must be a whole number") {
+        assertThrowsMessage("viewDistance deve ser um número inteiro") {
             MinecraftCore.parsePatch(JSONObject("""{"viewDistance":"6"}"""))
         }
-        assertThrowsMessage("Simulation distance must be between 2 and 8") {
+        assertThrowsMessage("A distância de simulação deve ficar entre 2 e 8") {
             MinecraftCore.parsePatch(JSONObject("""{"simulationDistance":9}"""))
         }
-        assertThrowsMessage("allowNether must be true or false") {
+        assertThrowsMessage("allowNether deve ser true ou false") {
             MinecraftCore.parsePatch(JSONObject("""{"allowNether":"yes"}"""))
         }
-        assertThrowsMessage("Network compression must be -1 or between 64 and 1024") {
+        assertThrowsMessage("A compressão de rede deve ser -1 ou ficar entre 64 e 1024") {
             MinecraftCore.parsePatch(JSONObject("""{"networkCompressionThreshold":0}"""))
         }
-        assertThrowsMessage("The GC profile must be default or low-ram-g1gc") {
+        assertThrowsMessage("O perfil de GC deve ser default ou low-ram-g1gc") {
             MinecraftCore.parsePatch(JSONObject("""{"gcProfile":"serial"}"""))
         }
-        assertThrowsMessage("Entity density must be minimal, reduced or default") {
+        assertThrowsMessage("A densidade de entidades deve ser minimal, reduced ou default") {
             MinecraftCore.parsePatch(JSONObject("""{"entityDensity":"high"}"""))
         }
         assertThrowsMessage(
@@ -627,13 +627,13 @@ class MinecraftCoreTest {
         ) {
             MinecraftCore.parsePatch(JSONObject("""{"resourcePack":"example.com/pack.zip"}"""))
         }
-        assertThrowsMessage("The resource pack SHA-1 must be 40 lowercase hex characters") {
+        assertThrowsMessage("O SHA-1 do pacote de recursos deve ter 40 caracteres hexadecimais minúsculos") {
             MinecraftCore.parsePatch(JSONObject("""{"resourcePackSha1":"xyz"}"""))
         }
-        assertThrowsMessage("requireResourcePack must be true or false") {
+        assertThrowsMessage("requireResourcePack deve ser true ou false") {
             MinecraftCore.parsePatch(JSONObject("""{"requireResourcePack":1}"""))
         }
-        assertThrowsMessage("The resource pack prompt must be 120 characters or fewer") {
+        assertThrowsMessage("O aviso do pacote de recursos deve ter no máximo 120 caracteres") {
             MinecraftCore.parsePatch(JSONObject("""{"resourcePackPrompt":"${"a".repeat(121)}"}"""))
         }
     }
@@ -769,18 +769,18 @@ class MinecraftCoreTest {
         val dir = MinecraftCore.dir(tmp.root).also { it.mkdirs() }
         File(dir, "plugins").mkdirs()
         for (bad in listOf("..", ".", "/", "\\", "../escape.jar", "nested/evil.jar", "notes.txt", ".hidden.jar")) {
-            assertThrowsMessage("Plugin name must be a .jar file name") {
+            assertThrowsMessage("O nome do plugin deve ser um nome de arquivo .jar") {
                 MinecraftCore.togglePlugin(tmp.root, name = bad, enabled = true)
             }
         }
-        assertThrowsMessage("Plugin not found: Missing.jar") {
+        assertThrowsMessage("Plugin não encontrado: Missing.jar") {
             MinecraftCore.togglePlugin(tmp.root, name = "Missing.jar", enabled = true)
         }
-        assertThrowsMessage("Plugin not found: Missing.jar") {
+        assertThrowsMessage("Plugin não encontrado: Missing.jar") {
             MinecraftCore.togglePlugin(tmp.root, name = "Missing.jar.disabled", enabled = false)
         }
         // Without a plugins folder at all, the plugin simply isn't there.
-        assertThrowsMessage("Plugin not found: Missing.jar") {
+        assertThrowsMessage("Plugin não encontrado: Missing.jar") {
             MinecraftCore.togglePlugin(tmp.newFolder("bare-root"), name = "Missing.jar", enabled = false)
         }
     }
@@ -797,11 +797,11 @@ class MinecraftCoreTest {
             org.junit.Assume.assumeTrue("Symbolic links are unavailable here: ${e.message}", false)
             return
         }
-        assertThrowsMessage("Plugin name must be a .jar file name") {
+        assertThrowsMessage("O nome do plugin deve ser um nome de arquivo .jar") {
             MinecraftCore.togglePlugin(tmp.root, name = "Linked.jar", enabled = false)
         }
         // Deleting goes through the same canonical check, so the link can never unlink the real file.
-        assertThrowsMessage("Plugin name must be a .jar file name") {
+        assertThrowsMessage("O nome do plugin deve ser um nome de arquivo .jar") {
             MinecraftCore.deletePlugin(tmp.root, name = "Linked.jar")
         }
         assertTrue(outside.isFile)
@@ -817,16 +817,16 @@ class MinecraftCoreTest {
             "WorldEdit.jar" to false,
             MinecraftCore.parsePluginToggle(JSONObject("""{"name":"WorldEdit.jar","enabled":false}""")),
         )
-        assertThrowsMessage("name must be text") {
+        assertThrowsMessage("name deve ser texto") {
             MinecraftCore.parsePluginToggle(JSONObject("""{"name":123,"enabled":true}"""))
         }
-        assertThrowsMessage("name must be text") {
+        assertThrowsMessage("name deve ser texto") {
             MinecraftCore.parsePluginToggle(JSONObject("""{"enabled":true}"""))
         }
-        assertThrowsMessage("enabled must be true or false") {
+        assertThrowsMessage("enabled deve ser true ou false") {
             MinecraftCore.parsePluginToggle(JSONObject("""{"name":"a.jar"}"""))
         }
-        assertThrowsMessage("enabled must be true or false") {
+        assertThrowsMessage("enabled deve ser true ou false") {
             MinecraftCore.parsePluginToggle(JSONObject("""{"name":"a.jar","enabled":"yes"}"""))
         }
     }

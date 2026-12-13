@@ -182,7 +182,7 @@ class TailscaleServeCoreTest {
             current,
         )
         assertEquals(emptyList<TailscaleServeCore.Route>(), routes)
-        assertEquals("Only two public app routes fit (ports 8443 and 10000)", error)
+        assertEquals("Só cabem duas rotas públicas de app (portas 8443 e 10000)", error)
     }
 
     @Test

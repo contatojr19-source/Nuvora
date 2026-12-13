@@ -46,12 +46,12 @@ class NuvoraSetupCoreTest {
 
     @Test fun nameOver64CharsIsInvalid() {
         val errors = NuvoraSetupCore.validateSetupPayload("a".repeat(65), "ze@exemplo.com", "senha-forte-123", "senha-forte-123")
-        assertEquals(listOf("Name must be 64 characters or fewer"), errors)
+        assertEquals(listOf("O nome deve ter no máximo 64 caracteres"), errors)
     }
 
     @Test fun nameWithControlCharacterIsInvalid() {
         val errors = NuvoraSetupCore.validateSetupPayload("Zé\u0001", "ze@exemplo.com", "senha-forte-123", "senha-forte-123")
-        assertEquals(listOf("Name contains invalid control characters"), errors)
+        assertEquals(listOf("O nome contém caracteres de controle inválidos"), errors)
     }
 
     @Test fun invalidEmailsAreRejected() {

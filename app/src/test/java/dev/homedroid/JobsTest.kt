@@ -26,7 +26,7 @@ class JobsTest {
         assertEquals("Updating 2 apps", Jobs.title)
         val tail = Jobs.log.tail(4)
         assertEquals(
-            listOf("── Updating 2 apps", "── Updating (1/2): Jellyfin", "upgraded jellyfin", "── done"),
+            listOf("── Updating 2 apps", "── Updating (1/2): Jellyfin", "upgraded jellyfin", "── concluído"),
             tail,
         )
 
@@ -34,6 +34,6 @@ class JobsTest {
         Jobs.finish("Updated 1 of 2 apps; failed: Home Assistant (timeout)")
         assertFalse(Jobs.running)
         assertEquals("Updated 1 of 2 apps; failed: Home Assistant (timeout)", Jobs.error)
-        assertEquals("── failed: Updated 1 of 2 apps; failed: Home Assistant (timeout)", Jobs.log.tail(1).single())
+        assertEquals("── falhou: Updated 1 of 2 apps; failed: Home Assistant (timeout)", Jobs.log.tail(1).single())
     }
 }

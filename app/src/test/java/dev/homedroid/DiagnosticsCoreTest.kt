@@ -177,10 +177,10 @@ class DiagnosticsCoreTest {
     @Test
     fun formatHandlesEmptyData() {
         val text = DiagnosticsCore.format(report().copy(modules = emptyList()))
-        assertTrue(text.contains("(none installed)"))
-        assertTrue(text.contains("== Job ==\n(none)"))
-        assertTrue(text.contains("(none running)"))
-        assertTrue(text.contains("== Cloudflare solver log ==\n  (no output)"))
+        assertTrue(text.contains("(nenhum instalado)"))
+        assertTrue(text.contains("== Tarefa ==\n(nenhuma)"))
+        assertTrue(text.contains("(nenhum em execução)"))
+        assertTrue(text.contains("== Registro do resolvedor da Cloudflare ==\n  (sem saída)"))
     }
 
     @Test
@@ -214,12 +214,12 @@ class DiagnosticsCoreTest {
         val services = (1..200).map { DiagnosticsCore.Service("svc$it", "running", 0, List(60) { n -> "x".repeat(900) + n }) }
         val text = DiagnosticsCore.format(report(services = services))
         assertTrue(text.toByteArray().size <= DiagnosticsCore.MAX_BYTES)
-        assertTrue(text.trimEnd().endsWith("[truncated: the report is limited to 256 KB]"))
-        assertTrue(text.startsWith("Homedroid diagnostics"))
+        assertTrue(text.trimEnd().endsWith("[cortado: o relatório é limitado a 256 KB]"))
+        assertTrue(text.startsWith("Diagnóstico do Nuvora"))
 
         val small = DiagnosticsCore.format(report(services = services.take(3)), maxBytes = 2048)
         assertTrue(small.toByteArray().size <= 2048)
-        assertTrue(small.contains("[truncated: the report is limited to 2 KB]"))
+        assertTrue(small.contains("[cortado: o relatório é limitado a 2 KB]"))
 
         val long = DiagnosticsCore.format(report(solver = listOf("y".repeat(5000))))
         assertTrue(long.contains("[line truncated]"))

@@ -209,11 +209,11 @@ class DomainsCoreTest {
 
         val byApp = DomainsCore.pendingLoginBlock(JSONObject().put("type", "app").put("id", "audiobookshelf"), blocked)
         assertNotNull(byApp)
-        assertEquals("Audiobookshelf login is not set up yet", byApp!!.why)
+        assertEquals("O login do Audiobookshelf ainda não está configurado", byApp!!.why)
 
         val byPort = DomainsCore.pendingLoginBlock(JSONObject().put("type", "port").put("port", 13378), blocked)
         assertNotNull(byPort)
-        assertEquals("Audiobookshelf login is not set up yet", byPort!!.why)
+        assertEquals("O login do Audiobookshelf ainda não está configurado", byPort!!.why)
 
         assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "app").put("id", "jellyfin"), blocked))
         assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "port").put("port", 8096), blocked))

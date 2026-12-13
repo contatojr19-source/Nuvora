@@ -94,7 +94,7 @@ class AppAuthCoreTest {
         assertNotNull(AppAuthCore.validateCredentials("admin", "short", "short"))
         assertNotNull(AppAuthCore.validateCredentials("admin", "x".repeat(129), null))
         assertNotNull(AppAuthCore.validateCredentials("admin", "1234567\u0000", null))
-        assertEquals("Passwords do not match", AppAuthCore.validateCredentials("admin", "12345678", "87654321"))
+        assertEquals("As senhas não conferem", AppAuthCore.validateCredentials("admin", "12345678", "87654321"))
 
         val payload = AppAuthCore.buildAudiobookshelfInitPayload("  admin  ", "pa\$\$word123")
         val newRoot = payload.getJSONObject("newRoot")

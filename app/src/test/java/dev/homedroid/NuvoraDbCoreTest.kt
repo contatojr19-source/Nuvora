@@ -8,16 +8,16 @@ class NuvoraDbCoreTest {
         for (good in listOf("foto.jpg", "Minhas Fotos", "filme (2024).mkv", "a", "a".repeat(255), ".oculto", "nome..duplo", "traço—çã"))
             assertNull(good, NuvoraDbCore.validateName(good))
 
-        assertEquals("Name must not be empty", NuvoraDbCore.validateName(""))
-        assertEquals("Name must not be empty", NuvoraDbCore.validateName("   "))
-        assertEquals("Name must not be . or ..", NuvoraDbCore.validateName("."))
-        assertEquals("Name must not be . or ..", NuvoraDbCore.validateName(".."))
-        assertEquals("Name must not contain /", NuvoraDbCore.validateName("a/b"))
-        assertEquals("Name must not contain /", NuvoraDbCore.validateName("/absoluto"))
-        assertEquals("Name must not contain control characters", NuvoraDbCore.validateName("a\u0000b"))
-        assertEquals("Name must not contain control characters", NuvoraDbCore.validateName("a\nb"))
-        assertEquals("Name must not contain control characters", NuvoraDbCore.validateName("a\tb"))
-        assertEquals("Name is too long (max 255 characters)", NuvoraDbCore.validateName("a".repeat(256)))
+        assertEquals("O nome não pode ficar vazio", NuvoraDbCore.validateName(""))
+        assertEquals("O nome não pode ficar vazio", NuvoraDbCore.validateName("   "))
+        assertEquals("O nome não pode ser . nem ..", NuvoraDbCore.validateName("."))
+        assertEquals("O nome não pode ser . nem ..", NuvoraDbCore.validateName(".."))
+        assertEquals("O nome não pode conter /", NuvoraDbCore.validateName("a/b"))
+        assertEquals("O nome não pode conter /", NuvoraDbCore.validateName("/absoluto"))
+        assertEquals("O nome não pode conter caracteres de controle", NuvoraDbCore.validateName("a\u0000b"))
+        assertEquals("O nome não pode conter caracteres de controle", NuvoraDbCore.validateName("a\nb"))
+        assertEquals("O nome não pode conter caracteres de controle", NuvoraDbCore.validateName("a\tb"))
+        assertEquals("O nome é longo demais (máximo 255 caracteres)", NuvoraDbCore.validateName("a".repeat(256)))
     }
 
     @Test fun pagesAreClamped() {

@@ -14,10 +14,10 @@ class WidgetModelTest {
 
     @Test fun crashingServicesComeFirst() {
         val rows = WidgetModel.services(listOf(Triple("Web hosting", "running", 0), Triple("Jellyfin", "backoff", 4),
-            Triple("AI model", "starting", 0), Triple("SSH & SFTP", "running", 2)))
-        assertEquals(listOf("Jellyfin", "AI model", "SSH & SFTP", "Web hosting"), rows.map { it.name })
-        assertEquals("crashing", rows[0].detail)
-        assertEquals("running · 2 restarts", rows[2].detail)
+            Triple("Modelo de IA", "starting", 0), Triple("SSH & SFTP", "running", 2)))
+        assertEquals(listOf("Jellyfin", "Modelo de IA", "SSH & SFTP", "Web hosting"), rows.map { it.name })
+        assertEquals("falhando", rows[0].detail)
+        assertEquals("em execução · 2 reinicializações", rows[2].detail)
     }
 
     @Test fun processNamesBecomeModuleNames() {
@@ -27,7 +27,7 @@ class WidgetModelTest {
             emptyMap(), emptyList(), emptyList())
         val deploy = Deploy("blog", "My blog", "https://x", "main", 3000, "auto", "", "", emptyMap(), false)
         assertEquals("SSH & SFTP", WidgetModel.label("sshd", emptyList(), emptyList()))
-        assertEquals("AI model", WidgetModel.label("ai-llama", emptyList(), emptyList()))
+        assertEquals("Modelo de IA", WidgetModel.label("ai-llama", emptyList(), emptyList()))
         assertEquals("Jellyfin", WidgetModel.label("jellyfin", listOf(single, app), emptyList()))
         assertEquals("Immich · server", WidgetModel.label("immich-server", listOf(single, app), emptyList()))
         assertEquals("My blog", WidgetModel.label("deploy-blog", emptyList(), listOf(deploy)))
@@ -35,22 +35,22 @@ class WidgetModelTest {
     }
 
     @Test fun statusPill() {
-        val ok = WidgetModel.Row("Web", "running", WidgetModel.OK)
-        val bad = WidgetModel.Row("Jellyfin", "crashing", WidgetModel.BAD)
+        val ok = WidgetModel.Row("Web", "em execução", WidgetModel.OK)
+        val bad = WidgetModel.Row("Jellyfin", "falhando", WidgetModel.BAD)
         assertEquals(WidgetModel.Status("Online", WidgetModel.OK), WidgetModel.status(true, true, listOf(ok)))
         assertEquals(WidgetModel.Status("Online", WidgetModel.OK), WidgetModel.status(true, true, emptyList()))
-        assertEquals(WidgetModel.Status("Needs attention", WidgetModel.BAD), WidgetModel.status(true, true, listOf(ok, bad)))
-        assertEquals("Starting", WidgetModel.status(false, true, emptyList()).label)
-        assertEquals(WidgetModel.Status("Stopped", WidgetModel.OFF), WidgetModel.status(false, false, listOf(bad)))
+        assertEquals(WidgetModel.Status("Precisa de atenção", WidgetModel.BAD), WidgetModel.status(true, true, listOf(ok, bad)))
+        assertEquals("Iniciando", WidgetModel.status(false, true, emptyList()).label)
+        assertEquals(WidgetModel.Status("Parado", WidgetModel.OFF), WidgetModel.status(false, false, listOf(bad)))
     }
 
     @Test fun summaryLine() {
         val rows = WidgetModel.services(listOf(Triple("A", "running", 0), Triple("B", "running", 3), Triple("C", "backoff", 1)))
-        assertEquals("2 of 3 services running", WidgetModel.summary(true, rows))
-        assertEquals("All 2 services running", WidgetModel.summary(true, rows.filter { it.detail.startsWith("running") }))
-        assertEquals("All 1 service running", WidgetModel.summary(true, listOf(WidgetModel.Row("A", "running", WidgetModel.OK))))
-        assertEquals("No services turned on", WidgetModel.summary(true, emptyList()))
-        assertEquals("Server stopped", WidgetModel.summary(false, rows))
+        assertEquals("2 de 3 serviços em execução", WidgetModel.summary(true, rows))
+        assertEquals("Todos os 2 serviços em execução", WidgetModel.summary(true, rows.filter { it.detail.startsWith("em execução") }))
+        assertEquals("Todos os 1 serviço em execução", WidgetModel.summary(true, listOf(WidgetModel.Row("A", "em execução", WidgetModel.OK))))
+        assertEquals("Nenhum serviço ligado", WidgetModel.summary(true, emptyList()))
+        assertEquals("Servidor parado", WidgetModel.summary(false, rows))
     }
 
     @Test fun metricFormatting() {
@@ -64,14 +64,14 @@ class WidgetModelTest {
         assertEquals("—", WidgetModel.degrees(null))
         assertEquals(75, WidgetModel.ramUsed(2048, 8192))
         assertEquals(-1, WidgetModel.ramUsed(0, 0))
-        assertEquals("Charging", WidgetModel.batteryLabel(50, true))
-        assertEquals("Full", WidgetModel.batteryLabel(100, true))
-        assertEquals("Battery", WidgetModel.batteryLabel(100, false))
+        assertEquals("Carregando", WidgetModel.batteryLabel(50, true))
+        assertEquals("Cheia", WidgetModel.batteryLabel(100, true))
+        assertEquals("Bateria", WidgetModel.batteryLabel(100, false))
     }
 
     @Test fun clockLine() {
         val online = WidgetModel.Status("Online", WidgetModel.OK)
-        assertEquals("Online · 84% charging", WidgetModel.clockLine(online, 84, true))
+        assertEquals("Online · 84% carregando", WidgetModel.clockLine(online, 84, true))
         assertEquals("Online · 84%", WidgetModel.clockLine(online, 84, false))
         assertEquals("Online", WidgetModel.clockLine(online, -1, true))
     }
@@ -95,7 +95,7 @@ class WidgetModelTest {
         assertEquals(1, p.size)
         assertEquals(emptyList<WidgetModel.Row>(), s)
         val (_, s2) = WidgetModel.fit(emptyList(), services, 2)
-        assertEquals(listOf("S1", "+4 more"), s2.map { it.name })
+        assertEquals(listOf("S1", "+4 mais"), s2.map { it.name })
     }
 
     @Test fun rowsFitTheWidgetWithAMoreLine() {
@@ -103,7 +103,7 @@ class WidgetModelTest {
         val services = (1..10).map { WidgetModel.Row("S$it", "", WidgetModel.OK) }
         val (p, s) = WidgetModel.fit(phones, services, 8)
         assertEquals(4, p.size)
-        assertEquals(listOf("S1", "S2", "S3", "+7 more"), s.map { it.name }) // 3 shown + 7 = all 10
+        assertEquals(listOf("S1", "S2", "S3", "+7 mais"), s.map { it.name }) // 3 shown + 7 = all 10
         val (p2, s2) = WidgetModel.fit(phones.take(1), services.take(3), 8)
         assertEquals(1, p2.size)
         assertEquals(3, s2.size)

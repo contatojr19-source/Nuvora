@@ -73,6 +73,6 @@ class DdnsCoreTest {
         assertTrue(rec.getBoolean("proxied"))
         assertEquals(1, rec.getInt("ttl"))
         assertEquals("Invalid API token", DdnsCore.cloudflareError("""{"success":false,"errors":[{"code":1000,"message":"Invalid API token"}]}""", 403))
-        assertEquals("Cloudflare answered 500", DdnsCore.cloudflareError("oops", 500))
+        assertEquals("A Cloudflare respondeu 500", DdnsCore.cloudflareError("oops", 500))
     }
 }
