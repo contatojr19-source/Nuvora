@@ -14,7 +14,8 @@ class NuvoraSetupCoreTest {
         totalBytes: Long = 240L * 1024L * 1024L * 1024L,
         writable: Boolean = true,
         filesystem: String? = "exfat",
-    ) = NuvoraSetupCore.VolumeInfo(uuid, label, freeBytes, totalBytes, writable, filesystem)
+        kind: String = "usb",
+    ) = NuvoraSetupCore.VolumeInfo(uuid, label, freeBytes, totalBytes, writable, filesystem, kind)
 
     // Validação do payload de setup.
 
@@ -112,23 +113,23 @@ class NuvoraSetupCoreTest {
     // Seleção do HD.
 
     @Test fun blankHdUuidIsInvalid() {
-        assertEquals("Select a drive", NuvoraSetupCore.validateHdSelection("  ", listOf(volume())))
+        assertEquals("Selecione uma unidade", NuvoraSetupCore.validateHdSelection("  ", listOf(volume())))
     }
 
     @Test fun unknownHdUuidIsInvalid() {
-        assertEquals("Selected drive was not found", NuvoraSetupCore.validateHdSelection("9999-ZZZZ", listOf(volume())))
+        assertEquals("A unidade selecionada não foi encontrada", NuvoraSetupCore.validateHdSelection("9999-ZZZZ", listOf(volume())))
     }
 
     @Test fun readOnlyHdIsInvalid() {
         assertEquals(
-            "Selected drive is not writable",
+            "A unidade selecionada não é gravável",
             NuvoraSetupCore.validateHdSelection("1234-ABCD", listOf(volume(writable = false))),
         )
     }
 
     @Test fun hdWithLessThanOneGbFreeIsInvalid() {
         val lowFree = volume(freeBytes = NuvoraSetupCore.MIN_HD_FREE_BYTES - 1)
-        assertEquals("Selected drive needs at least 1 GB free", NuvoraSetupCore.validateHdSelection("1234-ABCD", listOf(lowFree)))
+        assertEquals("A unidade selecionada precisa de pelo menos 1 GB livre", NuvoraSetupCore.validateHdSelection("1234-ABCD", listOf(lowFree)))
     }
 
     @Test fun hdWithExactlyOneGbFreeIsValid() {
@@ -163,8 +164,8 @@ class NuvoraSetupCoreTest {
             2048,
             listOf(volume(writable = false), volume(uuid = "5678-EFGH", freeBytes = 512L * 1024L * 1024L)),
         )
-        assertTrue(result.issues.any { "not writable" in it })
-        assertTrue(result.issues.any { "1 GB free" in it })
+        assertTrue(result.issues.any { "não é gravável" in it })
+        assertTrue(result.issues.any { "1 GB livre" in it })
     }
 
     @Test fun diagnoseWarnsAboutFat32() {
@@ -174,6 +175,29 @@ class NuvoraSetupCoreTest {
         assertEquals(NuvoraSetupCore.FAT32_MAX_FILE_BYTES, NuvoraSetupCore.fileSizeLimitFor("vfat"))
         assertNull(NuvoraSetupCore.fileSizeLimitFor("exfat"))
         assertNull(NuvoraSetupCore.fileSizeLimitFor(null))
+    }
+
+    @Test fun diagnoseOrdersUsbSdThenInternal() {
+        val result = NuvoraSetupCore.diagnose(
+            "Redmi 7A", "armeabi-v7a", 1856,
+            listOf(
+                volume(uuid = "interno", label = "Armazenamento interno", kind = "interno"),
+                volume(uuid = "AAAA-1111", label = "Cartão SD", kind = "sd"),
+                volume(uuid = "1234-ABCD", label = "SanDisk USB", kind = "usb"),
+            ),
+        )
+        assertEquals(listOf("usb", "sd", "interno"), result.volumes.map { it.kind })
+        assertTrue(result.issues.isEmpty())
+    }
+
+    @Test fun diagnoseWithOnlyInternalStorageIsReady() {
+        // Aparelho sem HD (ex.: celular servidor): o interno basta p/ o setup.
+        val result = NuvoraSetupCore.diagnose(
+            "Redmi 7A", "armeabi-v7a", 1856,
+            listOf(volume(uuid = "interno", label = "Armazenamento interno", kind = "interno")),
+        )
+        assertTrue(result.issues.isEmpty())
+        assertNull(NuvoraSetupCore.validateHdSelection("interno", result.volumes))
     }
 
     // Rede local.

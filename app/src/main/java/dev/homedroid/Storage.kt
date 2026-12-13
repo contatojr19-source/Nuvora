@@ -19,7 +19,7 @@ import java.io.File
  * cards, USB drives), even with the storage permission; only [appDir] is writable there. Such
  * volumes are [appDirOnly].
  */
-class Volume(val label: String, val root: File, val removable: Boolean, val appDir: File?, val appDirOnly: Boolean) {
+class Volume(val label: String, val root: File, val removable: Boolean, val appDir: File?, val appDirOnly: Boolean, val primary: Boolean = false, val usb: Boolean = false) {
     val free get() = root.freeSpace
 }
 
@@ -59,7 +59,7 @@ object Storage {
             val appDir = appDirs.firstOrNull { it.path.startsWith(c.root.path + "/") }
             val appDirOnly = Build.VERSION.SDK_INT < 30 && !c.primary
             if (appDirOnly && appDir == null) return@mapNotNull null
-            Volume(StorageCore.label(c.description, c.usb), c.root, c.removable, appDir, appDirOnly)
+            Volume(StorageCore.label(c.description, c.usb), c.root, c.removable, appDir, appDirOnly, c.primary, c.usb)
         }
     }
 

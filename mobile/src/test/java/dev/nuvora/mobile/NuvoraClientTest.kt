@@ -75,7 +75,7 @@ class NuvoraClientTest {
             client.login("ze@exemplo.com", "senha-forte")
             fail("expected IllegalStateException")
         } catch (e: IllegalStateException) {
-            assertTrue(e.message!!.contains("session cookie"))
+            assertTrue(e.message!!.contains("cookie de sessão"))
         }
     }
 

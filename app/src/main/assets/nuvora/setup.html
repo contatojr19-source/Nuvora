@@ -42,7 +42,7 @@
 <body>
 <main>
   <h1 data-i18n="title">Configuração do Nuvora</h1>
-  <p class="muted" data-i18n="intro">Configure sua nuvem familiar neste aparelho: escolha o HD USB e crie a conta do administrador.</p>
+  <p class="muted" data-i18n="intro">Configure sua nuvem familiar neste aparelho: escolha onde guardar os arquivos e crie a conta do administrador.</p>
 
   <div id="statusError" class="error" hidden></div>
 
@@ -59,9 +59,9 @@
     </section>
 
     <section>
-      <h2 data-i18n="drive">HD de armazenamento</h2>
+      <h2 data-i18n="drive">Onde guardar os arquivos</h2>
       <div id="volumes"></div>
-      <p id="noVolumes" class="warn" hidden data-i18n="noVolumes">Nenhum HD encontrado. Conecte o HD USB e recarregue esta página.</p>
+      <p id="noVolumes" class="warn" hidden data-i18n="noVolumes">Nenhuma unidade de armazenamento encontrada neste aparelho.</p>
     </section>
 
     <form id="setupForm" novalidate>
@@ -97,15 +97,18 @@
 const STR = {
   en: {
     title: 'Nuvora setup',
-    intro: 'Set up your family cloud on this device: pick the USB drive and create the administrator account.',
+    intro: 'Set up your family cloud on this device: pick where to store the files and create the administrator account.',
     alreadyDone: 'Nuvora is already set up on this device.',
     goToLogin: 'Go to login',
     diagnosis: 'This device',
     model: 'Model',
     abi: 'ABI',
     ram: 'RAM',
-    drive: 'Storage drive',
-    noVolumes: 'No storage drive found. Connect the USB drive and reload this page.',
+    drive: 'Where to store the files',
+    noVolumes: 'No storage found on this device.',
+    kindInternal: 'Internal storage',
+    kindSd: 'SD card',
+    kindUsb: 'USB drive',
     freeOf: '%1 free of %2',
     notWritable: 'Not writable',
     fat32Warning: 'FAT32 drive: single files are limited to 4 GB.',
@@ -123,22 +126,25 @@ const STR = {
     errPassword: 'Use a password of at least 12 characters.',
     errPasswordMax: 'Password must be 128 characters or fewer.',
     errMatch: 'Passwords do not match.',
-    errNoDrive: 'Select a storage drive.',
+    errNoDrive: 'Select where to store the files.',
     errStatus: 'Could not reach the server. Check the connection and reload the page.',
     errSetup: 'Setup failed. Check the data and try again.',
     issuesTitle: 'Warnings',
   },
   'pt-BR': {
     title: 'Configuração do Nuvora',
-    intro: 'Configure sua nuvem familiar neste aparelho: escolha o HD USB e crie a conta do administrador.',
+    intro: 'Configure sua nuvem familiar neste aparelho: escolha onde guardar os arquivos e crie a conta do administrador.',
     alreadyDone: 'O Nuvora já está configurado neste aparelho.',
     goToLogin: 'Ir para o login',
     diagnosis: 'Este aparelho',
     model: 'Modelo',
     abi: 'ABI',
     ram: 'RAM',
-    drive: 'HD de armazenamento',
-    noVolumes: 'Nenhum HD encontrado. Conecte o HD USB e recarregue esta página.',
+    drive: 'Onde guardar os arquivos',
+    noVolumes: 'Nenhuma unidade de armazenamento encontrada neste aparelho.',
+    kindInternal: 'Armazenamento interno',
+    kindSd: 'Cartão SD',
+    kindUsb: 'HD USB',
     freeOf: '%1 livres de %2',
     notWritable: 'Não gravável',
     fat32Warning: 'HD em FAT32: cada arquivo fica limitado a 4 GB.',
@@ -156,7 +162,7 @@ const STR = {
     errPassword: 'Use uma senha com pelo menos 12 caracteres.',
     errPasswordMax: 'A senha deve ter no máximo 128 caracteres.',
     errMatch: 'As senhas não conferem.',
-    errNoDrive: 'Selecione um HD de armazenamento.',
+    errNoDrive: 'Selecione onde guardar os arquivos.',
     errStatus: 'Não foi possível falar com o servidor. Verifique a conexão e recarregue a página.',
     errSetup: 'Falha na configuração. Confira os dados e tente novamente.',
     issuesTitle: 'Avisos',
@@ -213,19 +219,26 @@ function renderDiagnosis(d) {
   const issues = Array.isArray(d.issues) ? d.issues : [];
   $('issues').innerHTML = issues.length
     ? '<div class="warn" role="status"><strong>' + esc(T.issuesTitle) + ':</strong><ul>' +
-      issues.map(i => '<li lang="en">' + esc(i) + '</li>').join('') + '</ul></div>'
+      issues.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>'
     : '';
 }
 function isFat32(filesystem) {
   const fs = String(filesystem || '').trim().toLowerCase();
   return fs === 'fat32' || fs === 'vfat';
 }
+function kindLabel(kind) {
+  return kind === 'interno' ? T.kindInternal : kind === 'sd' ? T.kindSd : T.kindUsb;
+}
 function renderVolumes(volumes) {
   const list = Array.isArray(volumes) ? volumes : [];
   $('noVolumes').hidden = list.length > 0;
+  // Padrão sugerido: a primeira unidade gravável da lista (o servidor ordena
+  // HD USB, cartão SD e armazenamento interno — sem HD, cai no interno).
+  const suggested = Math.max(0, list.findIndex(v => v.writable !== false));
   $('volumes').innerHTML = list.map((v, i) =>
-    '<label class="vol"><input type="radio" name="hd" value="' + esc(v.uuid) + '"' + (i === 0 ? ' checked' : '') + '>' +
-    '<strong>' + esc(v.label || v.uuid) + '</strong>' +
+    '<label class="vol"><input type="radio" name="hd" value="' + esc(v.uuid) + '"' + (i === suggested ? ' checked' : '') + '>' +
+    '<strong>' + esc(v.label || kindLabel(v.kind)) + '</strong> ' +
+    '<span class="free">(' + esc(kindLabel(v.kind)) + ')</span><br>' +
     '<span class="free">' + esc(T.freeOf.replace('%1', fmtBytes(v.freeBytes)).replace('%2', fmtBytes(v.totalBytes))) + '</span>' +
     (v.writable === false ? '<br><span class="free">' + esc(T.notWritable) + '</span>' : '') +
     (isFat32(v.filesystem) ? '<br><span class="free">' + esc(T.fat32Warning) + '</span>' : '') +

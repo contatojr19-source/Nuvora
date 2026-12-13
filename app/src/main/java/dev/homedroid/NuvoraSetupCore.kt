@@ -54,6 +54,8 @@ object NuvoraSetupCore {
         val writable: Boolean,
         /** Filesystem do volume (`vfat`, `exfat`, `ntfs`, …), ou null se desconhecido. */
         val filesystem: String?,
+        /** Tipo da unidade: `interno`, `sd` ou `usb`. */
+        val kind: String = "usb",
     )
 
     /** Resultado do diagnóstico de hardware e volumes do assistente inicial. */
@@ -104,18 +106,32 @@ object NuvoraSetupCore {
     fun diagnose(model: String, abi: String, ramMb: Long, volumes: List<VolumeInfo>): DiagnoseResult {
         val issues = mutableListOf<String>()
         if (volumes.isEmpty()) {
-            issues += "Nenhuma unidade de armazenamento encontrada: conecte o HD USB e tente de novo"
+            issues += "Nenhuma unidade de armazenamento encontrada neste aparelho"
         } else {
             if (volumes.none { it.writable }) issues += "Nenhuma unidade gravável encontrada"
             for (volume in volumes) issues += volumeIssues(volume)
         }
+        // Ordem de apresentação/sugestão: HD USB, cartão SD e por último o
+        // armazenamento interno (que é o padrão quando não há HD conectado);
+        // dentro do mesmo tipo, unidades graváveis primeiro.
+        val ordered = volumes.sortedWith(
+            compareBy<VolumeInfo> { kindRank(it.kind) }.thenBy { if (it.writable) 0 else 1 },
+        )
         return DiagnoseResult(
             model = model.trim(),
             abi = abi.trim(),
             ramMb = ramMb,
-            volumes = volumes,
+            volumes = ordered,
             issues = issues,
         )
+    }
+
+    /** Prioridade de apresentação por tipo de unidade (menor = aparece antes). */
+    fun kindRank(kind: String): Int = when (kind) {
+        "usb" -> 0
+        "sd" -> 1
+        "interno" -> 2
+        else -> 3
     }
 
     /** Valida o nome do administrador: 1–64 caracteres, sem caracteres de controle. */

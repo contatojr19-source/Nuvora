@@ -212,7 +212,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
                 .put("volumes", jsonArray(diagnosis.volumes.map { v ->
                     JSONObject().put("uuid", v.uuid).put("label", v.label)
                         .put("freeBytes", v.freeBytes).put("totalBytes", v.totalBytes)
-                        .put("writable", v.writable)
+                        .put("writable", v.writable).put("kind", v.kind)
                         .put("filesystem", v.filesystem ?: JSONObject.NULL)
                 }))
                 .put("issues", jsonArray(diagnosis.issues))
@@ -779,6 +779,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     private fun hdLabel(): String? {
         val uuid = store.query("SELECT value FROM meta WHERE key = ?", NuvoraSetup.META_HD_UUID)
             .firstOrNull()?.get("value") as? String ?: return null
+        if (uuid.equals(NuvoraSetup.INTERNAL_UUID, ignoreCase = true)) return "Armazenamento interno"
         return Storage.volumes(appCtx)
             .firstOrNull { it.root.name.equals(uuid, ignoreCase = true) }?.label
     }

@@ -18,8 +18,9 @@ import java.util.UUID
  * [NuvoraStore] — nenhuma outra classe de orquestração é necessária.
  *
  * Regras de segurança que esta classe aplica:
- * - a raiz Nuvora é sempre `<volume>/Nuvora/` num volume **removível** (HD USB);
- *   o armazenamento interno nunca é candidato — [diagnose] nem o lista;
+ * - a raiz Nuvora é sempre `<unidade>/Nuvora/` na unidade escolhida no setup:
+ *   HD USB, cartão SD ou o armazenamento interno do aparelho (aparelhos sem
+ *   como conectar HD, como um celular servidor, concluem o setup no interno);
  * - o setup **nunca** formata e nunca apaga nada: só cria a pasta e o marcador
  *   `.nuvora` dentro dela;
  * - o setup só acontece uma vez: com `setup_done=1` em `meta`, [setup] falha.
@@ -44,24 +45,68 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
         @Suppress("DEPRECATION")
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: Build.CPU_ABI
         val filesystems = filesystemByMountPoint()
-        // Só volumes removíveis são candidatos a HD do Nuvora: o armazenamento
-        // interno (primário) nunca aparece aqui, para nunca cair para a memória
-        // interna como raiz da nuvem familiar.
-        val volumes = Storage.volumes(appCtx)
-            .filter { it.removable }
-            .map { volume ->
-                val root = volume.root
-                val uuid = root.name
-                NuvoraSetupCore.VolumeInfo(
-                    uuid = uuid,
-                    label = volume.label,
-                    freeBytes = root.freeSpace,
-                    totalBytes = root.totalSpace,
-                    writable = testWritable(root),
-                    filesystem = filesystems[root.path] ?: filesystems["/mnt/media_rw/$uuid"],
-                )
-            }
+        // Todas as unidades são candidatas: HD USB, cartão SD e o
+        // armazenamento interno. Sem HD conectado, o interno é a opção
+        // sugerida e o setup conclui nele — nada de travar por falta de HD.
+        val volumes = candidates().map { candidate ->
+            NuvoraSetupCore.VolumeInfo(
+                uuid = candidate.uuid,
+                label = candidate.label,
+                freeBytes = candidate.root.freeSpace,
+                totalBytes = candidate.root.totalSpace,
+                writable = candidate.writable,
+                filesystem = filesystems[candidate.volumeRoot.path]
+                    ?: filesystems["/mnt/media_rw/${candidate.uuid}"],
+                kind = candidate.kind,
+            )
+        }
         return NuvoraSetupCore.diagnose(Build.MODEL, abi, ramMb, volumes)
+    }
+
+    /** Uma unidade candidata à raiz Nuvora, já com a pasta gravável resolvida. */
+    private data class Candidate(
+        /** Identificador estável: UUID do volume, ou [INTERNAL_UUID] no interno. */
+        val uuid: String,
+        val label: String,
+        /** `interno`, `sd` ou `usb`. */
+        val kind: String,
+        /** Raiz do volume como o sistema a monta (ex.: `/storage/emulated/0`). */
+        val volumeRoot: File,
+        /**
+         * Pasta onde a raiz Nuvora seria criada: a raiz do volume quando ela é
+         * gravável; senão a pasta do app na unidade (sempre gravável, ex.:
+         * interno sem "acesso a todos os arquivos" ou SD em Android antigo).
+         */
+        val root: File,
+        val writable: Boolean,
+    )
+
+    private fun candidates(): List<Candidate> = Storage.volumes(appCtx).map { volume ->
+        val kind = when {
+            volume.primary -> "interno"
+            volume.usb -> "usb"
+            else -> "sd"
+        }
+        val uuid = if (volume.primary) INTERNAL_UUID else volume.root.name
+        val label = when (kind) {
+            "interno" -> "Armazenamento interno"
+            "sd" -> volume.label.ifBlank { "Cartão SD" }
+            else -> volume.label
+        }
+        val rootWritable = testWritable(volume.root)
+        val root = when {
+            rootWritable -> volume.root
+            volume.appDir != null -> volume.appDir
+            else -> volume.root
+        }
+        Candidate(
+            uuid = uuid,
+            label = label,
+            kind = kind,
+            volumeRoot = volume.root,
+            root = root,
+            writable = rootWritable || (root != volume.root && testWritable(root)),
+        )
     }
 
     /**
@@ -166,15 +211,18 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
     fun isSetupDone(): Boolean = metaValue(META_SETUP_DONE) == "1"
 
     /**
-     * A raiz Nuvora (`<volume>/Nuvora`), ou null quando o setup não foi feito,
-     * o HD não está mais presente ou a pasta sumiu. Nunca cai para a memória
-     * interna: sem o volume com o UUID guardado em `meta`, não há raiz.
+     * A raiz Nuvora (`<unidade>/Nuvora`), ou null quando o setup não foi feito,
+     * a unidade escolhida não está mais presente ou a pasta sumiu.
      */
     fun hdRoot(): File? {
         val storedUuid = metaValue(META_HD_UUID) ?: return null
         val storedRoot = metaValue(META_HD_ROOT) ?: return null
         val root = File(storedRoot)
         if (!root.isDirectory) return null
+        // No armazenamento interno a pasta escolhida pode ser a raiz do volume
+        // ou a pasta do app, conforme a permissão na época do setup; se ela
+        // existe, é a raiz — sem depender de qual das duas é gravável hoje.
+        if (storedUuid.equals(INTERNAL_UUID, ignoreCase = true)) return root
         val volumeRoot = findVolumeRoot(storedUuid) ?: return null
         val canonicalRoot = runCatching { root.canonicalFile }.getOrDefault(root.absoluteFile)
         val canonicalVolume = runCatching { volumeRoot.canonicalFile }.getOrDefault(volumeRoot.absoluteFile)
@@ -234,15 +282,12 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
     }
 
     /**
-     * A raiz do volume removível cujo nome é [uuid] (o nome do diretório em
-     * `/storage`, ex.: `1234-ABCD`), ou null quando o volume não está montado.
-     * Recalculado a cada chamada, como o [Storage.volumes].
+     * A pasta gravável da unidade cujo identificador é [uuid] (UUID do volume
+     * em `/storage`, ex.: `1234-ABCD`, ou [INTERNAL_UUID]), ou null quando a
+     * unidade não está montada. Recalculado a cada chamada.
      */
     private fun findVolumeRoot(uuid: String): File? =
-        Storage.volumes(appCtx)
-            .filter { it.removable }
-            .firstOrNull { it.root.name.equals(uuid.trim(), ignoreCase = true) }
-            ?.root
+        candidates().firstOrNull { it.uuid.equals(uuid.trim(), ignoreCase = true) }?.root
 
     /** Um valor da tabela `meta`, ou null quando a chave não existe. */
     private fun metaValue(key: String): String? {
@@ -260,7 +305,10 @@ class NuvoraSetup(private val store: NuvoraStore, ctx: Context) {
         /** Chave em `meta` com a raiz Nuvora (`<volume>/Nuvora`). */
         const val META_HD_ROOT = "hd_root"
 
-        /** Nome da pasta da raiz Nuvora dentro do volume escolhido. */
+        /** Identificador da unidade interna em `meta.hd_uuid` e no setup. */
+        const val INTERNAL_UUID = "interno"
+
+        /** Nome da pasta da raiz Nuvora dentro da unidade escolhida. */
         const val NUVORA_DIR_NAME = "Nuvora"
 
         /** Marcador criado pelo setup dentro da raiz Nuvora. */
