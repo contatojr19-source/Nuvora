@@ -822,7 +822,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             "X-Frame-Options" to "DENY",
             "Referrer-Policy" to "no-referrer",
-            "Cache-Control" to "no-cache",
+            "Cache-Control" to "no-store",
         )
 
         // Códigos estáveis de erro (desenho §2h), para o cliente traduzir.

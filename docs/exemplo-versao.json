@@ -1,1 +1,14 @@
-{"celular":{"build":10000,"notas":"Primeira versão com aviso de atualização.","url":"https://jobville-site.vercel.app/nuvora/nuvora-celular-1.0.0.apk","versao":"1.0.0"},"servidor":{"build":12000,"notas":"Primeira versão com aviso de atualização.","url":"https://jobville-site.vercel.app/nuvora/nuvora-servidor-1.2.0.apk","versao":"1.2.0"}}
+{
+  "celular": {
+    "build": 10001,
+    "notas": "Primeira versão com aviso de atualização.",
+    "url": "https://jobville-site.vercel.app/nuvora/nuvora-celular-1.0.1.apk",
+    "versao": "1.0.1"
+  },
+  "servidor": {
+    "build": 12001,
+    "notas": "Primeira versão com aviso de atualização.",
+    "url": "https://jobville-site.vercel.app/nuvora/nuvora-servidor-1.2.1.apk",
+    "versao": "1.2.1"
+  }
+}

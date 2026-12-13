@@ -104,6 +104,7 @@ const STR = {
     model: 'Model',
     abi: 'ABI',
     ram: 'RAM',
+    version: 'Version',
     drive: 'Where to store the files',
     noVolumes: 'No storage found on this device.',
     kindInternal: 'Internal storage',
@@ -140,6 +141,7 @@ const STR = {
     model: 'Modelo',
     abi: 'ABI',
     ram: 'RAM',
+    version: 'Versão',
     drive: 'Onde guardar os arquivos',
     noVolumes: 'Nenhuma unidade de armazenamento encontrada neste aparelho.',
     kindInternal: 'Armazenamento interno',
@@ -215,7 +217,8 @@ function renderDiagnosis(d) {
   $('diag').innerHTML =
     '<dt>' + esc(T.model) + '</dt><dd>' + esc(d.model || '—') + '</dd>' +
     '<dt>' + esc(T.abi) + '</dt><dd>' + esc(d.abi || '—') + '</dd>' +
-    '<dt>' + esc(T.ram) + '</dt><dd>' + esc(d.ramMb != null ? d.ramMb + ' MB' : '—') + '</dd>';
+    '<dt>' + esc(T.ram) + '</dt><dd>' + esc(d.ramMb != null ? d.ramMb + ' MB' : '—') + '</dd>' +
+    '<dt>' + esc(T.version) + '</dt><dd>' + esc((d.version || '—') + (d.build ? ' (' + d.build + ')' : '')) + '</dd>';
   const issues = Array.isArray(d.issues) ? d.issues : [];
   $('issues').innerHTML = issues.length
     ? '<div class="warn" role="status"><strong>' + esc(T.issuesTitle) + ':</strong><ul>' +

@@ -44,8 +44,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Version codes da família Nuvora começam em 10000 (o servidor é 12000).
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 10001
+        versionName = "1.0.1"
     }
 
     signingConfigs {
