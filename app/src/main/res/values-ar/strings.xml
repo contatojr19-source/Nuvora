@@ -60,6 +60,11 @@
     <string name="home_doze_title">قد تفقد الأجهزة الأخرى الاتصال</string>
     <string name="home_doze_body">يوقف تحسين البطارية الشبكة والشاشة مطفأة. اسمح بالنشاط في الخلفية كي تستمر Jellyfin وبقية خدماتك في الاستجابة.</string>
     <string name="home_doze_action">اسمح</string>
+    <string name="home_update_title">يتوفر إصدار جديد من Nuvora</string>
+    <string name="home_update_body">الإصدار %1$s جاهز للتنزيل.</string>
+    <string name="home_update_action">تنزيل وتثبيت</string>
+    <string name="home_update_later">ذكّرني لاحقًا</string>
+    <string name="home_update_downloading">جارٍ تنزيل التحديث…</string>
     <string name="home_vitals">حالة الهاتف</string>
     <string name="home_battery">البطارية</string>
     <string name="home_temperature">الحرارة</string>

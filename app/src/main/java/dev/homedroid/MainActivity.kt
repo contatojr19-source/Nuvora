@@ -48,6 +48,8 @@ class MainActivity : MobileActivity() {
     // Vitals
     private lateinit var heat: MobileUi.Banner
     private lateinit var doze: MobileUi.Banner
+    private lateinit var updateBanner: MobileUi.Banner
+    private var lastUpdateCheckMs = -30_000L
     private lateinit var battery: MobileUi.GaugeTile
     private lateinit var temperature: MobileUi.GaugeTile
     private lateinit var cpu: MobileUi.GaugeTile
@@ -100,6 +102,25 @@ class MainActivity : MobileActivity() {
         }
         doze.view.visibility = View.GONE
         page.addView(doze.view)
+
+        // Aviso de atualização (manifesto do dono, 1x/dia): baixar e instalar
+        // aqui mesmo, ou lembrar depois — o aviso some por uma semana.
+        updateBanner = design.banner(Tone.Primary, Icon.Sparkle, getString(R.string.home_update_title),
+            null, getString(R.string.home_update_action)) {
+            val problem = Updater.installLatest(this)
+            design.snackbar(problem ?: getString(R.string.home_update_downloading))
+            if (problem == null) updateBanner.view.visibility = View.GONE
+        }
+        updateBanner.view.addView(
+            design.button(getString(R.string.home_update_later), ButtonKind.Text, compact = true) {
+                Updater.dismiss(this)
+                updateBanner.view.visibility = View.GONE
+            }.apply {
+                layoutParams = design.lp(-2, -2).apply { gravity = android.view.Gravity.END }
+            },
+        )
+        updateBanner.view.visibility = View.GONE
+        page.addView(updateBanner.view)
 
         page.addView(design.header(getString(R.string.home_vitals)))
         battery = design.gaugeTile(Icon.Battery, getString(R.string.home_battery))
@@ -438,6 +459,7 @@ class MainActivity : MobileActivity() {
     override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
 
     private fun refresh() {
+        refreshUpdateBanner()
         val sv = ServerService.supervisor
         val daemons = sv?.daemons.orEmpty()
         val online = sv != null
@@ -484,6 +506,26 @@ class MainActivity : MobileActivity() {
             pill.set(label, tone)
             row.setSupporting(if (d.restarts > 0) resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts) else null)
         }
+    }
+
+    /**
+     * Mostra o aviso de nova versão quando o manifesto (verificado 1x/dia em
+     * segundo plano) traz uma versão maior e fora do "lembrar depois". Sem
+     * manifesto/rede, nada aparece — sem erro visível.
+     */
+    private fun refreshUpdateBanner() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastUpdateCheckMs < 30_000L) return
+        lastUpdateCheckMs = now
+        val release = runCatching { Updater.pendingNotice(this) }.getOrNull()
+        if (release == null) {
+            updateBanner.view.visibility = View.GONE
+            return
+        }
+        val body = getString(R.string.home_update_body, release.version) +
+            if (release.notes.isNotEmpty()) "\n" + release.notes else ""
+        updateBanner.set(Tone.Primary, Icon.Sparkle, getString(R.string.home_update_title), body)
+        updateBanner.view.visibility = View.VISIBLE
     }
 
     /** Colours the hero by server state: primary container when on, a neutral surface when off. */

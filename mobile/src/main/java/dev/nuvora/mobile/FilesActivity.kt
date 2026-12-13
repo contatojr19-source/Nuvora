@@ -128,6 +128,8 @@ class FilesActivity : ComponentActivity() {
         buildUi()
         refresh()
         refreshQuota()
+        // Aviso de atualização: app do celular e servidor conectado.
+        UpdateNotice.checkOnOpen(this) { runCatching { client.status() }.getOrNull() }
     }
 
     private fun buildUi() {

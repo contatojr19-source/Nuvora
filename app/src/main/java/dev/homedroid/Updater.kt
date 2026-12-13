@@ -11,7 +11,6 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -19,18 +18,25 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Updates the app from the web dashboard: downloads the APK for this phone's CPU from the
- * latest GitHub release (or takes one uploaded from the browser), checks it is Homedroid
- * signed with the same key, and hands it to PackageInstaller.
+ * Atualização do servidor Nuvora a partir do painel e do app.
  *
- * Android asks for confirmation on the phone (a notification opens the prompt), except on
- * Android 12 and later once Homedroid itself installed the version being replaced.
+ * A fonte da versão é o manifesto público do dono ([NuvoraUpdateCore.MANIFEST_URL],
+ * ver `docs/atualizacoes.md`) — o repositório é privado, então GitHub Releases
+ * não serve ao usuário final. A verificação roda em segundo plano no máximo
+ * uma vez por dia (e ao abrir o painel, se já venceu); manifesto ausente ou
+ * rede fora do ar não mostra erro nenhum, só mantém o último resultado
+ * guardado. "Lembrar depois" esconde o aviso daquela versão por uma semana;
+ * em Ajustes a atualização continua visível e instalável.
+ *
+ * Baixar e instalar reaproveita o instalador que já existia: confere que o
+ * APK é o Nuvora, assinado com a mesma chave e sem downgrade, e entrega ao
+ * PackageInstaller. O Android pede confirmação no aparelho, exceto no
+ * Android 12+ quando foi o próprio Nuvora que instalou a versão atual.
  */
 object Updater {
-    private const val REPO = "sudiptacmd/homedroid"
     private const val CHANNEL = "updates"
     private const val NOTIFICATION_ID = 2
-    private const val CHECK_EVERY_MS = 6 * 3600_000L
+    private const val PREFS = "nuvora_update"
 
     /** idle, downloading, installing (handed to Android), confirm (waiting on the phone), failed. */
     @Volatile var state = "idle"; private set
@@ -38,22 +44,162 @@ object Updater {
     @Volatile var error: String? = null; private set
     @Volatile private var done = 0L
     @Volatile private var total = 0L
-    @Volatile private var latest: JSONObject? = null
+    @Volatile private var checking = false
+
+    // Último resultado guardado (sobrevive a reiniciar o serviço/aparelho).
+    @Volatile private var loaded = false
+    @Volatile private var latest: NuvoraUpdateCore.Release? = null
     @Volatile private var checkedAt = 0L
-    @Volatile private var checkError: String? = null
+    @Volatile private var snoozedBuild = 0L
+    @Volatile private var snoozedVersion = ""
+    @Volatile private var snoozeUntil = 0L
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    @Synchronized
+    private fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        val p = prefs(ctx)
+        checkedAt = p.getLong("checked_at", 0L)
+        snoozedBuild = p.getLong("snoozed_build", 0L)
+        snoozedVersion = p.getString("snoozed_version", "").orEmpty()
+        snoozeUntil = p.getLong("snooze_until", 0L)
+        latest = p.getString("latest", null)?.let { saved ->
+            runCatching { NuvoraUpdateCore.parseRelease(JSONObject(saved)) }.getOrNull()
+        }
+    }
+
+    private fun save(ctx: Context) {
+        val release = latest
+        prefs(ctx).edit()
+            .putLong("checked_at", checkedAt)
+            .putLong("snoozed_build", snoozedBuild)
+            .putString("snoozed_version", snoozedVersion)
+            .putLong("snooze_until", snoozeUntil)
+            .apply {
+                if (release == null) remove("latest") else putString("latest", JSONObject()
+                    .put("versao", release.version)
+                    .put("build", release.build)
+                    .put("url", release.url)
+                    .put("notas", release.notes)
+                    .toString())
+            }
+            .apply()
+    }
+
+    /**
+     * Verifica o manifesto em segundo plano, no máximo uma vez por dia
+     * ([force] é o botão "Verificar agora"). Nunca bloqueia quem chama e
+     * nunca mostra erro: falha de rede/manifesto só adia a próxima tentativa
+     * para o dia seguinte, mantendo o aviso guardado, se houver.
+     */
+    fun maybeCheckAsync(ctx: Context, force: Boolean = false): Boolean {
+        load(ctx)
+        synchronized(this) {
+            if (checking) return false
+            if (!NuvoraUpdateCore.shouldCheck(checkedAt, System.currentTimeMillis(), force)) return false
+            checking = true
+        }
+        val app = ctx.applicationContext
+        Thread({
+            try {
+                val manifest = NuvoraUpdateCore.parseManifest(fetchManifest(app))
+                // Manifesto legível manda: sem entrada do servidor, sem aviso.
+                // Texto ilegível (página de erro, HTML) mantém o guardado.
+                if (manifest != null) latest = manifest.servidor
+            } catch (_: Exception) {
+                // Silencioso por decisão: sem manifesto/rede, o app segue normal.
+            } finally {
+                checkedAt = System.currentTimeMillis()
+                save(app)
+                checking = false
+            }
+        }, "nuvora-update-check").apply { isDaemon = true; start() }
+        return true
+    }
+
+    private fun fetchManifest(ctx: Context): String {
+        val conn = URL(NuvoraUpdateCore.MANIFEST_URL).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8_000
+        conn.readTimeout = 10_000
+        conn.setRequestProperty("User-Agent", "Nuvora/${installed(ctx).versionName}")
+        conn.setRequestProperty("Accept", "application/json")
+        if (conn.responseCode != 200) throw IOException("${conn.responseCode}")
+        // Manifesto é um JSON pequeno; teto para não baixar uma página inteira.
+        return conn.inputStream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > 256 * 1024) throw IOException("manifesto grande demais")
+            }
+            out.toString(Charsets.UTF_8.name())
+        }
+    }
+
+    /** "Lembrar depois": esconde o aviso desta versão por uma semana. */
+    fun dismiss(ctx: Context) {
+        load(ctx)
+        val release = latest ?: return
+        snoozedBuild = release.build
+        snoozedVersion = release.version
+        snoozeUntil = System.currentTimeMillis() + NuvoraUpdateCore.SNOOZE_MS
+        save(ctx)
+    }
+
+    /**
+     * A versão nova a avisar no app do servidor, ou null (atualizado, ainda
+     * não verificado ou dentro do "lembrar depois"). Dispara a verificação
+     * diária em segundo plano; o aviso aparece assim que houver resultado.
+     */
+    fun pendingNotice(ctx: Context): NuvoraUpdateCore.Release? {
+        load(ctx)
+        maybeCheckAsync(ctx)
+        val current = installed(ctx)
+        val release = latest
+        return release.takeIf {
+            NuvoraUpdateCore.shouldNotify(
+                it, current.versionName.orEmpty(), versionCode(current),
+                snoozedBuild, snoozedVersion, snoozeUntil, System.currentTimeMillis(),
+            )
+        }
+    }
 
     fun json(ctx: Context, refresh: Boolean): JSONObject {
-        if (refresh || System.currentTimeMillis() - checkedAt > CHECK_EVERY_MS) check(ctx)
+        load(ctx)
+        maybeCheckAsync(ctx, force = refresh)
         // Dismissing Android's prompt doesn't always report back; don't wait on it forever.
         if (state == "confirm" && System.currentTimeMillis() - confirmSince > 10 * 60_000L) state = "idle"
         val current = installed(ctx)
-        val l = latest
+        val release = latest
+        val available = release != null &&
+            NuvoraUpdateCore.isNewer(release, current.versionName.orEmpty(), versionCode(current))
+        val dismissed = available && release != null && NuvoraUpdateCore.isSnoozed(
+            release, snoozedBuild, snoozedVersion, snoozeUntil, System.currentTimeMillis(),
+        )
         return JSONObject()
             .put("version", current.versionName)
             .put("versionCode", versionCode(current))
-            .put("latest", l ?: JSONObject.NULL)
-            .put("available", l != null && newer(l.getString("version"), current.versionName ?: ""))
-            .put("checkError", checkError ?: JSONObject.NULL)
+            .put("latest", release?.let {
+                JSONObject()
+                    .put("version", it.version)
+                    .put("build", it.build)
+                    .put("name", "Nuvora ${it.version}")
+                    .put("notes", it.notes)
+                    .put("url", it.url)
+                    .put("published", "")
+                    .put("apk", it.url)
+                    .put("apkName", it.url.substringAfterLast('/').substringBefore('?'))
+                    .put("size", 0)
+            } ?: JSONObject.NULL)
+            .put("available", available)
+            .put("dismissed", dismissed)
+            .put("checking", checking)
+            // Sem erro visível quando o manifesto não responde (decisão do dono).
+            .put("checkError", JSONObject.NULL)
             .put("checkedAt", checkedAt / 1000)
             .put("state", state)
             .put("error", error ?: JSONObject.NULL)
@@ -65,39 +211,13 @@ object Updater {
                 ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == ctx.packageName)
     }
 
-    /** Reads the newest release from GitHub and picks the APK for this phone. */
-    private fun check(ctx: Context) {
-        checkedAt = System.currentTimeMillis()
-        try {
-            // Not /releases/latest: GitHub leaves pre-releases out of it, and every beta is one.
-            val conn = open("https://api.github.com/repos/$REPO/releases?per_page=20", ctx)
-            val rel = newest(JSONArray(conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }))
-                ?: throw IOException("ainda não há versão com APK")
-            val assets = rel.getJSONArray("assets")
-            val apks = (0 until assets.length()).map { assets.getJSONObject(it) }.filter { it.getString("name").endsWith(".apk") }
-            val abi = when (Oci.archFor(Paths(ctx).libDir)) { "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; else -> "x86_64" }
-            val apk = apks.firstOrNull { it.getString("name").endsWith("-$abi.apk") }
-                ?: apks.firstOrNull { it.getString("name").endsWith("-universal.apk") } ?: apks.firstOrNull()
-            latest = JSONObject()
-                .put("version", rel.getString("tag_name").removePrefix("v"))
-                .put("name", rel.optString("name"))
-                .put("notes", rel.optString("body"))
-                .put("url", rel.optString("html_url"))
-                .put("published", rel.optString("published_at"))
-                .put("apk", apk?.getString("browser_download_url") ?: JSONObject.NULL)
-                .put("apkName", apk?.getString("name") ?: JSONObject.NULL)
-                .put("size", apk?.optLong("size") ?: 0)
-            checkError = null
-        } catch (e: Exception) {
-            checkError = "Não foi possível verificar atualizações no GitHub: ${e.message ?: e.javaClass.simpleName}"
-        }
-    }
-
     private val busy get() = state == "downloading" || state == "installing"
 
-    /** Downloads the latest release's APK and installs it; runs in the background. */
+    /** Downloads the manifest's APK and installs it; runs in the background. */
     fun installLatest(ctx: Context): String? {
-        val url = latest?.optString("apk")?.takeIf { it.startsWith("https://") } ?: return "Nenhum APK na versão mais recente"
+        load(ctx)
+        val url = latest?.url?.takeIf { it.startsWith("https://") }
+            ?: return "Nenhuma atualização disponível para baixar"
         return startJob(ctx) { apk ->
             val conn = open(url, ctx)
             total = conn.contentLengthLong.coerceAtLeast(0)
@@ -177,7 +297,7 @@ object Updater {
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
-            session.openWrite("homedroid.apk", 0, apk.length()).use { out ->
+            session.openWrite("nuvora.apk", 0, apk.length()).use { out ->
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
@@ -205,32 +325,10 @@ object Updater {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
-        conn.setRequestProperty("User-Agent", "Homedroid/${installed(ctx).versionName}")
-        conn.setRequestProperty("Accept", if ("api.github.com" in url) "application/vnd.github+json" else "application/octet-stream")
+        conn.setRequestProperty("User-Agent", "Nuvora/${installed(ctx).versionName}")
+        conn.setRequestProperty("Accept", "application/octet-stream")
         if (conn.responseCode != 200) throw IOException("${conn.responseCode} de ${URL(url).host}")
         return conn
-    }
-
-    /** The release with the highest version that isn't a draft and has an APK, pre-releases included. */
-    fun newest(releases: JSONArray): JSONObject? =
-        (0 until releases.length()).map { releases.getJSONObject(it) }
-            .filter { r ->
-                !r.optBoolean("draft") && r.optString("tag_name").isNotEmpty() &&
-                    r.optJSONArray("assets")?.let { a -> (0 until a.length()).any { a.getJSONObject(it).optString("name").endsWith(".apk") } } == true
-            }
-            .fold(null as JSONObject?) { best, r ->
-                if (best == null || newer(r.getString("tag_name").removePrefix("v"), best.getString("tag_name").removePrefix("v"))) r else best
-            }
-
-    /** "0.8.10" > "0.8.9"; a pre-release suffix only breaks ties. */
-    fun newer(a: String, b: String): Boolean {
-        fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-        val (x, y) = parts(a) to parts(b)
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
-            if (d != 0) return d > 0
-        }
-        return '-' in b && '-' !in a
     }
 
     /** Result of a PackageInstaller session. */
@@ -255,7 +353,7 @@ object Updater {
 
         /**
          * Android won't let a background app open the prompt itself, so a notification does;
-         * if the Homedroid screen is open, the prompt appears straight away.
+         * if the Nuvora screen is open, the prompt appears straight away.
          */
         private fun askOnPhone(ctx: Context, confirm: Intent) {
             confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

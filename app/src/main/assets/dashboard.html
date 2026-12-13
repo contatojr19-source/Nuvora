@@ -2420,7 +2420,10 @@ function showLogin() {
 }
 function showApp() {
   authed = true;
-  api('update', {local: true}).then(showUpdatePill).catch(() => {});
+  api('update', {local: true}).then(u => {
+    showUpdatePill(u);
+    if (u?.checking) setTimeout(() => api('update', {local: true}).then(showUpdatePill).catch(() => {}), 4000);
+  }).catch(() => {});
   syncPrefs();
   $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
   // A phone remembered from last time may have left the cluster: check before showing it.
@@ -5162,6 +5165,11 @@ const ACT = {
     renderUpdate();
   },
   updUpload: () => $('#apkPick').click(),
+  async updDismiss() {
+    try { showUpdatePill(await api('update/dismiss', {method: 'POST'})); toast('Vamos lembrar depois'); }
+    catch (e) { toast(e.message, true); }
+    renderUpdate();
+  },
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Pedindo um link de login ao Tailscale'),
   async tsLogout() {
@@ -9001,9 +9009,10 @@ $('#settingsForm').onsubmit = async e => {
 // ---- App updates -----------------------------------------------------------------------
 let update = null, updateTimer = 0, updateVersion = null, waitingForUpdate = false;
 function showUpdatePill(u) {
+  const show = !!u?.available && !u?.dismissed;
   $$('[data-update-pill]').forEach(a => {
-    a.classList.toggle('hidden', !u?.available);
-    if (u?.available) a.querySelector('span').textContent = `Atualizar para ${u.latest.version}`;
+    a.classList.toggle('hidden', !show);
+    if (show) a.querySelector('span').textContent = `Nova versão do Nuvora: ${u.latest.version}`;
   });
 }
 async function renderUpdate(refresh = false) {
@@ -9018,11 +9027,12 @@ async function renderUpdate(refresh = false) {
   const u = update, l = u.latest, busy = ['downloading', 'installing', 'confirm'].includes(u.state);
   updateVersion ??= u.version;
   showUpdatePill(u);
+  if (u.checking && !busy) updateTimer = setTimeout(() => tab === 'settings' && renderUpdate(), 1500);
   const lines = [`<div class="row" style="flex-wrap:wrap;gap:6px 14px">
-    <div class="grow"><div class="ipcam-title">${u.available ? `Nuvora ${esc(l.version)} está disponível` : 'O Nuvora está atualizado'}</div>
+    <div class="grow"><div class="ipcam-title">${u.available ? `Nova versão do Nuvora disponível: ${esc(l.version)}` : 'O Nuvora está atualizado'}</div>
     <div class="hint">Instalado: ${esc(u.version)}${l ? ` · Último lançamento: ${esc(l.version)}${l.published ? `, ${new Date(l.published).toLocaleDateString('pt-BR')}` : ''}` : ''}${u.checkedAt ? ` · Verificado às ${new Date(u.checkedAt * 1000).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}` : ''}</div></div>
     <button class="btn sm" data-act="updCheck" ${busy ? 'disabled' : ''}>${icon('sync')}Verificar agora</button></div>`];
-  if (u.checkError) lines.push(`<div class="notice">${icon('alert')}<span>${esc(u.checkError)}</span></div>`);
+  if (u.available && u.dismissed) lines.push(`<div class="hint">Você pediu para lembrar depois: o aviso volta em alguns dias. Dá para atualizar aqui a qualquer momento.</div>`);
   if (u.state === 'downloading') {
     const pct = u.total ? 100 * u.done / u.total : 0;
     lines.push(`<div><div class="hint" style="margin-bottom:6px">Baixando ${u.total ? `${bytes(u.done)} de ${bytes(u.total)}` : bytes(u.done)}…</div><div class="meter"><i style="width:${Math.max(2, pct)}%"></i></div></div>`);
@@ -9036,6 +9046,7 @@ async function renderUpdate(refresh = false) {
   if (u.available && l.notes) lines.push(`<details><summary style="cursor:pointer">O que há de novo em ${esc(l.version)}</summary><pre class="releasenotes" style="margin-top:8px">${esc(l.notes)}</pre></details>`);
   lines.push(`<div class="row ipcam-actions">
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Baixar e instalar ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
+    ${u.available && !u.dismissed ? `<button class="btn" data-act="updDismiss" ${busy ? 'disabled' : ''}>Lembrar depois</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Instalar um arquivo APK…</button></div>`);
   lines.push(`<div class="hint">${u.silent ? 'Atualizações instalam sem aviso neste celular.' : 'O Android pede para você confirmar cada atualização no celular.'}
     ${u.allowed ? '' : ' Na primeira vez, o Android também pede para permitir que o Nuvora instale apps: ligue <b>Permitir desta fonte</b> e volte.'}

@@ -204,6 +204,7 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
             .put("setupDone", done)
             .put("serverName", Device(appCtx).model)
             .put("version", appVersion())
+            .put("build", appBuild())
         val diagnosis = if (done) null else runCatching { setup.diagnose() }.getOrNull()
         if (diagnosis != null) {
             json.put("model", diagnosis.model)
@@ -787,6 +788,13 @@ class NuvoraApi(ctx: Context, paths: Paths, cfg: Config) {
     private fun appVersion(): String = runCatching {
         appCtx.packageManager.getPackageInfo(appCtx.packageName, 0).versionName
     }.getOrNull().orEmpty()
+
+    /** versionCode do servidor: o celular compara com o manifesto de versões. */
+    private fun appBuild(): Long = runCatching {
+        val info = appCtx.packageManager.getPackageInfo(appCtx.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode
+        else @Suppress("DEPRECATION") info.versionCode.toLong()
+    }.getOrNull() ?: 0L
 
     private fun error(status: Int, message: String, code: String): Response =
         Response.json(JSONObject().put("error", message).put("code", code), status)

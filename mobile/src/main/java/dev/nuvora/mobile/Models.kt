@@ -93,12 +93,15 @@ data class ServerStatus(
     val setupDone: Boolean,
     val serverName: String,
     val version: String,
+    /** versionCode do servidor (0 em servidores antigos, sem o campo). */
+    val build: Long = 0L,
 ) {
     companion object {
         fun fromJson(json: JSONObject): ServerStatus = ServerStatus(
             setupDone = json.optBoolean("setupDone", false),
             serverName = json.optString("serverName", ""),
             version = json.optString("version", ""),
+            build = json.optLong("build", 0L),
         )
     }
 }

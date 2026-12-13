@@ -485,6 +485,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson};
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
     }
+    if (method === 'POST' && action === 'update/dismiss') { p.update.dismissed = true; return send(res, F.updateJson(p)); }
     if (method === 'POST' && action === 'settings') return saveSettings(p, b, req, res);
     if (method === 'POST' && action === 'modules/check-updates') {
       if (p.job.running) fail(409, 'outra instalação está em andamento');

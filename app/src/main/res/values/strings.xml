@@ -60,6 +60,11 @@
     <string name="home_doze_title">Other devices may lose the connection</string>
     <string name="home_doze_body">Battery optimization pauses the network with the screen off. Allow background activity so Jellyfin and your other services keep answering.</string>
     <string name="home_doze_action">Allow</string>
+    <string name="home_update_title">A new Nuvora version is available</string>
+    <string name="home_update_body">Version %1$s is ready to download.</string>
+    <string name="home_update_action">Download and install</string>
+    <string name="home_update_later">Remind me later</string>
+    <string name="home_update_downloading">Downloading the update…</string>
     <string name="home_vitals">Vitals</string>
     <string name="home_battery">Battery</string>
     <string name="home_temperature">Temperature</string>

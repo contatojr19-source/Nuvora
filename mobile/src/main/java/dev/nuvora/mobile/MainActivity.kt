@@ -37,6 +37,8 @@ class MainActivity : Activity() {
         }
         buildUi()
         handlePairIntent(intent)
+        // Aviso de nova versão do app do celular (silencioso se não houver).
+        UpdateNotice.checkOnOpen(this)
     }
 
     override fun onNewIntent(intent: Intent?) {

@@ -179,7 +179,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       },
     },
     update: {state: 'idle', error: null, done: 0, total: 0, checkedAt: Math.floor(now() / 1000) - 1200,
-      latest: {version: '0.9.5', published: '2026-11-20T10:12:00Z', apk: 'homedroid-0.9.5-arm64-v8a.apk', size: 18_912_331,
+      latest: {version: '0.9.5', build: 9500, published: '', apk: 'https://jobville-site.vercel.app/nuvora/nuvora-servidor-0.9.5.apk', apkName: 'nuvora-servidor-0.9.5.apk', size: 0,
         notes: 'Navegador de arquivos mais rápido\nCluster: copiar pastas entre celulares\nIA: Gemma 4 E2B no catálogo\nCorreções para o Tailscale Funnel'}},
     version: VERSION,
     ai: {
@@ -651,7 +651,7 @@ function cameraState(p) {
 function updateJson(p) {
   const u = p.update;
   return {version: p.version, versionCode: 94, latest: u.latest, available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
-    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
+    dismissed: !!u.dismissed, checking: false, checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
 }
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 

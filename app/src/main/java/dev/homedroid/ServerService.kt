@@ -196,6 +196,9 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay(::checkAutoDeploys, AUTO_DEPLOY_MINUTES, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Nuvora: expiração de uploads, purga da lixeira e backup do banco (24 h).
         scheduler.scheduleWithFixedDelay({ runCatching { dashboard?.runMaintenance() } }, 24, 24, TimeUnit.HOURS)
+        // Nuvora: aviso de atualização — verifica o manifesto do dono 1x/dia
+        // (silencioso se não responder); abrir o painel também verifica.
+        scheduler.scheduleWithFixedDelay({ runCatching { Updater.maybeCheckAsync(this) } }, 5, 24 * 60, TimeUnit.MINUTES)
         // Phones joining or leaving change the balancer's upstreams.
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.

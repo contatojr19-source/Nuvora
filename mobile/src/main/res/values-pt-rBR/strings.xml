@@ -146,4 +146,12 @@
     <string name="remote_address_value">Endereço remoto: %1$s</string>
     <string name="not_set">Não definido</string>
     <string name="admin_only_remote">Só o administrador vê o modo de publicação</string>
+
+    <!-- Atualizações -->
+    <string name="update_title">Nova versão do Nuvora disponível</string>
+    <string name="update_app_body">A versão %1$s do app do celular está pronta para baixar.</string>
+    <string name="update_server_title">O servidor está desatualizado</string>
+    <string name="update_server_body">A versão %1$s do servidor Nuvora está pronta para baixar. Instale no aparelho do servidor (TV Box ou celular).</string>
+    <string name="update_download">Baixar</string>
+    <string name="update_later">Lembrar depois</string>
 </resources>

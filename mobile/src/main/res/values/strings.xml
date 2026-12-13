@@ -146,4 +146,12 @@
     <string name="remote_address_value">Remote address: %1$s</string>
     <string name="not_set">Not set</string>
     <string name="admin_only_remote">Only the admin can see the publishing mode</string>
+
+    <!-- Atualizações -->
+    <string name="update_title">A new Nuvora version is available</string>
+    <string name="update_app_body">Version %1$s of the phone app is ready to download.</string>
+    <string name="update_server_title">The server is out of date</string>
+    <string name="update_server_body">Version %1$s of the Nuvora server is ready to download. Install it on the server device (TV Box or phone).</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Remind me later</string>
 </resources>
